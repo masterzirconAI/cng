@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000` et `20261230230000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000` et `20261230240000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -23,8 +23,8 @@ Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEM
 | Contrats de travail | `hr` | NOT_IMPLEMENTED (tables seules) |
 | Temps | `time_tracking` | PARTIALLY_IMPLEMENTED |
 | Paie | `payroll` | NOT_IMPLEMENTED (tables seules) |
-| Achats | `procurement` | NOT_IMPLEMENTED (tables seules) |
-| Stock | `inventory` | NOT_IMPLEMENTED (tables seules) |
+| Achats | `procurement` | PARTIALLY_IMPLEMENTED |
+| Stock | `inventory` | PARTIALLY_IMPLEMENTED |
 | CRM | `crm` | NOT_IMPLEMENTED (tables seules) |
 | Projets | `projects` | NOT_IMPLEMENTED (tables seules) |
 | Documents | `documents` | PARTIALLY_IMPLEMENTED |
@@ -55,7 +55,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 71 points d'accès, dont 69 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 95 points d'accès, dont 93 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré, suivi de consommation | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -160,6 +160,19 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Feuilles de temps par semaine | Fait, avec validation | Projets, centres de coût, heures supplémentaires, export | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Notes de frais avec justificatif | Fait, avec validation et suivi du remboursement | TVA récupérable, barème kilométrique, écritures comptables, OCR | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 
+## Achats et stock
+
+- Fichiers : `backend/app/modules/procurement/`, `backend/app/modules/inventory/`, `frontend/src/purchasing/`, `frontend/src/stock/`. API : `/suppliers`, `/purchase-orders`, `/supplier-invoices`, `/stock`
+- Droits : `procurement.read`, `procurement.manage`, `procurement.approve`, `inventory.read`, `inventory.manage`, et `finance.manage` pour les paiements, par société
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Fournisseurs, IBAN contrôlé, changement d'IBAN tracé | Fait | Évaluation, contacts multiples | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Commande, validation par une autre personne, envoi, annulation, clôture | Fait | Seuils de validation, PDF et e-mail au fournisseur, demandes d'achat | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Réception partielle ou totale, entrée en stock automatique | Fait | Retours fournisseur | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Factures fournisseurs, fichier, écart entre facturé et reçu, validation, paiement constaté | Fait | OCR, avoirs, paiements partiels, écritures comptables | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Stock par entrepôt, coût moyen pondéré, seuils, inventaire, transferts | Fait. Le stock ne peut pas devenir négatif, même avec des sorties simultanées | Lots, numéros de série, réservations, sortie automatique à la vente | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+
 ## Modules où seules les tables existent
 
 Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de l'offre, l'audit et les tests. Aucun de ces schémas n'est exposé par l'API.
@@ -169,8 +182,6 @@ Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de 
 | Comptabilité | `finance.accounts`, `journals`, `journal_entries`, `journal_lines`, `fiscal_years` | Équilibre débit/crédit et clôture à vérifier |
 | Contrats de travail | `hr.*` | Lecture fermée au navigateur, aucune règle métier |
 | Paie | `payroll.*` | Un responsable ou un comptable peut écrire dans les bulletins. Les règles légales de paie sont un projet à part |
-| Achats | `procurement.*` | Aucun circuit d'approbation imposé |
-| Stock | `inventory.*` | Rien ne relie les mouvements aux quantités en stock |
 | CRM, projets | `crm.*`, `projects.*` | Liés à l'ancienne table `finance.customers`, à relier à `billing.customers` |
 | OCR | `documents.ocr_*` | Aucun moteur d'OCR |
 | Workflows | `workflow.*` | Aucun moteur d'exécution |
@@ -185,7 +196,7 @@ Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de 
 
 ## Priorités
 
-1. Achats, stock et comptabilité.
+1. Comptabilité.
 2. CRM, projets et rapports.
 3. OCR, puis agents IA et planificateur.
 4. Paie, puis durcissement.

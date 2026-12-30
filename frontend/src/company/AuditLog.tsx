@@ -18,6 +18,11 @@ const ACTIONS: Record<string, string> = {
   "leave.rejected": "Congé refusé", "leave.cancelled": "Congé annulé", "timesheet.submitted": "Feuille de temps envoyée", "timesheet.approved": "Feuille de temps acceptée",
   "timesheet.rejected": "Feuille de temps refusée", "expense.submitted": "Dépense envoyée", "expense.approved": "Dépense acceptée", "expense.rejected": "Dépense refusée",
   "expense.reimbursed": "Dépense remboursée",
+  "stock_item.saved": "Article enregistré", "warehouse.saved": "Entrepôt enregistré", "stock.moved": "Mouvement de stock", "supplier.saved": "Fournisseur enregistré",
+  "supplier.iban_changed": "IBAN d'un fournisseur modifié", "purchase_order.submitted": "Commande envoyée pour validation", "purchase_order.approved": "Commande validée",
+  "purchase_order.rejected": "Commande refusée", "purchase_order.ordered": "Commande passée", "purchase_order.received": "Livraison reçue",
+  "purchase_order.cancelled": "Commande annulée", "purchase_order.closed": "Commande close", "supplier_invoice.saved": "Facture fournisseur enregistrée",
+  "supplier_invoice.approved": "Facture fournisseur validée", "supplier_invoice.rejected": "Facture fournisseur refusée", "supplier_invoice.paid": "Facture fournisseur payée",
   "quote.issued": "Devis émis", "quote.accepted": "Devis accepté", "quote.refused": "Devis refusé", "invoice.issued": "Facture émise",
   "credit_note.issued": "Avoir émis", "payment.added": "Paiement enregistré", "payment.voided": "Paiement annulé",
 };

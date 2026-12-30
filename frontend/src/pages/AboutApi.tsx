@@ -59,6 +59,7 @@ const LAYERS = [
 ];
 
 const CHANGELOG = [
+  ["0.8.0", "Suppliers, purchase orders, receipts, supplier invoices and stock."],
   ["0.7.0", "Employees, departments, leave, timesheets and expenses with receipts."],
   ["0.6.0", "Central document storage: upload, versions, download, archive and integrity check."],
   ["0.5.0", "Endpoints moved from /v1 to /api/v1. Single error format, request ids, OpenAPI contract with required permissions."],

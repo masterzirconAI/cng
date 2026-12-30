@@ -113,3 +113,15 @@ def api(company):
 @pytest.fixture
 def customer(api):
     return api("POST", "/customers", CUSTOMER)["id"]
+
+
+@pytest.fixture
+def staff(company, sign_up):
+    """API access of a new member, on the root of the company."""
+    def account(role, entity=None):
+        user, token = sign_up()
+        add_membership(company.tenant, user, role, entity)
+        api = Api(token)
+        api.base, api.user = f"/api/v1/tenants/{company.tenant}", user
+        return api
+    return account

@@ -20,3 +20,5 @@
 18. **Les droits d'un document sont ceux de son module.** Un contrat de travail exige `hr.contract.read`, pas `documents.read`. Les fichiers passent toujours par l'API, qui vérifie les droits et l'empreinte à chaque lecture.
 19. **Personne ne valide sa propre demande.** Un congé, une feuille de temps ou une dépense est validé par un responsable hiérarchique, ou par une personne qui a le droit dans la société du salarié. Seule exception : un administrateur de l'entreprise qui n'a pas de responsable.
 20. **Un justificatif est un document financier confidentiel.** Il est conservé par le service de documents. Le salarié et ceux qui valident y accèdent par la dépense, sans droit sur les autres documents financiers.
+21. **L'auteur d'un achat ne le valide pas.** Cela vaut pour les commandes et les factures fournisseurs. Exception : l'administrateur de l'entreprise, pour qu'une entreprise d'une seule personne puisse travailler.
+22. **Le stock ne change que par un mouvement.** Un mouvement ne se modifie pas : on le corrige par un autre. Le stock est valorisé au coût moyen pondéré. Un transfert entre deux sociétés est refusé, car c'est une vente.

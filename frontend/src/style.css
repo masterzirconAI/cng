@@ -99,3 +99,8 @@ a.nav{text-decoration:none;color:inherit}
 .week input{padding:8px 10px}
 .week td:nth-child(2){width:110px}
 .panel .actions select{width:auto}
+.order-line{grid-template-columns:minmax(170px,3fr) repeat(4,minmax(70px,1fr)) auto}
+.warning{color:#80560c;font-size:12px;margin-top:4px}
+@media(max-width:1100px){.order-line{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:650px){.order-line{grid-template-columns:repeat(2,1fr)}}
+td .row-actions{flex-wrap:wrap;gap:4px 14px}

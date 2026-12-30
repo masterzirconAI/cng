@@ -13,17 +13,23 @@ import { Employees } from "../people/Employees";
 import { Expenses } from "../people/Expenses";
 import { Leave } from "../people/Leave";
 import { Time } from "../people/Time";
+import { Orders } from "../purchasing/Orders";
+import { SupplierInvoices } from "../purchasing/SupplierInvoices";
+import { Suppliers } from "../purchasing/Suppliers";
+import { Stock } from "../stock/Stock";
 import type { Access, Membership } from "../lib/api";
 
 const BILLING = { dashboard: "Tableau de bord", invoices: "Factures", quotes: "Devis", customers: "Clients", products: "Produits", settings: "Paramètres" };
 const PEOPLE = { employees: "Salariés", leave: "Congés", time: "Temps", expenses: "Notes de frais" };
+const PURCHASING = { orders: "Commandes", supplier_invoices: "Factures fournisseurs", suppliers: "Fournisseurs" };
+const STOCK = { stock: "Stock" };
 const OTHER = { documents: "Documents" };
 const ADMIN = { team: "Équipe", roles: "Rôles", entities: "Sociétés", audit: "Journal d'audit" };
 const ADMIN_RIGHTS: Record<keyof typeof ADMIN, string> = { team: "users.read", roles: "users.read", entities: "entities.manage", audit: "audit.read" };
 // Each module's documents follow the rights of that module. The API gives the exact list.
 const FILE_RIGHTS = ["documents.read", "documents.manage", "hr.contract.read", "payroll.read", "finance.read", "procurement.read", "workflow.read", "crm.manage", "inventory.manage", "projects.manage"];
 const PER_ENTITY: string[] = ["dashboard", "invoices", "quotes", "settings"];
-type Tab = keyof typeof BILLING | keyof typeof PEOPLE | keyof typeof OTHER | keyof typeof ADMIN;
+type Tab = keyof typeof BILLING | keyof typeof PEOPLE | keyof typeof PURCHASING | keyof typeof STOCK | keyof typeof OTHER | keyof typeof ADMIN;
 type Group = { name: string; tabs: Partial<Record<Tab, string>> };
 
 export function Workspace({ membership, access, userId, onAccessChange }: { membership: Membership; access: Access; userId: string; onAccessChange: () => void }) {
@@ -40,8 +46,11 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
     ...((features.includes("time_tracking") || hasRight(["hr.time.approve"])) && { time: PEOPLE.time }),
     ...((licensed || hasRight(["finance.manage"])) && { expenses: PEOPLE.expenses }),
   };
+  const buys = access.entities.filter((e) => e.permissions.includes("procurement.read"));
+  const buyers = features.includes("procurement") ? buys.filter((e) => e.permissions.includes("procurement.manage")) : [];
   const groups: Group[] = [
     { name: "Finance", tabs: readable.length ? BILLING : {} }, { name: "Ressources humaines", tabs: people },
+    { name: "Achats", tabs: buys.length ? PURCHASING : {} }, { name: "Stock", tabs: hasRight(["inventory.read"]) && (features.includes("inventory") || hasRight(["inventory.manage"])) ? STOCK : {} },
     { name: "Documents", tabs: hasRight(FILE_RIGHTS) ? OTHER : {} }, { name: "Administration", tabs: admin },
   ].filter((g) => Object.keys(g.tabs).length);
   const [tab, setTab] = useState<Tab>(() => Object.keys((!licensed && groups.find((g) => g.name !== "Finance") || groups[0])?.tabs ?? {})[0] as Tab);
@@ -85,6 +94,10 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
         {tab === "leave" && <Leave base={root} />}
         {tab === "time" && <Time base={root} />}
         {tab === "expenses" && <Expenses base={root} />}
+        {tab === "orders" && <Orders base={root} entities={buys} writable={buyers} stock={hasRight(["inventory.read"])} />}
+        {tab === "supplier_invoices" && <SupplierInvoices base={root} entities={buys} writable={buyers} />}
+        {tab === "suppliers" && <Suppliers base={root} canWrite={buyers.length > 0} />}
+        {tab === "stock" && <Stock base={root} entities={access.entities.filter((e) => e.permissions.includes("inventory.read"))} licensed={features.includes("inventory")} />}
         {tab === "documents" && <Files tenantId={tenant.id} entities={access.entities} licensed={features.includes("documents")} />}
         {tab === "team" && <Team tenantId={tenant.id} userId={userId} canManage={access.permissions.includes("users.manage")} />}
         {tab === "roles" && <Roles tenantId={tenant.id} canManage={access.permissions.includes("roles.manage")} />}
