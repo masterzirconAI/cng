@@ -5,7 +5,9 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
-from ...auth import OPEN_TENANT, CurrentUser, Supabase, User, UserDb
+from ...auth import Supabase, UserDb
+from ...tenants import Access, require
+from ...tenants import call as call_database
 from .pdf import render_document
 from .schemas import (
     CompanyProfile, Customer, DocumentCreate, DocumentUpdate, Payment, Product, QuoteAnswer,
@@ -14,34 +16,15 @@ from .schemas import (
 router = APIRouter(prefix="/v1/tenants/{tenant_id}/billing", tags=["billing"])
 
 
-# Reads use the caller's own rights (RLS). Writes use the service role, after these checks.
-def _role(tenant_id: UUID, user: User, sb: Supabase) -> str | None:
-    rows = (
-        sb.schema("iam").table("tenant_memberships").select("role_code")
-        .eq("tenant_id", str(tenant_id)).eq("user_id", user.id).eq("status", "active").limit(1).execute().data
-    )
-    active = sb.schema("platform").table("tenants").select("id").eq("id", str(tenant_id)).in_("status", OPEN_TENANT).execute().data
-    return rows[0]["role_code"] if rows and active else None
+# Reads use the caller's own rights (RLS) and stay open without the finance feature: invoices must remain available.
+# Writes use the service role, after these checks.
+WRITERS = ("tenant_admin", "platform_admin", "accountant")
+Writer = Annotated[Access, Depends(require(*WRITERS, feature="finance"))]
+Reader = Depends(require(*WRITERS, "manager"))
 
 
-def require_reader(role: Annotated[str | None, Depends(_role)]) -> None:
-    if role not in ("tenant_admin", "platform_admin", "accountant", "manager"):
-        raise HTTPException(403, "Accès refusé.")
-
-
-def require_writer(role: Annotated[str | None, Depends(_role)], user: User) -> CurrentUser:
-    if role not in ("tenant_admin", "platform_admin", "accountant"):
-        raise HTTPException(403, "Accès refusé.")
-    return user
-
-
-Writer = Annotated[CurrentUser, Depends(require_writer)]
-Reader = Depends(require_reader)
-
-
-def call(sb, function: str, tenant_id: UUID, actor: CurrentUser, **params):
-    args = {"p_tenant": str(tenant_id), "p_actor": actor.id} | {f"p_{k}": v for k, v in params.items()}
-    return sb.schema("billing").rpc(function, args).execute().data
+def call(sb, function: str, tenant_id: UUID, access: Access, **params):
+    return call_database(sb, "billing", function, tenant_id, access.user, **params)
 
 
 # Company profile, customers and products

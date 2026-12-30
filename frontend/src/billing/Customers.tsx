@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import type { Customer, CustomerInput } from "./types";
-import { Alert, Field, useAction, useLoad } from "./ui";
+import { Alert, Field, useAction, useLoad } from "../lib/ui";
 
 const empty: CustomerInput = {
   kind: "company", name: "", email: "", phone: "", siren: "", vat_number: "", address: "", postal_code: "", city: "",

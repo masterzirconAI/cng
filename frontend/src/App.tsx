@@ -65,7 +65,7 @@ function Shell() {
         {!me && !error && <p>Chargement…</p>}
         {me && !spaces.length && <p>Aucune entreprise active n'est associée à ce compte. Contactez votre administrateur.</p>}
         {current === PLATFORM && me && <Platform />}
-        {membership && <Workspace key={membership.tenant.id} membership={membership} />}
+        {membership && <Workspace key={membership.tenant.id} membership={membership} userId={me!.user.id} />}
       </section>
     </main>
   );

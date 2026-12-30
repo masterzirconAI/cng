@@ -6,6 +6,7 @@ from supabase import PostgrestAPIError
 from .config import get_settings
 from .modules.accounts.router import router as accounts_router
 from .modules.billing.router import router as billing_router
+from .modules.members.router import router as members_router
 from .modules.platform.router import router as platform_router
 
 app = FastAPI(title="CNG Mini ERP", version="0.3.0")
@@ -17,6 +18,7 @@ app.add_middleware(
 )
 app.include_router(accounts_router)
 app.include_router(platform_router)
+app.include_router(members_router)
 app.include_router(billing_router)
 
 DATABASE_ERRORS = {

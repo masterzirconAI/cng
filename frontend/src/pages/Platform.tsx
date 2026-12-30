@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, message, type Tenant } from "../lib/api";
 
-type TenantRow = Tenant & { created_at: string };
+type TenantRow = Tenant & { created_at: string; package_code: string | null };
+const STATUSES = { trial: "Essai", active: "Active", suspended: "Suspendue", closed: "Fermée" };
 type Package = { id: string; code: string; name: string; max_users: number | null };
 
 const emptyTenant = { legal_name: "", slug: "", package_code: "STARTER", country_code: "FR" };
@@ -48,6 +49,12 @@ export function Platform() {
     });
   }
 
+  const update = (tenant: TenantRow, status: string, package_code: string) => run(async () => {
+    await api(`/v1/tenants/${tenant.id}`, { status, package_code }, "PUT");
+    await refresh();
+    return `${tenant.legal_name} mise à jour.`;
+  });
+
   function sendInvite(event: FormEvent) {
     event.preventDefault();
     run(async () => {
@@ -92,16 +99,17 @@ export function Platform() {
         <h2>Entreprises enregistrées</h2>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Entreprise</th><th>Identifiant</th><th>Pays</th><th>Statut</th><th>Création</th></tr></thead>
+            <thead><tr><th>Entreprise</th><th>Identifiant</th><th>Pays</th><th>Offre</th><th>Statut</th><th>Création</th></tr></thead>
             <tbody>
               {tenants.map((t) => (
                 <tr key={t.id}>
                   <td>{t.legal_name}</td><td>{t.slug}</td><td>{t.country_code}</td>
-                  <td><span className="status">{t.status}</span></td>
+                  <td><select aria-label={`Offre de ${t.legal_name}`} disabled={busy} value={t.package_code ?? ""} onChange={(e) => update(t, t.status, e.target.value)}>{!t.package_code && <option value="">Aucune</option>}{packages.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</select></td>
+                  <td><select aria-label={`Statut de ${t.legal_name}`} disabled={busy || !t.package_code} value={t.status} onChange={(e) => update(t, e.target.value, t.package_code!)}>{Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td>
                   <td>{new Date(t.created_at).toLocaleDateString("fr-FR")}</td>
                 </tr>
               ))}
-              {!tenants.length && <tr><td colSpan={5}>Aucune entreprise pour le moment.</td></tr>}
+              {!tenants.length && <tr><td colSpan={6}>Aucune entreprise pour le moment.</td></tr>}
             </tbody>
           </table>
         </div>

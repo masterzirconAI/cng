@@ -4,7 +4,7 @@ const baseUrl = (import.meta.env.VITE_API_URL as string | undefined) || "http://
 
 export type Tenant = { id: string; legal_name: string; slug: string; status: string; country_code: string };
 export type Role = "platform_admin" | "tenant_admin" | "manager" | "accountant" | "hr_manager" | "employee" | "tenant_user";
-export type Membership = { tenant: Tenant; role: Role; membership_status: "invited" | "active" | "suspended" | "revoked" };
+export type Membership = { tenant: Tenant; role: Role; membership_status: "invited" | "active" | "suspended" | "revoked"; features: string[] };
 export type Me = {
   user: { id: string; email: string | null };
   is_operator: boolean;

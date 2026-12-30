@@ -1,99 +1,11 @@
-"""Billing scenarios against a running Supabase (`supabase start`), never a production project.
-
-Needs SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY and TEST_DATABASE_URL (same project).
-"""
-import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from uuid import uuid4
 
-import psycopg
 import pytest
-from fastapi.testclient import TestClient
 from supabase import create_client
 
-URL, ANON, SERVICE = (os.getenv(f"SUPABASE_{k}") for k in ("URL", "ANON_KEY", "SERVICE_ROLE_KEY"))
-DATABASE = os.getenv("TEST_DATABASE_URL")
-pytestmark = pytest.mark.skipif(not (DATABASE and URL and ANON and SERVICE), reason="Supabase is not configured")
-
-from app.main import app  # noqa: E402
-
-COMPANY = {"legal_name": "Exemple", "legal_form": "SAS", "siren": "732 829 320", "vat_number": "FR44732829320",
-           "address": "1 rue de la Paix", "postal_code": "75002", "city": "Paris"}
-CUSTOMER = {"name": "Client & Fils <SARL>", "siren": "552100554", "address": "2 avenue Foch", "postal_code": "69006", "city": "Lyon"}
-LINES = [
-    {"description": "Conseil", "quantity": "2.5", "unit": "jour", "unit_price": "480.00", "vat_rate": "20"},
-    {"description": "Livre", "item_kind": "goods", "quantity": 3, "unit_price": "9.99", "discount_percent": 10, "vat_rate": "5.5"},
-]
-HT, TTC = 1226.97, 1468.45  # 1200.00 + 26.97; VAT 240.00 + 1.48
-
-
-class Api:
-    def __init__(self, token, tenant=None):
-        self.http = TestClient(app, headers={"Authorization": f"Bearer {token}"})
-        self.base = f"/v1/tenants/{tenant}/billing" if tenant else "/v1"
-
-    def __call__(self, method, path, body=None, status=None):
-        response = self.http.request(method, self.base + path, json=body)
-        assert response.status_code == (status or {"POST": 201}.get(method, 200)), response.text
-        return response.json() if response.content and "json" in response.headers["content-type"] else response.content
-
-    def document(self, customer, kind="invoice", lines=LINES, **extra):
-        return self("POST", "/documents", {"kind": kind, "customer_id": customer, "lines": lines, **extra})["id"]
-
-    def issued(self, customer, **kw):
-        doc = self.document(customer, **kw)
-        self("POST", f"/documents/{doc}/issue", status=200)
-        return doc
-
-
-@pytest.fixture(scope="module")
-def admin():
-    return create_client(URL, SERVICE)
-
-
-@pytest.fixture(scope="module")
-def sign_up(admin):
-    def create():
-        email, password = f"{uuid4().hex}@example.fr", uuid4().hex
-        user = admin.auth.admin.create_user({"email": email, "password": password, "email_confirm": True}).user
-        session = create_client(URL, ANON).auth.sign_in_with_password({"email": email, "password": password}).session
-        return user.id, session.access_token
-    return create
-
-
-@pytest.fixture(scope="module")
-def platform(sign_up):
-    user, token = sign_up()
-    with psycopg.connect(DATABASE) as db:
-        db.execute("insert into platform.pilot_operators (user_id) values (%s)", [user])
-    return Api(token)
-
-
-@pytest.fixture
-def company(admin, sign_up, platform):
-    """A new company; returns a function giving API access with a role."""
-    tenant = platform("POST", "/tenants", {"legal_name": "Exemple SAS", "slug": f"t-{uuid4().hex}", "package_code": "STARTER"})["id"]
-
-    def member(role):
-        user, token = sign_up()
-        admin.schema("iam").table("tenant_memberships").insert(
-            {"tenant_id": tenant, "user_id": user, "role_code": role, "status": "active"}).execute()
-        return Api(token, tenant)
-    member.tenant = tenant
-    return member
-
-
-@pytest.fixture
-def api(company):
-    api = company("tenant_admin")
-    api("PUT", "/profile", COMPANY)
-    return api
-
-
-@pytest.fixture
-def customer(api):
-    return api("POST", "/customers", CUSTOMER)["id"]
+from .conftest import ANON, COMPANY, CUSTOMER, HT, LINES, TTC, URL, Api, add_membership
 
 
 def test_invoice_lifecycle(api, customer):
@@ -217,11 +129,11 @@ def test_roles(company, api, customer):
         member("PUT", "/profile", COMPANY, status=200 if write == 201 else 403)
 
 
-def test_companies_are_isolated(api, customer, admin, sign_up, platform):
+def test_companies_are_isolated(api, customer, sign_up, platform):
     doc = api.issued(customer)
     user, token = sign_up()
-    other = platform("POST", "/tenants", {"legal_name": "Autre", "slug": f"t-{uuid4().hex}", "package_code": "STARTER"})["id"]
-    admin.schema("iam").table("tenant_memberships").insert({"tenant_id": other, "user_id": user, "role_code": "tenant_admin", "status": "active"}).execute()
+    other = platform("POST", "/tenants", {"legal_name": "Autre", "slug": f"t-{uuid4().hex}", "package_code": "MEDIUM"})["id"]
+    add_membership(other, user, "tenant_admin")
     stranger = Api(token, other)
     stranger("GET", f"/documents/{doc}", status=404)
     stranger("POST", f"/documents/{doc}/payments", {"amount": 1, "paid_on": "2026-01-01"}, status=404)

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import type { Profile } from "./types";
-import { Alert, Field, useAction, useLoad } from "./ui";
+import { Alert, Field, useAction, useLoad } from "../lib/ui";
 
 const defaults: Profile = {
   legal_name: "", legal_form: "", share_capital: "", siren: "", rcs: "", vat_number: "", address: "", postal_code: "", city: "",

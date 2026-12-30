@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { api, download } from "../lib/api";
 import { Editor } from "./Editor";
 import { day, decimal, KINDS, METHODS, money, percent, type Document } from "./types";
-import { Alert, Badge, Field, useAction, useLoad } from "./ui";
+import { Alert, Badge, Field, useAction, useLoad } from "../lib/ui";
 
 const today = () => new Date().toLocaleDateString("sv-SE");
 

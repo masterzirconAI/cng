@@ -11,3 +11,4 @@
 9. **Base existante conservée.** Les six premières migrations sont la copie exacte de celles du projet Supabase « Confluence NEWAI Governance ». Les suivantes s'y ajoutent.
 10. **Une seule facturation.** Elle vit dans `billing`. Les tables vides `finance.customers`, `finance.invoices`, `finance.invoice_lines` et `finance.payments` sont fermées au navigateur, car elles permettaient de modifier une facture émise.
 11. **Un module à la fois.** Un schéma (`hr`, `inventory`, etc.) n'est exposé par l'API qu'une fois ses droits revus et testés.
+12. **L'offre est appliquée côté serveur.** Chaque module déclare la fonction de l'offre dont il dépend (`require(..., feature=...)` dans l'API, `private.tenant_has_feature` dans la base). Sans elle, les données restent lisibles mais ne changent plus.

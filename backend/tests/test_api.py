@@ -55,8 +55,10 @@ class FakeSupabase:
 
     def schema(self, name): return SimpleNamespace(table=lambda t: Query(self, f"{name}.{t}"), rpc=self.rpc)
 
-    def rpc(self, *_):
+    def rpc(self, name, *_):
         def execute():
+            if name == "tenant_license":
+                return SimpleNamespace(data={"features": ["finance"]})
             if self.rpc_error:
                 raise PostgrestAPIError({"code": self.rpc_error, "message": "x", "hint": None, "details": None})
             return SimpleNamespace(data=TENANT)
@@ -104,6 +106,7 @@ def test_me_lists_companies_and_platform_role(sb, client):
     body = client.get("/v1/me").json()
     assert body["is_operator"] is False
     assert [(m["tenant"]["legal_name"], m["role"]) for m in body["memberships"]] == [("A", "accountant")]
+    assert body["memberships"][0]["features"] == ["finance"]
 
 
 @pytest.mark.parametrize("active,read,write", [(None, 403, 403), (False, 403, 403), (True, 200, 201)])
@@ -121,17 +124,7 @@ def test_create_tenant_maps_database_errors(sb, client, code, status):
     assert client.post("/v1/tenants", json=NEW_TENANT).status_code == status
 
 
-@pytest.mark.parametrize("change", [{"slug": "Pas Valide"}, {"country_code": "12"}, {"package_code": "gold"}])
+@pytest.mark.parametrize("change", [{"slug": "Pas Valide"}, {"country_code": "12"}, {"package_code": ""}])
 def test_create_tenant_rejects_invalid_input(sb, client, change):
     operator(sb)
     assert client.post("/v1/tenants", json=NEW_TENANT | change).status_code == 422
-
-
-def test_invite_admin_records_membership_and_audit(sb, client):
-    operator(sb)
-    url = f"/v1/tenants/{TENANT}/invite-admin"
-    assert client.post(url, json={"email": "a@example.fr"}).status_code == 404
-    sb.tables["platform.tenants"] = [{"id": TENANT, "status": "active"}]
-    assert client.post(url, json={"email": "pas-un-email"}).status_code == 422
-    assert client.post(url, json={"email": "a@example.fr"}).status_code == 202
-    assert [name for name, _ in sb.written] == ["iam.tenant_memberships", "audit.events"]

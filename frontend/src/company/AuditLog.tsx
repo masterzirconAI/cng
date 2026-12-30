@@ -1,0 +1,49 @@
+import { useState } from "react";
+import { api } from "../lib/api";
+import { money } from "../billing/types";
+import { Alert, useAction, useLoad } from "../lib/ui";
+import { ROLES, STATUSES } from "./Team";
+
+type Event = { id: number; action: string; metadata: Record<string, string | number | null>; occurred_at: string; actor_email: string | null };
+type Page = { items: Event[]; has_more: boolean };
+
+const ACTIONS: Record<string, string> = {
+  "tenant.created": "Entreprise créée", "tenant.updated": "Entreprise modifiée", "member.invited": "Membre invité", "member.updated": "Accès d'un membre modifié",
+  "quote.issued": "Devis émis", "quote.accepted": "Devis accepté", "quote.refused": "Devis refusé", "invoice.issued": "Facture émise",
+  "credit_note.issued": "Avoir émis", "payment.added": "Paiement enregistré", "payment.voided": "Paiement annulé",
+};
+
+function details({ metadata: m, action }: Event) {
+  const amount = m.total_ttc ?? m.amount;
+  const status = m.status && (action === "tenant.updated" ? String(m.status) : STATUSES[m.status]);
+  return [m.number ?? m.invoice, m.email, m.role && (ROLES[m.role] ?? m.role), m.package, status, amount != null && money(Number(amount))].filter(Boolean).join(" · ");
+}
+
+export function AuditLog({ tenantId }: { tenantId: string }) {
+  const path = `/v1/tenants/${tenantId}/audit`;
+  const { data, error } = useLoad<Page>(path);
+  const [more, setMore] = useState<Page | null>(null);
+  const { busy, error: moreError, run } = useAction();
+  const items = [...(data?.items ?? []), ...(more?.items ?? [])];
+  return (
+    <>
+      <h1>Journal d'audit</h1>
+      <Alert>{error || moreError}</Alert>
+      <section className="panel">
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Action</th><th>Détail</th><th>Par</th></tr></thead>
+            <tbody>
+              {items.map((e) => <tr key={e.id}><td>{new Date(e.occurred_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}</td><td>{ACTIONS[e.action] ?? e.action}</td><td>{details(e)}</td><td>{e.actor_email ?? "—"}</td></tr>)}
+              {!items.length && <tr><td colSpan={4}>{data ? "Aucun événement." : "Chargement…"}</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        {(more ?? data)?.has_more && <button className="secondary" disabled={busy} onClick={() => run(async () => {
+          const next = await api<Page>(`${path}?offset=${items.length}`);
+          setMore({ items: [...(more?.items ?? []), ...next.items], has_more: next.has_more });
+        })}>Afficher plus</button>}
+      </section>
+    </>
+  );
+}

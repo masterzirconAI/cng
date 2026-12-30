@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import { decimal, KINDS, money, percent, VAT_RATES, type Customer, type Document, type ItemKind, type Kind, type Line, type Product, type Profile } from "./types";
-import { Alert, Field, useAction, useLoad } from "./ui";
+import { Alert, Field, useAction, useLoad } from "../lib/ui";
 
 type Row = Line & { key: number };
 let nextKey = 0;

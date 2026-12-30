@@ -57,3 +57,5 @@ td.text{min-width:180px}
 @media(max-width:650px){.line{grid-template-columns:repeat(2,1fr)}}
 .content{margin:0 auto}
 .panel input,.panel select,.panel textarea,.auth-card input{font-weight:400}
+.row-actions{display:flex;gap:14px}
+td select{width:auto!important;padding:7px 9px!important}

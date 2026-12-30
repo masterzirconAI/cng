@@ -43,7 +43,7 @@ def seed(db):
         db.execute("insert into platform.tenants (id, legal_name, display_name, slug, status) values (%s, %s, %s, %s, 'active')", [tenant, slug, slug, slug])
         db.execute("insert into platform.tenant_settings (tenant_id) values (%s)", [tenant])
         db.execute("insert into audit.events (tenant_id, action, resource_type) values (%s, 'x', 'y')", [tenant])
-        db.execute("insert into licensing.subscriptions (tenant_id, package_id) select %s, id from licensing.packages where code = 'STARTER'", [tenant])
+        db.execute("insert into licensing.subscriptions (tenant_id, package_id) select %s, id from licensing.packages where code = 'MEDIUM'", [tenant])
     for user, tenant, role, status in (
         ("admin_a", A, "tenant_admin", "active"), ("employee_a", A, "employee", "active"),
         ("suspended_a", A, "tenant_admin", "suspended"), ("admin_b", B, "tenant_admin", "active"),
@@ -117,6 +117,14 @@ def test_backend_can_write_but_not_rewrite_the_audit_log(conn):
     for statement in ("update audit.events set action = 'z' returning id", "delete from audit.events returning id"):
         with pytest.raises(errors.InsufficientPrivilege):
             as_user(conn, "nobody", statement, role="service_role")
+
+
+def test_browser_cannot_run_backend_functions(conn):
+    for call in ("iam.list_members(%s, %s)", "audit.list_events(%s, %s, 0, 1)", "billing.delete_draft(%s, %s, null)"):
+        with pytest.raises(errors.InsufficientPrivilege):
+            as_user(conn, "admin_a", f"select {call}", [A, USERS["admin_a"]])
+    with pytest.raises(errors.InsufficientPrivilege):
+        as_user(conn, "admin_a", "select iam.user_id_by_email('x')")
 
 
 CREATE = "select platform.create_tenant(%s, 'Exemple SAS', 'exemple', 'STARTER')"

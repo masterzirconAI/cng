@@ -1,10 +1,11 @@
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
-from supabase import AuthApiError, PostgrestAPIError
+from supabase import PostgrestAPIError
 
-from ...auth import OPEN_TENANT, Operator, Supabase
-from .schemas import AdminInvite, TenantCreate
+from ...auth import Operator, Supabase
+from ..members.service import invite_member
+from .schemas import AdminInvite, TenantCreate, TenantUpdate
 
 router = APIRouter(prefix="/v1", tags=["platform"])
 
@@ -18,9 +19,13 @@ def list_packages(_: Operator, sb: Supabase):
 
 @router.get("/tenants")
 def list_tenants(_: Operator, sb: Supabase):
-    return {"items": sb.schema("platform").table("tenants")
-            .select("id,legal_name,slug,status,country_code,created_at")
-            .order("created_at", desc=True).execute().data}
+    tenants = (
+        sb.schema("platform").table("tenants").select("id,legal_name,slug,status,country_code,created_at")
+        .order("created_at", desc=True).execute().data
+    )
+    subscriptions = sb.schema("licensing").table("subscriptions").select("tenant_id,packages(code)").execute().data
+    packages = {s["tenant_id"]: s["packages"]["code"] for s in subscriptions}
+    return {"items": [t | {"package_code": packages.get(t["id"])} for t in tenants]}
 
 
 @router.post("/tenants", status_code=201)
@@ -44,27 +49,13 @@ def create_tenant(payload: TenantCreate, admin: Operator, sb: Supabase):
     return {"id": result.data, "status": "active"}
 
 
+@router.put("/tenants/{tenant_id}", status_code=204)
+def update_tenant(tenant_id: UUID, payload: TenantUpdate, admin: Operator, sb: Supabase):
+    sb.schema("platform").rpc("update_tenant", {
+        "p_actor": admin.id, "p_tenant": str(tenant_id), "p_status": payload.status, "p_package_code": payload.package_code,
+    }).execute()
+
+
 @router.post("/tenants/{tenant_id}/invite-admin", status_code=202)
 def invite_tenant_admin(tenant_id: UUID, payload: AdminInvite, admin: Operator, sb: Supabase):
-    tid = str(tenant_id)
-    tenants = sb.schema("platform").table("tenants").select("status").eq("id", tid).limit(1).execute().data
-    if not tenants:
-        raise HTTPException(404, "Tenant not found")
-    if tenants[0]["status"] not in OPEN_TENANT:
-        raise HTTPException(409, "Tenant is not active")
-    try:
-        user = sb.auth.admin.invite_user_by_email(payload.email).user
-    except AuthApiError as exc:
-        if exc.code == "email_exists":
-            raise HTTPException(409, "This email already has an account") from exc
-        raise HTTPException(502, "Invitation could not be sent. Check the Supabase Auth email settings.") from exc
-    sb.schema("iam").table("tenant_memberships").upsert(
-        {"tenant_id": tid, "user_id": user.id, "role_code": "tenant_admin", "status": "invited"},
-        on_conflict="tenant_id,user_id",
-    ).execute()
-    sb.schema("audit").table("events").insert({
-        "tenant_id": tid, "actor_user_id": admin.id, "action": "tenant.admin_invited",
-        "resource_type": "tenant_membership", "resource_id": user.id,
-        "metadata": {"email": payload.email},
-    }).execute()
-    return {"status": "invited", "email": payload.email}
+    return invite_member(sb, tenant_id, admin, payload.email, "tenant_admin")

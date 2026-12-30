@@ -1,5 +1,5 @@
 import { money } from "./types";
-import { Alert, useLoad } from "./ui";
+import { Alert, useLoad } from "../lib/ui";
 
 type Board = {
   year: number; invoiced_ht: number; invoiced_ttc: number; collected: number; outstanding: number; overdue: number; overdue_count: number;

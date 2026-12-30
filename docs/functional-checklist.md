@@ -1,0 +1,133 @@
+# Liste de contrôle fonctionnelle
+
+État au 30 décembre 2026, branche `dev`. La spécification complète n'a pas encore été fournie (seule sa section 4B l'a été). Les attentes ci-dessous viennent donc du code, de la base existante et des demandes déjà faites. Elles seront complétées à sa réception.
+
+Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
+
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200100` et `20261230210000` ne sont pas installées en ligne.
+
+## Synthèse
+
+| Module | Offre requise | Statut |
+|---|---|---|
+| Connexion et comptes | toutes | PARTIALLY_IMPLEMENTED |
+| Entreprises et offres | opérateur CNG | PARTIALLY_IMPLEMENTED |
+| Membres et rôles | toutes | VERIFIED_OPERATIONAL |
+| Journal d'audit | toutes | VERIFIED_OPERATIONAL |
+| Facturation | `finance` | PARTIALLY_IMPLEMENTED |
+| Comptabilité, notes de frais | `finance` | NOT_IMPLEMENTED (tables seules) |
+| Organisation (services, centres de coût) | toutes | NOT_IMPLEMENTED (tables seules) |
+| RH, contrats, congés | `hr` | NOT_IMPLEMENTED (tables seules) |
+| Temps | `time_tracking` | NOT_IMPLEMENTED (tables seules) |
+| Paie | `payroll` | NOT_IMPLEMENTED (tables seules) |
+| Achats | `procurement` | NOT_IMPLEMENTED (tables seules) |
+| Stock | `inventory` | NOT_IMPLEMENTED (tables seules) |
+| CRM | `crm` | NOT_IMPLEMENTED (tables seules) |
+| Projets | `projects` | NOT_IMPLEMENTED (tables seules) |
+| Documents et OCR | `documents` | NOT_IMPLEMENTED (tables seules, aucun espace de stockage) |
+| Workflows | `workflows` | NOT_IMPLEMENTED (tables seules) |
+| Agents IA | `ai` | NOT_IMPLEMENTED (tables seules), clé de fournisseur à prévoir |
+| Notifications | à définir | NOT_IMPLEMENTED |
+
+Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les projets. L'offre STARTER ne comprend pas la facturation. L'offre STARTER active `ai_basic`, un code qui n'est relié à aucune fonction.
+
+## Connexion et comptes
+
+- Fichiers : `backend/app/auth.py`, `backend/app/modules/accounts/`, `frontend/src/pages/Auth.tsx`
+- Base : `auth.users`, `iam.profiles`. API : `GET /v1/me`
+- Droits : session Supabase valide, vérifiée à chaque appel
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Connexion par e-mail et mot de passe | Écran et session réels | | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Invitation, puis choix du mot de passe | E-mail Supabase et écran dédié | Modèle d'e-mail en français | Navigateur avec un vrai e-mail local : réussi | VERIFIED_OPERATIONAL |
+| Mot de passe oublié | L'écran de nouveau mot de passe existe | Bouton d'envoi du lien | Aucun | PARTIALLY_IMPLEMENTED |
+| Profil (nom, téléphone, langue) | Table `iam.profiles` | API et écran | Aucun | NOT_IMPLEMENTED |
+| Double authentification | | Tout | Aucun | NOT_IMPLEMENTED |
+
+## Entreprises et offres
+
+- Fichiers : `backend/app/modules/platform/`, `backend/app/tenants.py`, `frontend/src/pages/Platform.tsx`
+- Base : `platform.*`, `licensing.*`, fonctions `platform.create_tenant`, `platform.update_tenant`, `licensing.tenant_license`
+- API : `/v1/tenants`, `/v1/packages`. Droits : opérateur inscrit dans `platform.pilot_operators`
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Créer une entreprise avec son offre | Fait | | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Suspendre, fermer ou réactiver | Fait, coupe l'accès dans tous les modules | | API et RLS : réussi | VERIFIED_OPERATIONAL |
+| Changer d'offre | Fait, refusé s'il y a trop d'utilisateurs | | API : réussi | VERIFIED_OPERATIONAL |
+| Bloquer un module hors de l'offre | Fait pour la facturation, dans l'API et la base | À appliquer à chaque nouveau module | API : réussi | VERIFIED_OPERATIONAL |
+| Limiter le nombre d'utilisateurs | Fait, y compris en accès simultanés | | API : réussi | VERIFIED_OPERATIONAL |
+| Créer ou modifier une offre | Table `licensing.packages` | API et écran | Aucun | NOT_IMPLEMENTED |
+| Dates et paiement de l'abonnement CNG | La date de fin est respectée | Écran, prestataire de paiement | Date de fin : réussi | BLOCKED_BY_DEPENDENCY |
+
+## Membres et rôles
+
+- Fichiers : `backend/app/modules/members/`, `frontend/src/company/Team.tsx`
+- Base : `iam.tenant_memberships`, fonctions `iam.add_member`, `iam.update_member`, `iam.list_members`
+- API : `/v1/tenants/{id}/members`. Droits : `tenant_admin` de l'entreprise
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Inviter une personne ou renvoyer l'invitation | Fait, un compte existant est ajouté directement | | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Changer un rôle, suspendre, retirer, réactiver | Fait | | API : réussi | VERIFIED_OPERATIONAL |
+| Garder au moins un administrateur | Personne ne peut modifier son propre accès | | API : réussi | VERIFIED_OPERATIONAL |
+| Permissions fines par rôle | Catalogue `iam.permissions` (31 permissions) | Le code vérifie les rôles, pas ce catalogue | Aucun | PARTIALLY_IMPLEMENTED |
+
+## Journal d'audit
+
+- Fichiers : `frontend/src/company/AuditLog.tsx`. Base : `audit.events`, `audit.list_events`. API : `/v1/tenants/{id}/audit`
+- Droits : lecture par `tenant_admin`. Ajout seul, même pour le backend
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Consulter les événements de l'entreprise | Fait | Filtres et export | API et navigateur : réussi | VERIFIED_OPERATIONAL |
+| Tracer les actions sensibles | Entreprises, membres, documents émis, paiements | Clients, produits et paramètres de facturation | API : réussi | PARTIALLY_IMPLEMENTED |
+
+## Facturation
+
+- Fichiers : `backend/app/modules/billing/`, `frontend/src/billing/`. Base : schéma `billing`. API : `/v1/tenants/{id}/billing`
+- Droits : écriture `tenant_admin`, `platform_admin`, `accountant` ; lecture en plus pour `manager`
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Clients et produits | Fait | Import, lien avec le CRM et le stock | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Devis, facture, avoir | Fait, numérotation sans trou, documents figés | Acomptes, factures récurrentes | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Paiements partiels et annulation | Fait | Remboursements | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| PDF | Fait | Logo, relecture par un expert-comptable | API et contrôle visuel : réussi | VERIFIED_OPERATIONAL |
+| Tableau de bord | Données réelles | Choix de l'année à l'écran | API : réussi | VERIFIED_OPERATIONAL |
+| Envoi par e-mail et relances | | Tout, service d'envoi à choisir | Aucun | BLOCKED_BY_DEPENDENCY |
+| Facturation électronique | Données obligatoires déjà saisies | Factur-X, plateforme agréée | Aucun | BLOCKED_BY_DEPENDENCY |
+
+## Modules où seules les tables existent
+
+Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de l'offre, l'audit et les tests. Aucun de ces schémas n'est exposé par l'API.
+
+| Module | Tables existantes | Défauts à corriger avant de les ouvrir |
+|---|---|---|
+| Comptabilité | `finance.accounts`, `journals`, `journal_entries`, `journal_lines`, `fiscal_years` | Équilibre débit/crédit et clôture à vérifier |
+| Notes de frais | `finance.expenses` | Tous les membres peuvent lire celles des autres |
+| RH et congés | `hr.*` | Tous les membres peuvent lire les fiches et les demandes de congé des autres. Un comptable peut les modifier. Aucun solde de congés |
+| Temps | `time_tracking.*` | Tous les membres peuvent lire les feuilles de temps des autres |
+| Paie | `payroll.*` | Un responsable ou un comptable peut écrire dans les bulletins. Les règles légales de paie sont un projet à part |
+| Achats | `procurement.*` | Aucun circuit d'approbation imposé |
+| Stock | `inventory.*` | Rien ne relie les mouvements aux quantités en stock |
+| CRM, projets | `crm.*`, `projects.*` | Liés à l'ancienne table `finance.customers`, à relier à `billing.customers` |
+| Documents | `documents.*` | Aucun espace de stockage, aucun moteur d'OCR |
+| Workflows | `workflow.*` | Aucun moteur d'exécution |
+| Agents IA | `ai.*` | Aucun fournisseur, aucun outil, budget non appliqué |
+
+## Défauts corrigés dans ce cycle
+
+- L'offre et la limite d'utilisateurs n'étaient appliquées nulle part.
+- L'administrateur d'une entreprise ne pouvait pas inviter ses collègues.
+- Un compte existant ne pouvait pas rejoindre une deuxième entreprise.
+- Le journal d'audit n'était visible nulle part.
+
+## Priorités proposées
+
+1. RH et congés : fiches, types de congé, soldes, demande et validation.
+2. Temps et notes de frais, avec le même circuit de validation.
+3. Achats, puis stock, reliés aux produits de la facturation.
+4. Comptabilité alimentée par les factures et les paiements.
+5. CRM et projets, documents, workflows, puis agents IA.

@@ -3,7 +3,7 @@ import { api } from "../lib/api";
 import { DocumentView } from "./DocumentView";
 import { Editor } from "./Editor";
 import { day, KINDS, money, type DocumentRow } from "./types";
-import { Alert, Badge, useAction, useLoad } from "./ui";
+import { Alert, Badge, useAction, useLoad } from "../lib/ui";
 
 type Page = { items: DocumentRow[]; has_more: boolean };
 

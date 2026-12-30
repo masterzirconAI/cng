@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from ...auth import Supabase, User, is_operator
+from ...tenants import tenant_license
 
 router = APIRouter(prefix="/v1", tags=["accounts"])
 
@@ -22,7 +23,8 @@ def me(user: User, sb: Supabase):
         "user": {"id": user.id, "email": user.email},
         "is_operator": is_operator(sb, user.id),
         "memberships": [
-            {"tenant": tenants[m["tenant_id"]], "role": m["role_code"], "membership_status": m["status"]}
+            {"tenant": tenants[m["tenant_id"]], "role": m["role_code"], "membership_status": m["status"],
+             "features": (tenant_license(sb, m["tenant_id"]) or {"features": []})["features"]}
             for m in memberships if m["tenant_id"] in tenants
         ],
     }

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import { decimal, money, percent, VAT_RATES, type ItemKind, type Product, type ProductInput } from "./types";
-import { Alert, Field, useAction, useLoad } from "./ui";
+import { Alert, Field, useAction, useLoad } from "../lib/ui";
 
 const empty: ProductInput = { name: "", item_kind: "service", unit: "unité", unit_price: "", vat_rate: 20, archived: false };
 
