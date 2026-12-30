@@ -9,11 +9,16 @@ import { AuditLog } from "../company/AuditLog";
 import { Entities } from "../company/Entities";
 import { Roles } from "../company/Roles";
 import { Team } from "../company/Team";
+import { Activities } from "../crm/Activities";
+import { CustomerCards } from "../crm/CustomerCards";
+import { Leads } from "../crm/Leads";
+import { Opportunities } from "../crm/Opportunities";
 import { Files } from "../documents/Files";
 import { Employees } from "../people/Employees";
 import { Expenses } from "../people/Expenses";
 import { Leave } from "../people/Leave";
 import { Time } from "../people/Time";
+import { Projects } from "../projects/Projects";
 import { Orders } from "../purchasing/Orders";
 import { SupplierInvoices } from "../purchasing/SupplierInvoices";
 import { Suppliers } from "../purchasing/Suppliers";
@@ -21,6 +26,8 @@ import { Stock } from "../stock/Stock";
 import type { Access, Membership } from "../lib/api";
 
 const BILLING = { dashboard: "Tableau de bord", invoices: "Factures", quotes: "Devis", customers: "Clients", products: "Produits", accounting: "Comptabilité", settings: "Paramètres" };
+const CRM = { opportunities: "Opportunités", leads: "Prospects", activities: "Activités", relations: "Relation client" };
+const PROJECTS = { projects: "Projets" };
 const PEOPLE = { employees: "Salariés", leave: "Congés", time: "Temps", expenses: "Notes de frais" };
 const PURCHASING = { orders: "Commandes", supplier_invoices: "Factures fournisseurs", suppliers: "Fournisseurs" };
 const STOCK = { stock: "Stock" };
@@ -28,9 +35,9 @@ const OTHER = { documents: "Documents" };
 const ADMIN = { team: "Équipe", roles: "Rôles", entities: "Sociétés", audit: "Journal d'audit" };
 const ADMIN_RIGHTS: Record<keyof typeof ADMIN, string> = { team: "users.read", roles: "users.read", entities: "entities.manage", audit: "audit.read" };
 // Each module's documents follow the rights of that module. The API gives the exact list.
-const FILE_RIGHTS = ["documents.read", "documents.manage", "hr.contract.read", "payroll.read", "finance.read", "procurement.read", "workflow.read", "crm.manage", "inventory.manage", "projects.manage"];
+const FILE_RIGHTS = ["documents.read", "documents.manage", "hr.contract.read", "payroll.read", "finance.read", "procurement.read", "workflow.read", "crm.read", "inventory.manage", "projects.read"];
 const PER_ENTITY: string[] = ["dashboard", "invoices", "quotes", "settings"];
-type Tab = keyof typeof BILLING | keyof typeof PEOPLE | keyof typeof PURCHASING | keyof typeof STOCK | keyof typeof OTHER | keyof typeof ADMIN;
+type Tab = keyof typeof BILLING | keyof typeof CRM | keyof typeof PROJECTS | keyof typeof PEOPLE | keyof typeof PURCHASING | keyof typeof STOCK | keyof typeof OTHER | keyof typeof ADMIN;
 type Group = { name: string; tabs: Partial<Record<Tab, string>> };
 
 export function Workspace({ membership, access, userId, onAccessChange }: { membership: Membership; access: Access; userId: string; onAccessChange: () => void }) {
@@ -49,8 +56,14 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
   };
   const buys = access.entities.filter((e) => e.permissions.includes("procurement.read"));
   const buyers = features.includes("procurement") ? buys.filter((e) => e.permissions.includes("procurement.manage")) : [];
+  const sells = access.entities.filter((e) => e.permissions.includes("crm.read"));
+  const sellers = features.includes("crm") ? sells.filter((e) => e.permissions.includes("crm.manage")) : [];
+  const leads = features.includes("projects") ? access.entities.filter((e) => e.permissions.includes("projects.manage")) : [];
   const groups: Group[] = [
-    { name: "Finance", tabs: readable.length ? BILLING : {} }, { name: "Ressources humaines", tabs: people },
+    { name: "Finance", tabs: readable.length ? BILLING : {} }, { name: "CRM", tabs: sells.length && (features.includes("crm") || hasRight(["crm.manage"])) ? CRM : {} },
+    { name: "Ressources humaines", tabs: people },
+    // Everyone sees the projects they work on.
+    { name: "Projets", tabs: features.includes("projects") || hasRight(["projects.read"]) ? PROJECTS : {} },
     { name: "Achats", tabs: buys.length ? PURCHASING : {} }, { name: "Stock", tabs: hasRight(["inventory.read"]) && (features.includes("inventory") || hasRight(["inventory.manage"])) ? STOCK : {} },
     { name: "Documents", tabs: hasRight(FILE_RIGHTS) ? OTHER : {} }, { name: "Administration", tabs: admin },
   ].filter((g) => Object.keys(g.tabs).length);
@@ -92,6 +105,11 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
         {tab === "products" && <Products base={base} canWrite={canWrite} />}
         {tab === "accounting" && <Accounting base={root} entities={readable} licensed={licensed} />}
         {tab === "settings" && <Settings base={base} canWrite={writable.includes(chosen)} entity={chosen} />}
+        {tab === "opportunities" && <Opportunities base={root} entities={sells} writable={sellers} userId={userId} />}
+        {tab === "leads" && <Leads base={root} writable={sellers} userId={userId} />}
+        {tab === "activities" && <Activities base={root} canWrite={sellers.length > 0} userId={userId} />}
+        {tab === "relations" && <CustomerCards base={root} writable={sellers} userId={userId} />}
+        {tab === "projects" && <Projects base={root} entities={access.entities} writable={leads} crm={sells.length > 0} />}
         {tab === "employees" && <Employees base={root} entities={access.entities} licensed={features.includes("hr")} />}
         {tab === "leave" && <Leave base={root} />}
         {tab === "time" && <Time base={root} />}

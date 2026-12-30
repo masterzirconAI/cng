@@ -20,5 +20,5 @@ export const PERMISSIONS: Record<string, string> = {
   "finance.manage": "Gérer les données financières", "finance.post": "Comptabiliser les écritures", "procurement.read": "Voir les achats", "procurement.manage": "Gérer les achats",
   "procurement.approve": "Valider les achats", "documents.read": "Voir les documents", "documents.manage": "Gérer les documents", "workflow.read": "Voir les workflows",
   "workflow.manage": "Gérer les workflows", "ai.read": "Voir l'usage de l'IA", "ai.manage": "Configurer les agents", "ai.approve": "Valider les actions sensibles de l'IA",
-  "crm.manage": "Gérer le CRM", "inventory.read": "Voir le stock", "inventory.manage": "Gérer le stock", "projects.manage": "Gérer les projets", "audit.read": "Voir le journal d'audit",
+  "crm.read": "Voir le CRM", "crm.manage": "Gérer le CRM", "inventory.read": "Voir le stock", "inventory.manage": "Gérer le stock", "projects.read": "Voir tous les projets", "projects.manage": "Gérer les projets", "audit.read": "Voir le journal d'audit",
 };

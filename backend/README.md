@@ -8,6 +8,8 @@ Une seule application FastAPI, découpée en modules dans `app/modules/`. Chaque
 - `accounting` : comptabilité générale, clôture et export FEC
 - `procurement` : fournisseurs, commandes, réceptions et factures fournisseurs
 - `inventory` : articles, entrepôts et mouvements de stock
+- `crm` : prospects, contacts, opportunités et activités
+- `projects` : projets, tâches et jalons
 - `people` : salariés, congés, temps et notes de frais
 - `entities` : sociétés de l'entreprise
 - `members` : membres, rôles et journal d'audit

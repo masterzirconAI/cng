@@ -113,3 +113,10 @@ tfoot th{text-align:left}tfoot th.num{text-align:right}
 @media(max-width:650px){.entry-line{grid-template-columns:repeat(2,1fr)}}
 .panel>p,.panel .muted+.filters{margin-top:14px}
 .filters .entity-picker{margin:0;display:flex}.filters .entity-picker input{width:auto}
+
+/* CRM */
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start;margin-top:16px}
+.board .panel{margin-top:0}
+.deal{border:1px solid #dfe5ef;border-radius:10px;padding:10px 12px;margin-top:10px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.deal .link-button{font-weight:700;text-align:left}
+@media(max-width:800px){.board{grid-template-columns:1fr}}

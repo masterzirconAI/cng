@@ -11,5 +11,5 @@ values ('UUID-DE-L-UTILISATEUR')
 on conflict (user_id) do update set is_active = true;
 ```
 
-3. Sur un projet hébergé, exposer dans les réglages de la Data API uniquement `platform`, `iam`, `licensing`, `audit`, `billing`, `core`, `documents`, `hr`, `procurement`, `inventory` et `finance`. Ne pas exposer `payroll` et les autres : leurs droits d'accès n'ont pas encore été revus.
+3. Sur un projet hébergé, exposer dans les réglages de la Data API uniquement `platform`, `iam`, `licensing`, `audit`, `billing`, `core`, `documents`, `hr`, `procurement`, `inventory`, `finance`, `crm` et `projects`. Ne pas exposer `payroll` et les autres : leurs droits d'accès n'ont pas encore été revus.
 4. Régler l'URL du site et l'envoi d'e-mails dans Supabase Auth : le lien d'invitation ouvre l'application, qui demande de choisir un mot de passe.

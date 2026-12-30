@@ -72,6 +72,7 @@ class TimeEntry(Input):
     work_date: date
     hours: Hours
     description: Text = ""
+    project_id: UUID | None = None  # an active project of the caller
 
 
 class Timesheet(Input):

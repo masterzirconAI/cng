@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000` et `20261230250000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000` et `20261230260000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -25,8 +25,8 @@ Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEM
 | Paie | `payroll` | NOT_IMPLEMENTED (tables seules) |
 | Achats | `procurement` | PARTIALLY_IMPLEMENTED |
 | Stock | `inventory` | PARTIALLY_IMPLEMENTED |
-| CRM | `crm` | NOT_IMPLEMENTED (tables seules) |
-| Projets | `projects` | NOT_IMPLEMENTED (tables seules) |
+| CRM | `crm` | PARTIALLY_IMPLEMENTED |
+| Projets | `projects` | PARTIALLY_IMPLEMENTED |
 | Documents | `documents` | PARTIALLY_IMPLEMENTED |
 | OCR et recherche | `documents` | NOT_IMPLEMENTED (tables seules) |
 | Workflows | `workflows` | NOT_IMPLEMENTED (tables seules) |
@@ -55,7 +55,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 112 points d'accès, dont 110 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 139 points d'accès, dont 137 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré, suivi de consommation | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -123,7 +123,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| Clients et produits | Fait | Import, lien avec le CRM et le stock | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Clients et produits | Fait | Import, lien avec le stock | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | Devis, facture, avoir | Fait, numérotation sans trou, documents figés | Acomptes, factures récurrentes | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | Paiements partiels et annulation | Fait | Remboursements | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | PDF | Fait | Logo, relecture par un expert-comptable | API et contrôle visuel : réussi | VERIFIED_OPERATIONAL |
@@ -157,7 +157,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Chacun ne voit que ce qui le concerne | Fait. Les tables ne sont plus lisibles depuis le navigateur | | API : réussi | VERIFIED_OPERATIONAL |
 | Demande, validation, refus motivé, annulation d'un congé | Fait, demi-journées et 11 jours fériés de métropole | Notifications, calendrier d'équipe, temps partiel, Alsace-Moselle | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Soldes de congés | Crédit manuel, individuel ou collectif, par type | Acquisition automatique et report annuel | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Feuilles de temps par semaine | Fait, avec validation | Projets, centres de coût, heures supplémentaires, export | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Feuilles de temps par semaine | Fait, avec validation et temps par projet | Centres de coût, heures supplémentaires, export | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Notes de frais avec justificatif | Fait, avec validation et suivi du remboursement | TVA récupérable, barème kilométrique, écritures comptables, OCR | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 
 ## Achats et stock
@@ -189,6 +189,29 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Exercices, verrouillage, clôture et à-nouveaux | Fait | Affectation du résultat guidée | API : réussi. La clôture n'a pas été jouée dans le navigateur | PARTIALLY_IMPLEMENTED |
 | Export FEC | 18 colonnes, tabulations | Contrôle avec l'outil Test Compta Demat de l'administration | Navigateur et API : réussi | IMPLEMENTED_NEEDS_TESTING |
 
+## CRM
+
+- Fichiers : `backend/app/modules/crm/`, `frontend/src/crm/`. Base : schéma `crm`. API : `/crm`
+- Droits : `crm.read` et `crm.manage`. Les prospects, contacts et clients sont communs aux sociétés, une opportunité appartient à une société
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Prospects et conversion en client, contact et opportunité | Fait | Import, formulaire web, détection des doublons | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Opportunités par étape, montant probable, raison d'une perte | Fait | Étapes réglables, glisser-déposer, prévisions par mois | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Devis créé depuis une opportunité | Fait, en brouillon. Il faut aussi `finance.manage` | Opportunité gagnée automatiquement quand le devis est accepté | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Activités à faire et historique du client | Fait. Les montants ne sont montrés qu'avec `finance.read` | Rappels, agenda, e-mails reçus et envoyés | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+
+## Projets
+
+- Fichiers : `backend/app/modules/projects/`, `frontend/src/projects/`. Base : schéma `projects`, `time_tracking.time_entries`. API : `/projects`
+- Droits : `projects.read` et `projects.manage` par société. Sans ces droits, chacun voit les projets de son équipe. Le chef de projet gère les tâches et les jalons
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Projets, équipe, client, opportunité gagnée | Fait | Modèles de projet, pièces jointes depuis le projet | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Tâches et jalons, retards | Fait. Le responsable d'une tâche la fait avancer | Dépendances, diagramme de Gantt, notifications | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Temps passé, comparé au temps prévu | Fait, depuis les feuilles de temps validées | Coût du temps, achats et factures du projet, marge | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+
 ## Modules où seules les tables existent
 
 Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de l'offre, l'audit et les tests. Aucun de ces schémas n'est exposé par l'API.
@@ -197,7 +220,6 @@ Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de 
 |---|---|---|
 | Contrats de travail | `hr.*` | Lecture fermée au navigateur, aucune règle métier |
 | Paie | `payroll.*` | Un responsable ou un comptable peut écrire dans les bulletins. Les règles légales de paie sont un projet à part |
-| CRM, projets | `crm.*`, `projects.*` | Liés à l'ancienne table `finance.customers`, à relier à `billing.customers` |
 | OCR | `documents.ocr_*` | Aucun moteur d'OCR |
 | Workflows | `workflow.*` | Aucun moteur d'exécution |
 | Agents IA | `ai.*` | Aucun fournisseur, aucun outil, budget non appliqué |
@@ -211,6 +233,6 @@ Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de 
 
 ## Priorités
 
-1. CRM, projets et rapports.
+1. Rapports.
 2. OCR, puis agents IA et planificateur.
 3. Paie, puis durcissement.

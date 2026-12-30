@@ -59,6 +59,7 @@ const LAYERS = [
 ];
 
 const CHANGELOG = [
+  ["0.10.0", "CRM (leads, contacts, opportunities, activities, quotes from an opportunity) and projects (tasks, milestones, team, time charged from timesheets)."],
   ["0.9.0", "General ledger: chart of accounts, entries, imports from other modules, matching, closing and FEC export."],
   ["0.8.0", "Suppliers, purchase orders, receipts, supplier invoices and stock."],
   ["0.7.0", "Employees, departments, leave, timesheets and expenses with receipts."],

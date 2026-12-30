@@ -24,3 +24,5 @@
 22. **Le stock ne change que par un mouvement.** Un mouvement ne se modifie pas : on le corrige par un autre. Le stock est valorisé au coût moyen pondéré. Un transfert entre deux sociétés est refusé, car c'est une vente.
 23. **La comptabilité lit les autres modules, qui ne la connaissent pas.** Elle crée un brouillon par opération (facture, règlement, achat, frais). Le comptable le relit, puis le valide. Une même opération n'est jamais reprise deux fois.
 24. **Une écriture validée ne change plus.** Son numéro suit l'ordre des validations dans l'exercice, sans trou. Des déclencheurs de la base bloquent toute modification, même hors de l'application.
+25. **Un seul fichier client.** Le CRM et les projets utilisent les clients de la facturation. L'ancienne table `finance.customers` ne sert plus. Convertir un prospect crée la fiche client ou rejoint une fiche existante.
+26. **Être dans l'équipe suffit pour voir un projet.** Un salarié n'a besoin d'aucun droit particulier. Seul un projet en cours accepte des heures, et elles comptent une fois la feuille de temps validée.

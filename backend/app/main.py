@@ -7,6 +7,7 @@ from .config import get_settings
 from .modules.accounting.router import router as accounting_router
 from .modules.accounts.router import router as accounts_router
 from .modules.billing.router import router as billing_router
+from .modules.crm.router import router as crm_router
 from .modules.documents.router import router as documents_router
 from .modules.entities.router import router as entities_router
 from .modules.inventory.router import router as inventory_router
@@ -14,8 +15,9 @@ from .modules.members.router import router as members_router
 from .modules.people.router import router as people_router
 from .modules.platform.router import router as platform_router
 from .modules.procurement.router import router as procurement_router
+from .modules.projects.router import router as projects_router
 
-app = FastAPI(title="CNG API", version="0.9.0")
+app = FastAPI(title="CNG API", version="0.10.0")
 http.install(app)
 app.add_middleware(
     CORSMiddleware,
@@ -34,6 +36,8 @@ app.include_router(people_router)
 app.include_router(procurement_router)
 app.include_router(inventory_router)
 app.include_router(accounting_router)
+app.include_router(crm_router)
+app.include_router(projects_router)
 
 contract.install(app)
 
