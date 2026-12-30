@@ -10,6 +10,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from supabase import AuthApiError, Client, ClientOptions, create_client
 
+from . import limits
 from .config import get_settings
 
 
@@ -42,7 +43,7 @@ def bearer_token(credentials: Annotated[HTTPAuthorizationCredentials | None, Dep
 
 
 # The token is checked before the Supabase client is built.
-def current_user(token: Annotated[str, Depends(bearer_token)], sb: Supabase) -> CurrentUser:
+def current_user(request: Request, token: Annotated[str, Depends(bearer_token)], sb: Supabase) -> CurrentUser:
     try:
         response = sb.auth.get_user(token)
     except AuthApiError as exc:
@@ -52,6 +53,8 @@ def current_user(token: Annotated[str, Depends(bearer_token)], sb: Supabase) -> 
         raise HTTPException(503, "Authentication service unavailable") from exc
     if not response or not response.user:
         raise HTTPException(401, "Invalid session")
+    request.state.user_id = response.user.id  # for the usage figures
+    limits.check(response.user.id, get_settings().requests_per_minute)
     return CurrentUser(id=response.user.id, email=response.user.email)
 
 

@@ -5,6 +5,7 @@ import { Dashboard } from "../billing/Dashboard";
 import { Documents } from "../billing/Documents";
 import { Products } from "../billing/Products";
 import { Settings } from "../billing/Settings";
+import { ApiKeys } from "../company/ApiKeys";
 import { AuditLog } from "../company/AuditLog";
 import { Entities } from "../company/Entities";
 import { Roles } from "../company/Roles";
@@ -35,8 +36,8 @@ const STOCK = { stock: "Stock" };
 const REPORTS = { reports: "Rapports" };
 const REPORT_RIGHTS = ["finance.read", "procurement.read", "inventory.read", "hr.employee.manage", "crm.read", "projects.read"];
 const OTHER = { documents: "Documents" };
-const ADMIN = { team: "Équipe", roles: "Rôles", entities: "Sociétés", audit: "Journal d'audit" };
-const ADMIN_RIGHTS: Record<keyof typeof ADMIN, string> = { team: "users.read", roles: "users.read", entities: "entities.manage", audit: "audit.read" };
+const ADMIN = { team: "Équipe", roles: "Rôles", entities: "Sociétés", api: "API", audit: "Journal d'audit" };
+const ADMIN_RIGHTS: Record<keyof typeof ADMIN, string> = { team: "users.read", roles: "users.read", entities: "entities.manage", api: "users.manage", audit: "audit.read" };
 // Each module's documents follow the rights of that module. The API gives the exact list.
 const FILE_RIGHTS = ["documents.read", "documents.manage", "hr.contract.read", "payroll.read", "finance.read", "procurement.read", "workflow.read", "crm.read", "inventory.manage", "projects.read"];
 const PER_ENTITY: string[] = ["dashboard", "invoices", "quotes", "settings"];
@@ -126,6 +127,7 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
         {tab === "team" && <Team tenantId={tenant.id} userId={userId} canManage={access.permissions.includes("users.manage")} />}
         {tab === "roles" && <Roles tenantId={tenant.id} canManage={access.permissions.includes("roles.manage")} />}
         {tab === "entities" && <Entities tenantId={tenant.id} onChange={onAccessChange} />}
+        {tab === "api" && <ApiKeys tenantId={tenant.id} canManage={access.permissions.includes("users.manage")} canAudit={access.permissions.includes("audit.read")} />}
         {tab === "audit" && <AuditLog tenantId={tenant.id} />}
       </div>
     </>

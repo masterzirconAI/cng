@@ -11,6 +11,7 @@ type Page = { items: Event[]; has_more: boolean };
 const ACTIONS: Record<string, string> = {
   "tenant.created": "Entreprise créée", "tenant.updated": "Entreprise modifiée", "member.invited": "Membre invité", "member.updated": "Accès d'un membre modifié",
   "entity.created": "Société ajoutée", "entity.updated": "Société modifiée", "role.saved": "Rôle enregistré", "role.deleted": "Rôle supprimé",
+  "api_key.created": "Clé d'API créée", "api_key.revoked": "Clé d'API révoquée",
   "document.uploaded": "Document ajouté", "document.downloaded": "Document téléchargé", "document.updated": "Document modifié",
   "reading.validated": "Lecture validée", "reading.rejected": "Lecture refusée", "reading.restarted": "Lecture relancée",
   "document.archived": "Document archivé", "document.restored": "Document restauré",

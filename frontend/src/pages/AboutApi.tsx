@@ -2,53 +2,43 @@ import { useEffect, useState } from "react";
 import { baseUrl } from "../lib/api";
 import { endpoints, jsonSchema, resolve, sample, typeName, type Contract, type Endpoint, type Schema } from "../lib/openapi";
 
-const AUTH_URL = `${(import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? "https://<project>.supabase.co"}/auth/v1/token?grant_type=password`;
-
 const EXAMPLES: Record<string, string> = {
-  cURL: `# 1. Sign in (the publishable key is the one used by the web application)
-TOKEN=$(curl -s '${AUTH_URL}' \\
-  -H "apikey: $CNG_PUBLISHABLE_KEY" -H 'Content-Type: application/json' \\
-  -d "{\\"email\\": \\"$CNG_EMAIL\\", \\"password\\": \\"$CNG_PASSWORD\\"}" | jq -r .access_token)
+  cURL: `# 1. Exchange the API key for an access token
+TOKEN=$(curl -s '${baseUrl}/api/v1/token' -H 'Content-Type: application/json' \\
+  -d "{\\"api_key\\": \\"$CNG_API_KEY\\"}" | jq -r .access_token)
 
 # 2. Call the API
 curl '${baseUrl}/api/v1/me' -H "Authorization: Bearer $TOKEN"`,
   Python: `import os, httpx
 
-session = httpx.post("${AUTH_URL}",
-    headers={"apikey": os.environ["CNG_PUBLISHABLE_KEY"]},
-    json={"email": os.environ["CNG_EMAIL"], "password": os.environ["CNG_PASSWORD"]}).raise_for_status().json()
+api = httpx.Client(base_url="${baseUrl}")
+token = api.post("/api/v1/token", json={"api_key": os.environ["CNG_API_KEY"]}).raise_for_status().json()
 
-api = httpx.Client(base_url="${baseUrl}", headers={"Authorization": f"Bearer {session['access_token']}"})
+api.headers["Authorization"] = f"Bearer {token['access_token']}"
 print(api.get("/api/v1/me").raise_for_status().json())`,
-  TypeScript: `const { CNG_PUBLISHABLE_KEY, CNG_EMAIL, CNG_PASSWORD } = process.env;
-
-const session = await fetch("${AUTH_URL}", {
+  TypeScript: `const token = await fetch("${baseUrl}/api/v1/token", {
   method: "POST",
-  headers: { apikey: CNG_PUBLISHABLE_KEY!, "Content-Type": "application/json" },
-  body: JSON.stringify({ email: CNG_EMAIL, password: CNG_PASSWORD }),
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ api_key: process.env.CNG_API_KEY }),
 }).then((r) => r.json());
 
 const response = await fetch("${baseUrl}/api/v1/me", {
-  headers: { Authorization: \`Bearer \${session.access_token}\` },
+  headers: { Authorization: \`Bearer \${token.access_token}\` },
 });
 console.log(await response.json());`,
   "C#": `using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 
-string Env(string name) => Environment.GetEnvironmentVariable(name)!;
-using var http = new HttpClient();
+using var http = new HttpClient { BaseAddress = new Uri("${baseUrl}") };
 
-var signIn = new HttpRequestMessage(HttpMethod.Post, "${AUTH_URL}")
-{
-    Content = JsonContent.Create(new { email = Env("CNG_EMAIL"), password = Env("CNG_PASSWORD") })
-};
-signIn.Headers.Add("apikey", Env("CNG_PUBLISHABLE_KEY"));
-var session = await (await http.SendAsync(signIn)).Content.ReadFromJsonAsync<JsonElement>();
+var answer = await http.PostAsJsonAsync("/api/v1/token", new { api_key = Environment.GetEnvironmentVariable("CNG_API_KEY") });
+answer.EnsureSuccessStatusCode();
+var token = await answer.Content.ReadFromJsonAsync<JsonElement>();
 
 http.DefaultRequestHeaders.Authorization =
-    new AuthenticationHeaderValue("Bearer", session.GetProperty("access_token").GetString());
-Console.WriteLine(await http.GetStringAsync("${baseUrl}/api/v1/me"));`,
+    new AuthenticationHeaderValue("Bearer", token.GetProperty("access_token").GetString());
+Console.WriteLine(await http.GetStringAsync("/api/v1/me"));`,
 };
 
 const LAYERS = [
@@ -59,6 +49,7 @@ const LAYERS = [
 ];
 
 const CHANGELOG = [
+  ["0.13.0", "API keys for integrations, exchanged for a one hour token. Limit of requests per minute and usage figures."],
   ["0.12.0", "Automatic reading of documents: text search, invoice fields, human review, and supplier invoices filled in from their file."],
   ["0.11.0", "Reports on every module, on screen and as CSV."],
   ["0.10.0", "CRM (leads, contacts, opportunities, activities, quotes from an opportunity) and projects (tasks, milestones, team, time charged from timesheets)."],
@@ -104,11 +95,11 @@ export function AboutApi() {
       <section className="panel">
         <h2>Quick start</h2>
         <ol>
-          <li>Ask a company administrator to invite you to CNG, then choose your password.</li>
-          <li>Sign in to get an access token. It is valid for a limited time and carries your own rights.</li>
+          <li>Ask a company administrator to create an API key in Administration, API. The key has its own roles and an end date, and is shown only once.</li>
+          <li>Exchange the key for an access token. The token carries the rights of the key and lasts for <code>expires_in</code> seconds: then ask for a new one.</li>
           <li>Call <code>/api/v1/me</code> to list your companies, legal entities and permissions.</li>
         </ol>
-        <p className="muted">API keys for unattended integrations are not available yet.</p>
+        <p className="muted">Keep the key on a server, never in a web page or a mobile application. Too many requests in a minute get a <code>429</code> answer: wait for the number of seconds given in <code>Retry-After</code>.</p>
         <div className="tabs" role="group" aria-label="Language">{Object.keys(EXAMPLES).map((l) => <button key={l} className={l === language ? "active" : ""} aria-pressed={l === language} onClick={() => setLanguage(l)}>{l}</button>)}</div>
         <pre tabIndex={0}>{EXAMPLES[language]}</pre>
       </section>

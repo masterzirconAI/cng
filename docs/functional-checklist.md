@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000` et `20261230280000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000` et `20261230290000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -56,12 +56,14 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 148 points d'accès, dont 146 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 154 points d'accès, dont 152 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
-| Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré, suivi de consommation | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
-| Clés d'API et droits par clé | | Tout | Aucun | NOT_IMPLEMENTED |
-| Passerelle : débit, délais, adresses IP | | Tout, dépend de l'hébergement | Aucun | BLOCKED_BY_DEPENDENCY |
+| Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
+| Clés d'API et droits par clé | Rôles par société, date de fin, révocation immédiate, affichage unique. Une clé ne gère jamais les accès | OAuth pour des applications tierces | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Suivi de la consommation | Par entreprise, par compte et par clé, 90 jours, avec les erreurs et les durées | Alertes, coûts, facturation à l'usage | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Limite de requêtes par minute | Par compte et par clé, dans chaque programme d'API | Compteur commun à plusieurs programmes, limite par offre | API : réussi | PARTIALLY_IMPLEMENTED |
+| Passerelle : délais, adresses IP, répartition de charge | | Tout, dépend de l'hébergement | Aucun | BLOCKED_BY_DEPENDENCY |
 
 ## Entreprises et offres
 

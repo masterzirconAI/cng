@@ -15,12 +15,14 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 from supabase import PostgrestAPIError
 
+from . import usage
+
 log = logging.getLogger("cng.access")
 MAX_BODY = 26 * 1024 * 1024  # a 25 MB document and its form
 REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
 
 CODES = {400: "bad_request", 401: "unauthenticated", 403: "forbidden", 404: "not_found", 405: "method_not_allowed", 409: "conflict", 413: "too_large",
-         422: "invalid_request", 500: "internal_error", 502: "upstream_error", 503: "unavailable"}
+         422: "invalid_request", 429: "rate_limited", 500: "internal_error", 502: "upstream_error", 503: "unavailable"}
 
 DATABASE_ERRORS = {
     "42501": (403, "Accès refusé."),
@@ -65,10 +67,14 @@ async def request_context(request: Request, call_next):
         log.exception("Unhandled error, request %s", request.state.request_id)
         response = error(request, 500, "Une erreur inattendue est survenue.")
     response.headers["X-Request-ID"] = request.state.request_id
-    route = request.scope.get("route")
+    route = getattr(request.scope.get("route"), "path", None)
+    ms = round((time.perf_counter() - start) * 1000, 1)
+    if route and (user_id := getattr(request.state, "user_id", None)):
+        tenant_id = request.path_params.get("tenant_id")
+        usage.count(user_id, tenant_id and str(tenant_id), request.method, route, response.status_code, ms)
     log.info(json.dumps({  # the route template, not the URL: no identifier or query in the logs
-        "request_id": request.state.request_id, "method": request.method, "route": getattr(route, "path", None),
-        "status": response.status_code, "ms": round((time.perf_counter() - start) * 1000, 1),
+        "request_id": request.state.request_id, "method": request.method, "route": route,
+        "status": response.status_code, "ms": ms,
     }))
     return response
 

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { percent } from "../billing/types";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
+import { Usage } from "../lib/Usage";
 import { api, message, type Tenant } from "../lib/api";
 
 type TenantRow = Tenant & { created_at: string; package_code: string | null };
@@ -117,6 +118,7 @@ export function Platform() {
         </div>
       </section>
       <DocumentReading />
+      <Usage path="/api/v1/api-usage" />
     </>
   );
 }

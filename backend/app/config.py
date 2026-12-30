@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     supabase_url: str = ""
     supabase_service_role_key: str = ""
     cors_origins: str = "http://localhost:5173"
+    requests_per_minute: int = 600  # per caller and per API process
     storage_provider: Literal["supabase", "file_share"] = "supabase"
     storage_bucket: str = "cng-documents"
     storage_root: str = ""  # folder of the file_share provider

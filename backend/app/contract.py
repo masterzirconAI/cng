@@ -8,7 +8,8 @@ from .tenants import tenant_access
 
 DESCRIPTION = """API of Confluence NEWAI Governance (CNG).
 
-Every endpoint except the health checks requires `Authorization: Bearer <access token>`.
+Every endpoint except the health checks and `/api/v1/token` requires `Authorization: Bearer <access token>`.
+An integration gets this token by sending its API key to `/api/v1/token`.
 Rights depend on the roles of the caller in each company (tenant) and legal entity.
 Responses carry an `X-Request-ID` header, also present in error bodies and in the audit log.
 """
@@ -57,8 +58,11 @@ def install(app: FastAPI) -> None:
                     operation = schema["paths"][route.path_format][method.lower()]
                     operation |= _requirements(route.dependant)
                     operation["responses"].pop("422", None)
+                    if route.path == "/api/v1/token":
+                        for status, text in (("401", "Key refused, expired or revoked"), ("422", "Invalid request"), ("429", "Too many requests")):
+                            operation["responses"][status] = {"description": text} | failure
                     if operation.get("security"):
-                        for status, text in (("401", "No valid session"), ("403", "Missing right"), ("404", "Not found"), ("422", "Invalid request or business rule")):
+                        for status, text in (("401", "No valid session"), ("403", "Missing right"), ("404", "Not found"), ("422", "Invalid request or business rule"), ("429", "Too many requests: wait for the time given in Retry-After")):
                             operation["responses"][status] = {"description": text} | failure
             app.openapi_schema = schema
         return app.openapi_schema

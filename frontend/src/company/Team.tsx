@@ -3,16 +3,22 @@ import { api } from "../lib/api";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
 import { roleName, STATUSES } from "./labels";
 
-type Assignment = { role: string; entity_id: string | null };
+export type Assignment = { role: string; entity_id: string | null };
 type Member = { id: string; user_id: string; email: string; roles: Assignment[]; status: string };
 type Role = { code: string; name: string };
 type Entity = { id: string; name: string };
-type TeamData = { items: Member[]; roles: Role[]; entities: Entity[]; license: { package_name: string; used_users: number; max_users: number } | null };
+export type RoleChoices = { roles: Role[]; entities: Entity[] };
+type TeamData = RoleChoices & { items: Member[]; license: { package_name: string; used_users: number; max_users: number } | null };
 
 const tone = (status: string) => ({ active: "good", invited: "info", suspended: "bad" })[status] ?? "neutral";
 const NEW: Assignment = { role: "employee", entity_id: null };
 
-function RoleEditor({ data, value, onChange }: { data: TeamData; value: Assignment[]; onChange: (value: Assignment[]) => void }) {
+export function describeRole(data: RoleChoices, a: Assignment) {
+  const name = roleName(data.roles.find((r) => r.code === a.role) ?? { code: a.role });
+  return a.entity_id ? `${name} (${data.entities.find((e) => e.id === a.entity_id)?.name})` : name;
+}
+
+export function RoleEditor({ data, value, onChange }: { data: RoleChoices; value: Assignment[]; onChange: (value: Assignment[]) => void }) {
   const set = (i: number, change: Partial<Assignment>) => onChange(value.map((a, j) => (i === j ? { ...a, ...change } : a)));
   return (
     <div className="role-editor">
@@ -50,10 +56,6 @@ export function Team({ tenantId, userId, canManage }: { tenantId: string; userId
   const submit = (event: FormEvent) => {
     event.preventDefault();
     act(`${email} a été ajouté à l'équipe.`, async () => { await api(path, { email, roles }); setEmail(""); setRoles([NEW]); });
-  };
-  const describe = (a: Assignment) => {
-    const name = roleName(data!.roles.find((r) => r.code === a.role) ?? { code: a.role });
-    return a.entity_id ? `${name} (${data!.entities.find((e) => e.id === a.entity_id)?.name})` : name;
   };
 
   return (
@@ -94,7 +96,7 @@ export function Team({ tenantId, userId, canManage }: { tenantId: string; userId
                 return (
                   <tr key={m.id}>
                     <td>{m.email}{self && " (vous)"}</td>
-                    <td>{m.roles.map(describe).join(", ")}</td>
+                    <td>{m.roles.map((r) => describeRole(data, r)).join(", ")}</td>
                     <td><span className={`status ${tone(m.status)}`}>{STATUSES[m.status]}</span></td>
                     <td>{manageable && <span className="row-actions">
                       <button className="link-button" disabled={busy} aria-label={`Modifier les rôles de ${m.email}`} onClick={() => setEditing(m)}>Modifier</button>

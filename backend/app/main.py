@@ -1,8 +1,10 @@
+from contextlib import asynccontextmanager
+
 import yaml
 from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import contract, http
+from . import contract, http, usage
 from .config import get_settings
 from .modules.accounting.router import router as accounting_router
 from .modules.accounts.router import router as accounts_router
@@ -10,6 +12,7 @@ from .modules.billing.router import router as billing_router
 from .modules.crm.router import router as crm_router
 from .modules.documents.router import router as documents_router
 from .modules.entities.router import router as entities_router
+from .modules.integrations.router import router as integrations_router
 from .modules.inventory.router import router as inventory_router
 from .modules.members.router import router as members_router
 from .modules.people.router import router as people_router
@@ -18,19 +21,27 @@ from .modules.procurement.router import router as procurement_router
 from .modules.projects.router import router as projects_router
 from .modules.reports.router import router as reports_router
 
-app = FastAPI(title="CNG API", version="0.12.0")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    yield
+    usage.flush()
+
+
+app = FastAPI(title="CNG API", version="0.13.0", lifespan=lifespan)
 http.install(app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in get_settings().cors_origins.split(",") if o.strip()],
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
-    expose_headers=["X-Request-ID", "Content-Disposition"],
+    expose_headers=["X-Request-ID", "Content-Disposition", "Retry-After"],
 )
 app.include_router(accounts_router)
 app.include_router(platform_router)
 app.include_router(entities_router)
 app.include_router(members_router)
+app.include_router(integrations_router)
 app.include_router(billing_router)
 app.include_router(documents_router)
 app.include_router(people_router)
