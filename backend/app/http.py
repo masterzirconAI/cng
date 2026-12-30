@@ -16,9 +16,10 @@ from starlette.exceptions import HTTPException
 from supabase import PostgrestAPIError
 
 log = logging.getLogger("cng.access")
+MAX_BODY = 26 * 1024 * 1024  # a 25 MB document and its form
 REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
 
-CODES = {400: "bad_request", 401: "unauthenticated", 403: "forbidden", 404: "not_found", 405: "method_not_allowed", 409: "conflict",
+CODES = {400: "bad_request", 401: "unauthenticated", 403: "forbidden", 404: "not_found", 405: "method_not_allowed", 409: "conflict", 413: "too_large",
          422: "invalid_request", 500: "internal_error", 502: "upstream_error", 503: "unavailable"}
 
 DATABASE_ERRORS = {
@@ -54,8 +55,12 @@ async def request_context(request: Request, call_next):
     given = request.headers.get("x-request-id", "")
     request.state.request_id = given if REQUEST_ID.fullmatch(given) else str(uuid4())
     start = time.perf_counter()
+    length = request.headers.get("content-length", "")
     try:
-        response = await call_next(request)
+        if length.isdigit() and int(length) > MAX_BODY:
+            response = error(request, 413, "La requête est trop volumineuse.")
+        else:
+            response = await call_next(request)
     except Exception:
         log.exception("Unhandled error, request %s", request.state.request_id)
         response = error(request, 500, "Une erreur inattendue est survenue.")

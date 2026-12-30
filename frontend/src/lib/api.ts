@@ -17,8 +17,9 @@ async function send(path: string, method: string, body?: unknown): Promise<Respo
   const token = (await supabase?.auth.getSession())?.data.session?.access_token;
   const response = await fetch(baseUrl + path, {
     method,
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token ?? ""}` },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    // The browser sets the content type of a form itself, with its boundary.
+    headers: { ...(body instanceof FormData ? {} : { "Content-Type": "application/json" }), Authorization: `Bearer ${token ?? ""}` },
+    body: body === undefined || body instanceof FormData ? body : JSON.stringify(body),
   }).catch(() => {
     throw new Error("Le serveur ne répond pas. Vérifiez votre connexion.");
   });

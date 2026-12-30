@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -9,6 +10,9 @@ class Settings(BaseSettings):
     supabase_url: str = ""
     supabase_service_role_key: str = ""
     cors_origins: str = "http://localhost:5173"
+    storage_provider: Literal["supabase", "file_share"] = "supabase"
+    storage_bucket: str = "cng-documents"
+    storage_root: str = ""  # folder of the file_share provider
 
     @property
     def configured(self) -> bool:

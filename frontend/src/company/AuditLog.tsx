@@ -11,6 +11,8 @@ type Page = { items: Event[]; has_more: boolean };
 const ACTIONS: Record<string, string> = {
   "tenant.created": "Entreprise créée", "tenant.updated": "Entreprise modifiée", "member.invited": "Membre invité", "member.updated": "Accès d'un membre modifié",
   "entity.created": "Société ajoutée", "entity.updated": "Société modifiée", "role.saved": "Rôle enregistré", "role.deleted": "Rôle supprimé",
+  "document.uploaded": "Document ajouté", "document.downloaded": "Document téléchargé", "document.updated": "Document modifié",
+  "document.archived": "Document archivé", "document.restored": "Document restauré",
   "quote.issued": "Devis émis", "quote.accepted": "Devis accepté", "quote.refused": "Devis refusé", "invoice.issued": "Facture émise",
   "credit_note.issued": "Avoir émis", "payment.added": "Paiement enregistré", "payment.voided": "Paiement annulé",
 };

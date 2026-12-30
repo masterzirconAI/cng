@@ -47,11 +47,25 @@ def require(permission: str, feature: str | None = None, everywhere: bool = Fals
     def check(access: Annotated[Access, Depends(tenant_access)], sb: Supabase) -> Access:
         if not (permission in access.permissions if everywhere else access.can_somewhere(permission)):
             raise HTTPException(403, "Accès refusé.")
-        if feature and feature not in (tenant_license(sb, access.tenant_id) or {"features": []})["features"]:
-            raise HTTPException(403, "L'offre de votre entreprise ne comprend pas ce module, ou son abonnement n'est plus actif.")
+        if feature:
+            check_feature(sb, access, feature)
         return access
     check.permission, check.feature = permission, feature  # published in the OpenAPI contract
     return check
+
+
+def require_feature(feature: str):
+    """Dependency for operations whose permission depends on the data: the database checks it."""
+    def check(access: Annotated[Access, Depends(tenant_access)], sb: Supabase) -> Access:
+        check_feature(sb, access, feature)
+        return access
+    check.feature = feature
+    return check
+
+
+def check_feature(sb: Client, access: Access, feature: str) -> None:
+    if feature not in (tenant_license(sb, access.tenant_id) or {"features": []})["features"]:
+        raise HTTPException(403, "L'offre de votre entreprise ne comprend pas ce module, ou son abonnement n'est plus actif.")
 
 
 def call(sb: Client, schema: str, function: str, tenant_id: UUID | str, actor: CurrentUser, **params):

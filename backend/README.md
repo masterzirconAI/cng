@@ -4,6 +4,7 @@ Une seule application FastAPI, découpée en modules dans `app/modules/`. Chaque
 
 - `accounts` : utilisateur connecté et ses entreprises
 - `billing` : clients, produits, devis, factures, avoirs, paiements, PDF et tableau de bord
+- `documents` : stockage central des fichiers
 - `entities` : sociétés de l'entreprise
 - `members` : membres, rôles et journal d'audit
 - `platform` : création des entreprises et invitation de leur administrateur

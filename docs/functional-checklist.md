@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100` et `20261230210000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000` et `20261230220000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -25,7 +25,8 @@ Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEM
 | Stock | `inventory` | NOT_IMPLEMENTED (tables seules) |
 | CRM | `crm` | NOT_IMPLEMENTED (tables seules) |
 | Projets | `projects` | NOT_IMPLEMENTED (tables seules) |
-| Documents et OCR | `documents` | NOT_IMPLEMENTED (tables seules, aucun espace de stockage) |
+| Documents | `documents` | PARTIALLY_IMPLEMENTED |
+| OCR et recherche | `documents` | NOT_IMPLEMENTED (tables seules) |
 | Workflows | `workflows` | NOT_IMPLEMENTED (tables seules) |
 | Agents IA | `ai` | NOT_IMPLEMENTED (tables seules), clé de fournisseur à prévoir |
 | Notifications | à définir | NOT_IMPLEMENTED |
@@ -52,7 +53,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 40 points d'accès, dont 38 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 48 points d'accès, dont 46 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré, suivi de consommation | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -128,6 +129,21 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Envoi par e-mail et relances | | Tout, service d'envoi à choisir | Aucun | BLOCKED_BY_DEPENDENCY |
 | Facturation électronique | Données obligatoires déjà saisies | Factur-X, plateforme agréée | Aucun | BLOCKED_BY_DEPENDENCY |
 
+## Documents
+
+- Fichiers : `backend/app/modules/documents/`, `frontend/src/documents/Files.tsx`. Base : schéma `documents`. API : `/api/v1/tenants/{id}/documents`
+- Droits : ceux du module du document (par exemple `hr.contract.read` pour la RH), par société
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Identifiant unique et immuable, rangement par entreprise, société et module | Fait | | API : réussi | VERIFIED_OPERATIONAL |
+| Ajout, versions, téléchargement, archivage, restauration | Fait, 25 Mo au maximum | Aperçu, suppression définitive | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Isolation, droits par module, confidentialité | Fait | | API : réussi | VERIFIED_OPERATIONAL |
+| Contrôle du type réel et de l'empreinte du fichier | Fait à l'envoi et à la lecture | Antivirus | API : réussi | PARTIALLY_IMPLEMENTED |
+| Contrôle d'intégrité (absent, altéré, envoi inachevé) | API | Écran, exécution planifiée | API : réussi | PARTIALLY_IMPLEMENTED |
+| Fournisseurs de stockage | Supabase Storage, dossier ou partage réseau monté | S3, Azure Blob, réglage par le Pilote | Les deux premiers : réussi | PARTIALLY_IMPLEMENTED |
+| Types, durées de conservation, liens temporaires, sauvegarde | Table des types | Tout le reste | Aucun | NOT_IMPLEMENTED |
+
 ## Modules où seules les tables existent
 
 Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de l'offre, l'audit et les tests. Aucun de ces schémas n'est exposé par l'API.
@@ -142,7 +158,7 @@ Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de 
 | Achats | `procurement.*` | Aucun circuit d'approbation imposé |
 | Stock | `inventory.*` | Rien ne relie les mouvements aux quantités en stock |
 | CRM, projets | `crm.*`, `projects.*` | Liés à l'ancienne table `finance.customers`, à relier à `billing.customers` |
-| Documents | `documents.*` | Aucun espace de stockage, aucun moteur d'OCR |
+| OCR | `documents.ocr_*` | Aucun moteur d'OCR |
 | Workflows | `workflow.*` | Aucun moteur d'exécution |
 | Agents IA | `ai.*` | Aucun fournisseur, aucun outil, budget non appliqué |
 
@@ -155,8 +171,7 @@ Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de 
 
 ## Priorités
 
-1. Stockage central des documents.
-2. RH, congés, temps et notes de frais, puis achats, stock et comptabilité.
-3. CRM, projets et rapports.
-4. OCR, puis agents IA et planificateur.
-5. Paie, puis durcissement.
+1. RH, congés, temps et notes de frais, puis achats, stock et comptabilité.
+2. CRM, projets et rapports.
+3. OCR, puis agents IA et planificateur.
+4. Paie, puis durcissement.

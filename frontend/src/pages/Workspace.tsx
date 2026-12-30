@@ -8,13 +8,17 @@ import { AuditLog } from "../company/AuditLog";
 import { Entities } from "../company/Entities";
 import { Roles } from "../company/Roles";
 import { Team } from "../company/Team";
+import { Files } from "../documents/Files";
 import type { Access, Membership } from "../lib/api";
 
 const BILLING = { dashboard: "Tableau de bord", invoices: "Factures", quotes: "Devis", customers: "Clients", products: "Produits", settings: "Paramètres" };
+const OTHER = { documents: "Documents" };
 const ADMIN = { team: "Équipe", roles: "Rôles", entities: "Sociétés", audit: "Journal d'audit" };
 const ADMIN_RIGHTS: Record<keyof typeof ADMIN, string> = { team: "users.read", roles: "users.read", entities: "entities.manage", audit: "audit.read" };
+// Each module's documents follow the rights of that module. The API gives the exact list.
+const FILE_RIGHTS = ["documents.read", "documents.manage", "hr.contract.read", "payroll.read", "finance.read", "procurement.read", "workflow.read", "crm.manage", "inventory.manage", "projects.manage"];
 const PER_ENTITY: string[] = ["dashboard", "invoices", "quotes", "settings"];
-type Tab = keyof typeof BILLING | keyof typeof ADMIN;
+type Tab = keyof typeof BILLING | keyof typeof OTHER | keyof typeof ADMIN;
 
 export function Workspace({ membership, access, userId, onAccessChange }: { membership: Membership; access: Access; userId: string; onAccessChange: () => void }) {
   const { tenant, features } = membership;
@@ -22,8 +26,9 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
   const readable = access.entities.filter((e) => e.permissions.includes("finance.read"));
   const writable = licensed ? readable.filter((e) => e.permissions.includes("finance.manage")) : [];
   const admin = Object.fromEntries(Object.entries(ADMIN).filter(([t]) => access.permissions.includes(ADMIN_RIGHTS[t as keyof typeof ADMIN])));
-  const tabs = { ...(readable.length ? BILLING : {}), ...admin } as Partial<Record<Tab, string>>;
-  const [tab, setTab] = useState<Tab>((readable.length && (licensed || !Object.keys(admin).length) ? "dashboard" : Object.keys(admin)[0] ?? "dashboard") as Tab);
+  const files = access.entities.some((e) => e.permissions.some((p) => FILE_RIGHTS.includes(p)));
+  const tabs = { ...(readable.length ? BILLING : {}), ...(files ? OTHER : {}), ...admin } as Partial<Record<Tab, string>>;
+  const [tab, setTab] = useState<Tab>((readable.length && (licensed || !Object.keys(admin).length) ? "dashboard" : Object.keys({ ...(files ? OTHER : {}), ...admin })[0] ?? "dashboard") as Tab);
   const [visit, setVisit] = useState(0); // clicking a tab again returns to its list
   const [entity, setEntity] = useState(""); // empty: all of them
   const base = `/api/v1/tenants/${tenant.id}/billing`;
@@ -55,6 +60,7 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
         {tab === "customers" && <Customers base={base} canWrite={canWrite} />}
         {tab === "products" && <Products base={base} canWrite={canWrite} />}
         {tab === "settings" && <Settings base={base} canWrite={writable.includes(chosen)} entity={chosen} />}
+        {tab === "documents" && <Files tenantId={tenant.id} entities={access.entities} licensed={features.includes("documents")} />}
         {tab === "team" && <Team tenantId={tenant.id} userId={userId} canManage={access.permissions.includes("users.manage")} />}
         {tab === "roles" && <Roles tenantId={tenant.id} canManage={access.permissions.includes("roles.manage")} />}
         {tab === "entities" && <Entities tenantId={tenant.id} onChange={onAccessChange} />}

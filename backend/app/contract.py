@@ -4,6 +4,7 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.routing import APIRoute, iter_route_contexts
 
 from .auth import require_operator
+from .tenants import tenant_access
 
 DESCRIPTION = """API of Confluence NEWAI Governance (CNG).
 
@@ -28,10 +29,12 @@ def _requirements(dependant) -> dict:
         found |= _requirements(dep)
         if permission := getattr(dep.call, "permission", None):
             found["x-permission"] = permission
-            if dep.call.feature:
-                found["x-feature"] = dep.call.feature
         elif dep.call is require_operator:
             found["x-permission"] = "platform operator"
+        elif dep.call is tenant_access:
+            found.setdefault("x-permission", "company member, then rights on the data")
+        if feature := getattr(dep.call, "feature", None):
+            found["x-feature"] = feature
     return found
 
 
