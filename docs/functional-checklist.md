@@ -1,10 +1,10 @@
 # Liste de contrôle fonctionnelle
 
-État au 30 décembre 2026, branche `dev`. La spécification complète n'a pas encore été fournie (seule sa section 4B l'a été). Les attentes ci-dessous viennent donc du code, de la base existante et des demandes déjà faites. Elles seront complétées à sa réception.
+État au 30 décembre 2026, branche `dev`. La référence est le CNG Master Prompt V5.
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200100` et `20261230210000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100` et `20261230210000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -12,6 +12,7 @@ Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEM
 |---|---|---|
 | Connexion et comptes | toutes | PARTIALLY_IMPLEMENTED |
 | Entreprises et offres | opérateur CNG | PARTIALLY_IMPLEMENTED |
+| Sociétés (entités juridiques) | toutes | VERIFIED_OPERATIONAL |
 | Membres et rôles | toutes | VERIFIED_OPERATIONAL |
 | Journal d'audit | toutes | VERIFIED_OPERATIONAL |
 | Facturation | `finance` | PARTIALLY_IMPLEMENTED |
@@ -65,19 +66,34 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 - Fichiers : `backend/app/modules/members/`, `frontend/src/company/Team.tsx`
 - Base : `iam.tenant_memberships`, fonctions `iam.add_member`, `iam.update_member`, `iam.list_members`
-- API : `/v1/tenants/{id}/members`. Droits : `tenant_admin` de l'entreprise
+- API : `/v1/tenants/{id}/members`. Droits : `users.read`, `users.manage`, `roles.manage`
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
 | Inviter une personne ou renvoyer l'invitation | Fait, un compte existant est ajouté directement | | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | Changer un rôle, suspendre, retirer, réactiver | Fait | | API : réussi | VERIFIED_OPERATIONAL |
+| Plusieurs rôles par personne, par société ou pour toute l'entreprise | Fait | | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Rôles personnalisés | Fait | | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Interdire de donner plus de droits qu'on n'en a | Fait | | API : réussi | VERIFIED_OPERATIONAL |
 | Garder au moins un administrateur | Personne ne peut modifier son propre accès | | API : réussi | VERIFIED_OPERATIONAL |
-| Permissions fines par rôle | Catalogue `iam.permissions` (31 permissions) | Le code vérifie les rôles, pas ce catalogue | Aucun | PARTIALLY_IMPLEMENTED |
+| Permissions fines par rôle | Catalogue `iam.permissions` (32 permissions) utilisé par l'API et la base | À appliquer à chaque nouveau module | API et RLS : réussi | VERIFIED_OPERATIONAL |
+
+## Sociétés
+
+- Fichiers : `backend/app/modules/entities/`, `frontend/src/company/Entities.tsx`. Base : `core.entities`. API : `/v1/tenants/{id}/entities`
+- Droits : `entities.manage`
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Ajouter, modifier, désactiver une société | Fait, une société est créée avec l'entreprise | | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Paramètres, numérotation et documents par société | Fait pour la facturation | À appliquer aux autres modules | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Isoler les sociétés entre elles | Fait, clients et produits communs par choix | | API et RLS : réussi | VERIFIED_OPERATIONAL |
+| Devise et règles fiscales par société | Devise et pays enregistrés | Facturation en euros et TVA française seulement | API : refus réussi | PARTIALLY_IMPLEMENTED |
 
 ## Journal d'audit
 
 - Fichiers : `frontend/src/company/AuditLog.tsx`. Base : `audit.events`, `audit.list_events`. API : `/v1/tenants/{id}/audit`
-- Droits : lecture par `tenant_admin`. Ajout seul, même pour le backend
+- Droits : `audit.read`. Ajout seul, même pour le backend
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
@@ -87,7 +103,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 ## Facturation
 
 - Fichiers : `backend/app/modules/billing/`, `frontend/src/billing/`. Base : schéma `billing`. API : `/v1/tenants/{id}/billing`
-- Droits : écriture `tenant_admin`, `platform_admin`, `accountant` ; lecture en plus pour `manager`
+- Droits : `finance.read` et `finance.manage`, par société
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
@@ -124,10 +140,11 @@ Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de 
 - Un compte existant ne pouvait pas rejoindre une deuxième entreprise.
 - Le journal d'audit n'était visible nulle part.
 
-## Priorités proposées
+## Priorités
 
-1. RH et congés : fiches, types de congé, soldes, demande et validation.
-2. Temps et notes de frais, avec le même circuit de validation.
-3. Achats, puis stock, reliés aux produits de la facturation.
-4. Comptabilité alimentée par les factures et les paiements.
-5. CRM et projets, documents, workflows, puis agents IA.
+1. Conventions d'API (`/api/v1`, erreurs, corrélation) et page About API.
+2. Stockage central des documents.
+3. RH, congés, temps et notes de frais, puis achats, stock et comptabilité.
+4. CRM, projets et rapports.
+5. OCR, puis agents IA et planificateur.
+6. Paie, puis durcissement.

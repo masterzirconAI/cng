@@ -2,13 +2,15 @@ import { useState } from "react";
 import { api } from "../lib/api";
 import { money } from "../billing/types";
 import { Alert, useAction, useLoad } from "../lib/ui";
-import { ROLES, STATUSES } from "./Team";
+import { roleName, STATUSES } from "./labels";
 
-type Event = { id: number; action: string; metadata: Record<string, string | number | null>; occurred_at: string; actor_email: string | null };
+type Metadata = Partial<Record<"number" | "invoice" | "email" | "name" | "package" | "status" | "total_ttc" | "amount", string | number | null>> & { roles?: { role: string }[] };
+type Event = { id: number; action: string; metadata: Metadata; occurred_at: string; actor_email: string | null };
 type Page = { items: Event[]; has_more: boolean };
 
 const ACTIONS: Record<string, string> = {
   "tenant.created": "Entreprise créée", "tenant.updated": "Entreprise modifiée", "member.invited": "Membre invité", "member.updated": "Accès d'un membre modifié",
+  "entity.created": "Société ajoutée", "entity.updated": "Société modifiée", "role.saved": "Rôle enregistré", "role.deleted": "Rôle supprimé",
   "quote.issued": "Devis émis", "quote.accepted": "Devis accepté", "quote.refused": "Devis refusé", "invoice.issued": "Facture émise",
   "credit_note.issued": "Avoir émis", "payment.added": "Paiement enregistré", "payment.voided": "Paiement annulé",
 };
@@ -16,7 +18,7 @@ const ACTIONS: Record<string, string> = {
 function details({ metadata: m, action }: Event) {
   const amount = m.total_ttc ?? m.amount;
   const status = m.status && (action === "tenant.updated" ? String(m.status) : STATUSES[m.status]);
-  return [m.number ?? m.invoice, m.email, m.role && (ROLES[m.role] ?? m.role), m.package, status, amount != null && money(Number(amount))].filter(Boolean).join(" · ");
+  return [m.number ?? m.invoice, m.email, m.name, m.roles?.map((r) => roleName({ code: r.role })).join(", "), m.package, status, amount != null && money(Number(amount))].filter(Boolean).join(" · ");
 }
 
 export function AuditLog({ tenantId }: { tenantId: string }) {

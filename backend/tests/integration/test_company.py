@@ -31,18 +31,18 @@ def members(api):
 
 def test_member_lifecycle(admin_api, sign_up, admin):
     address = email()
-    assert admin_api("POST", "/members", {"email": address, "role": "accountant"}, status=202)["status"] == "invited"
+    assert admin_api("POST", "/members", {"email": address, "roles": [{"role": "accountant"}]}, status=202)["status"] == "invited"
     member = members(admin_api)[address]
     # Accepting the invitation confirms the address, which activates the membership.
     admin.auth.admin.update_user_by_id(member["user_id"], {"email_confirm": True, "password": "motdepasse-long"})
     assert members(admin_api)[address]["status"] == "active"
-    admin_api("POST", "/members", {"email": address, "role": "employee"}, status=422)
+    admin_api("POST", "/members", {"email": address, "roles": [{"role": "employee"}]}, status=422)
 
     path = f"/members/{member['id']}"
     for role, status in (("manager", "active"), ("manager", "suspended"), ("employee", "active"), ("employee", "revoked")):
-        admin_api("PUT", path, {"role": role, "status": status}, status=204)
+        admin_api("PUT", path, {"roles": [{"role": role}], "status": status}, status=204)
         after = members(admin_api)[address]
-        assert (after["role"], after["status"]) == (role, status)
+        assert (after["roles"], after["status"]) == ([{"role": role, "entity_id": None}], status)
     actions = [e["action"] for e in admin_api("GET", "/audit")["items"]]
     assert actions[:5] == ["member.updated"] * 4 + ["member.invited"]
 
@@ -50,56 +50,56 @@ def test_member_lifecycle(admin_api, sign_up, admin):
 def test_existing_account_joins_a_second_company(admin_api, sign_up, admin):
     user, token = sign_up()
     address = admin.auth.admin.get_user_by_id(user).user.email
-    assert admin_api("POST", "/members", {"email": address, "role": "employee"}, status=202)["status"] == "active"
+    assert admin_api("POST", "/members", {"email": address, "roles": [{"role": "employee"}]}, status=202)["status"] == "active"
     assert len(Api(token)("GET", "/me")["memberships"]) == 1
 
 
 def test_only_administrators_manage_members(company, admin_api):
     company("employee")
-    member_id = next(m["id"] for m in members(admin_api).values() if m["role"] == "employee")
-    for role in ("manager", "accountant", "hr_manager", "employee", "platform_admin"):
+    member_id = next(m["id"] for m in members(admin_api).values() if m["roles"][0]["role"] == "employee")
+    for role in ("manager", "accountant", "hr_manager", "employee"):
         api = company(role)
         api.base = admin_api.base
-        api("GET", "/members", status=403)
+        api("GET", "/members", status=200 if role == "manager" else 403)
         api("GET", "/audit", status=403)
-        api("POST", "/members", {"email": email(), "role": "employee"}, status=403)
-        api("PUT", f"/members/{member_id}", {"role": "tenant_admin", "status": "active"}, status=403)
+        api("POST", "/members", {"email": email(), "roles": [{"role": "employee"}]}, status=403)
+        api("PUT", f"/members/{member_id}", {"roles": [{"role": "tenant_admin"}], "status": "active"}, status=403)
 
 
 def test_forbidden_changes(admin_api, company, platform, sign_up):
     me = next(m for m in members(admin_api).values())
-    admin_api("PUT", f"/members/{me['id']}", {"role": "employee", "status": "active"}, status=422)
+    admin_api("PUT", f"/members/{me['id']}", {"roles": [{"role": "employee"}], "status": "active"}, status=422)
     for role in ("platform_admin", "unknown"):
-        admin_api("POST", "/members", {"email": email(), "role": role}, status=422)
+        admin_api("POST", "/members", {"email": email(), "roles": [{"role": role}]}, status=422)
     # A member of another company cannot be reached through this one.
     user, token = sign_up()
     other = platform("POST", "/tenants", {"legal_name": "Autre", "slug": f"t-{uuid4().hex}", "package_code": "STARTER"})["id"]
     add_membership(other, user, "tenant_admin")
     foreign = next(iter(Api(token).http.get(f"/v1/tenants/{other}/members").json()["items"]))
-    admin_api("PUT", f"/members/{foreign['id']}", {"role": "employee", "status": "active"}, status=404)
-    admin_api("PUT", f"/members/{uuid4()}", {"role": "employee", "status": "active"}, status=404)
+    admin_api("PUT", f"/members/{foreign['id']}", {"roles": [{"role": "employee"}], "status": "active"}, status=404)
+    admin_api("PUT", f"/members/{uuid4()}", {"roles": [{"role": "employee"}], "status": "active"}, status=404)
 
 
 def test_user_limit(admin_api, company):
     package(company.tenant, 2)
-    admin_api("POST", "/members", {"email": email(), "role": "employee"}, status=202)
-    assert "limite" in admin_api("POST", "/members", {"email": email(), "role": "employee"}, status=422)["detail"]
+    admin_api("POST", "/members", {"email": email(), "roles": [{"role": "employee"}]}, status=202)
+    assert "limite" in admin_api("POST", "/members", {"email": email(), "roles": [{"role": "employee"}]}, status=422)["detail"]
     second = next(m for m in members(admin_api).values() if m["status"] == "invited")
-    admin_api("PUT", f"/members/{second['id']}", {"role": "employee", "status": "revoked"}, status=204)
-    admin_api("POST", "/members", {"email": email(), "role": "employee"}, status=202)
-    admin_api("PUT", f"/members/{second['id']}", {"role": "employee", "status": "active"}, status=422)
+    admin_api("PUT", f"/members/{second['id']}", {"roles": [{"role": "employee"}], "status": "revoked"}, status=204)
+    admin_api("POST", "/members", {"email": email(), "roles": [{"role": "employee"}]}, status=202)
+    admin_api("PUT", f"/members/{second['id']}", {"roles": [{"role": "employee"}], "status": "active"}, status=422)
 
 
 def test_user_limit_holds_under_concurrency(admin_api, company):
     package(company.tenant, 3)
     with ThreadPoolExecutor(5) as pool:
-        codes = list(pool.map(lambda _: admin_api.http.post(f"{admin_api.base}/members", json={"email": email(), "role": "employee"}).status_code, range(5)))
+        codes = list(pool.map(lambda _: admin_api.http.post(f"{admin_api.base}/members", json={"email": email(), "roles": [{"role": "employee"}]}).status_code, range(5)))
     assert sorted(codes) == [202, 202, 422, 422, 422]
 
 
 def test_package_controls_billing(company):
     api = company("tenant_admin")
-    api("PUT", "/profile", COMPANY)
+    api.save_profile(COMPANY)
     customer = api("POST", "/customers", CUSTOMER)["id"]
     invoice = api.issued(customer)
     me = lambda: api.http.get("/v1/me").json()["memberships"][0]["features"]  # noqa: E731

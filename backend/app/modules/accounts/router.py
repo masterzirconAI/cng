@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from ...auth import Supabase, User, is_operator
-from ...tenants import tenant_license
+from ...tenants import load_access, tenant_license
 
 router = APIRouter(prefix="/v1", tags=["accounts"])
 
@@ -9,7 +9,7 @@ router = APIRouter(prefix="/v1", tags=["accounts"])
 @router.get("/me")
 def me(user: User, sb: Supabase):
     memberships = (
-        sb.schema("iam").table("tenant_memberships").select("tenant_id,role_code,status")
+        sb.schema("iam").table("tenant_memberships").select("tenant_id,status")
         .eq("user_id", user.id).order("created_at").execute().data
     )
     tenants = {}
@@ -23,7 +23,9 @@ def me(user: User, sb: Supabase):
         "user": {"id": user.id, "email": user.email},
         "is_operator": is_operator(sb, user.id),
         "memberships": [
-            {"tenant": tenants[m["tenant_id"]], "role": m["role_code"], "membership_status": m["status"],
+            {"tenant": tenants[m["tenant_id"]], "membership_status": m["status"],
+             # null when the membership or the company is not active
+             "access": load_access(sb, m["tenant_id"], user),
              "features": (tenant_license(sb, m["tenant_id"]) or {"features": []})["features"]}
             for m in memberships if m["tenant_id"] in tenants
         ],

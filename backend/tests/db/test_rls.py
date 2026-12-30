@@ -49,7 +49,9 @@ def seed(db):
         ("suspended_a", A, "tenant_admin", "suspended"), ("admin_b", B, "tenant_admin", "active"),
         ("both", A, "accountant", "active"), ("both", B, "accountant", "active"),
     ):
-        db.execute("insert into iam.tenant_memberships (tenant_id, user_id, role_code, status) values (%s, %s, %s, %s)", [tenant, USERS[user], role, status])
+        db.execute("""with m as (insert into iam.tenant_memberships (tenant_id, user_id, status) values (%s, %s, %s) returning id)
+            insert into iam.member_roles (tenant_id, membership_id, role_id) select %s, m.id, r.id from m, iam.roles r where r.code = %s""",
+            [tenant, USERS[user], status, tenant, role])
     db.execute("insert into platform.pilot_operators (user_id) values (%s)", [USERS["operator"]])
 
 
@@ -94,6 +96,9 @@ def test_suspended_tenant_loses_access(conn):
 @pytest.mark.parametrize("statement", [
     "update iam.tenant_memberships set role_code = 'tenant_admin' returning id",
     "insert into iam.tenant_memberships (tenant_id, user_id, role_code) select tenant_id, user_id, role_code from iam.tenant_memberships returning id",
+    "insert into iam.member_roles select * from iam.member_roles returning id",
+    "insert into core.departments (tenant_id, code, name) select id, 'x', 'x' from platform.tenants returning id",
+    "update core.entities set name = 'xx' returning id",
     "delete from audit.events returning id",
     "update platform.tenants set status = 'active' returning id",
     "insert into platform.pilot_operators (user_id) select auth.uid() returning user_id",
@@ -108,7 +113,7 @@ def test_browser_users_cannot_write(conn, user, statement):
 def test_every_table_has_rls(conn):
     rows = conn.execute("""select c.oid::regclass::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where c.relkind = 'r' and not c.relrowsecurity
-        and n.nspname in ('public', 'platform', 'iam', 'licensing', 'finance', 'audit', 'billing')""").fetchall()
+        and n.nspname in ('public', 'platform', 'iam', 'licensing', 'finance', 'audit', 'billing', 'core')""").fetchall()
     assert rows == []
 
 
@@ -120,7 +125,7 @@ def test_backend_can_write_but_not_rewrite_the_audit_log(conn):
 
 
 def test_browser_cannot_run_backend_functions(conn):
-    for call in ("iam.list_members(%s, %s)", "audit.list_events(%s, %s, 0, 1)", "billing.delete_draft(%s, %s, null)"):
+    for call in ("iam.list_members(%s, %s)", "audit.list_events(%s, %s, 0, 1)", "iam.access(%s, %s)", "core.list_entities(%s, %s)", "billing.delete_draft(%s, %s, null)"):
         with pytest.raises(errors.InsufficientPrivilege):
             as_user(conn, "admin_a", f"select {call}", [A, USERS["admin_a"]])
     with pytest.raises(errors.InsufficientPrivilege):
@@ -150,10 +155,11 @@ def test_even_the_database_owner_cannot_change_an_issued_invoice(conn):
         customer, doc = conn.execute("""with c as (insert into billing.customers (tenant_id, name, siren, address, postal_code, city)
             values (%s, 'C', '552100554', 'a', '1', 'b') returning id)
             select id, gen_random_uuid() from c""", [A]).fetchone()
-        conn.execute("""insert into billing.company_profiles (tenant_id, legal_name, siren, address, postal_code, city, vat_number)
-            values (%s, 'AA', '732829320', 'a', '1', 'b', 'FR1')""", [A])
+        conn.execute("""insert into billing.company_profiles (tenant_id, entity_id, legal_name, siren, address, postal_code, city, vat_number)
+            select tenant_id, id, 'AA', '732829320', 'a', '1', 'b', 'FR1' from core.entities where tenant_id = %s""", [A])
+        entity = conn.execute("select id from core.entities where tenant_id = %s", [A]).fetchone()[0]
         line = {"description": "x", "item_kind": "service", "quantity": 1, "unit": "u", "unit_price": 10, "vat_rate": 20}
-        data = json.dumps({"kind": "invoice", "customer_id": str(customer), "lines": [line]})
+        data = json.dumps({"entity_id": str(entity), "kind": "invoice", "customer_id": str(customer), "lines": [line]})
         doc = conn.execute("select billing.save_document(%s, %s, null, %s)", [A, USERS["admin_a"], data]).fetchone()[0]
         conn.execute("select billing.issue_document(%s, %s, %s)", [A, USERS["admin_a"], doc])
         for statement in (

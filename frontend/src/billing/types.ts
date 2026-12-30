@@ -20,7 +20,7 @@ export type Kind = "quote" | "invoice" | "credit_note";
 export type Status = "draft" | "issued" | "accepted" | "refused";
 export type PaymentStatus = "unpaid" | "partial" | "overdue" | "settled" | "to_refund" | null;
 export type DocumentRow = {
-  id: string; kind: Kind; status: Status; number: string | null; customer_name: string; source_number: string | null;
+  id: string; entity_id: string; kind: Kind; status: Status; number: string | null; customer_name: string; source_number: string | null;
   issue_date: string | null; due_date: string | null; total_ht: number; total_ttc: number; balance: number; payment_status: PaymentStatus;
 };
 export type Payment = { id: string; amount: number; paid_on: string; method: string; reference: string; voided_at: string | null };

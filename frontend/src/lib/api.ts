@@ -3,8 +3,10 @@ import { supabase } from "./supabase";
 const baseUrl = (import.meta.env.VITE_API_URL as string | undefined) || "http://localhost:8000";
 
 export type Tenant = { id: string; legal_name: string; slug: string; status: string; country_code: string };
-export type Role = "platform_admin" | "tenant_admin" | "manager" | "accountant" | "hr_manager" | "employee" | "tenant_user";
-export type Membership = { tenant: Tenant; role: Role; membership_status: "invited" | "active" | "suspended" | "revoked"; features: string[] };
+export type EntityAccess = { id: string; code: string; name: string; is_active: boolean; permissions: string[] };
+/** Permissions for the whole company, and for each legal entity the user has access to. */
+export type Access = { permissions: string[]; entities: EntityAccess[] };
+export type Membership = { tenant: Tenant; access: Access | null; membership_status: "invited" | "active" | "suspended" | "revoked"; features: string[] };
 export type Me = {
   user: { id: string; email: string | null };
   is_operator: boolean;

@@ -12,10 +12,6 @@ from supabase import AuthApiError, Client, create_client
 from .config import get_settings
 
 
-# Company statuses that give access to the application (same rule as in the database).
-OPEN_TENANT = ("trial", "active")
-
-
 @dataclass(frozen=True)
 class CurrentUser:
     id: str

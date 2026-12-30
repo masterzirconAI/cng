@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 from supabase import create_client
 
-from .conftest import ANON, COMPANY, CUSTOMER, HT, LINES, TTC, URL, Api, add_membership
+from .conftest import ANON, COMPANY, CUSTOMER, HT, LINES, TTC, URL, Api, add_membership, first_entity
 
 
 def test_invoice_lifecycle(api, customer):
@@ -72,7 +72,7 @@ def test_credit_notes_cannot_exceed_the_invoice(api, customer):
 
 def test_vat_exempt_company(api, customer):
     draft = api.document(customer)
-    api("PUT", "/profile", COMPANY | {"vat_exempt": True, "vat_number": ""})
+    api.save_profile(COMPANY | {"vat_exempt": True, "vat_number": ""})
     api("POST", f"/documents/{draft}/issue", status=422)
     exempt = api.issued(customer)
     assert api("GET", f"/documents/{exempt}")["total_ttc"] == HT
@@ -83,7 +83,7 @@ def test_missing_information_blocks_issuing(company):
     foreign = api("POST", "/customers", {"name": "X", "country_code": "BE", "address": "a", "postal_code": "1", "city": "b"})["id"]
     doc = api.document(foreign)
     assert "paramètres" in api("POST", f"/documents/{doc}/issue", status=422)["detail"]
-    api("PUT", "/profile", COMPANY)
+    api.save_profile(COMPANY)
     api("POST", f"/documents/{doc}/issue", status=200)
     for customer, lines, reason in (
         ({"name": "X"}, LINES, "adresse"),
@@ -120,13 +120,13 @@ def test_concurrent_payments_cannot_exceed_the_balance(api, customer):
 
 def test_roles(company, api, customer):
     doc = api.document(customer)
-    for role, read, write in (("accountant", 200, 201), ("manager", 200, 403), ("employee", 403, 403), ("hr_manager", 403, 403)):
+    for role, read, write in (("accountant", 200, 201), ("finance_manager", 200, 201), ("manager", 200, 403), ("employee", 403, 403), ("hr_manager", 403, 403)):
         member = company(role)
-        for path in ("/profile", "/customers", "/products", "/dashboard", f"/documents/{doc}", "/documents?kind=invoice"):
+        for path in (f"/profile?entity_id={company.entity}", "/customers", "/products", "/dashboard", f"/documents/{doc}", "/documents?kind=invoice"):
             member("GET", path, status=read)
         member("POST", "/customers", CUSTOMER, status=write)
-        member("POST", "/documents", {"kind": "quote", "customer_id": customer}, status=write)
-        member("PUT", "/profile", COMPANY, status=200 if write == 201 else 403)
+        member("POST", "/documents", {"entity_id": company.entity, "kind": "quote", "customer_id": customer}, status=write)
+        member.save_profile(COMPANY, status=200 if write == 201 else 403)
 
 
 def test_companies_are_isolated(api, customer, sign_up, platform):
@@ -134,11 +134,11 @@ def test_companies_are_isolated(api, customer, sign_up, platform):
     user, token = sign_up()
     other = platform("POST", "/tenants", {"legal_name": "Autre", "slug": f"t-{uuid4().hex}", "package_code": "MEDIUM"})["id"]
     add_membership(other, user, "tenant_admin")
-    stranger = Api(token, other)
+    stranger = Api(token, other, first_entity(other))
     stranger("GET", f"/documents/{doc}", status=404)
     stranger("POST", f"/documents/{doc}/payments", {"amount": 1, "paid_on": "2026-01-01"}, status=404)
     stranger("PUT", f"/customers/{customer}", CUSTOMER, status=404)
-    stranger("POST", "/documents", {"kind": "invoice", "customer_id": customer}, status=404)
+    stranger("POST", "/documents", {"entity_id": stranger.entity, "kind": "invoice", "customer_id": customer}, status=404)
     intruder = Api(token, api.base.split("/")[3])
     intruder("GET", f"/documents/{doc}", status=403)
     intruder("POST", f"/documents/{doc}/credit-note", status=403)

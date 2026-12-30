@@ -58,4 +58,4 @@ def update_tenant(tenant_id: UUID, payload: TenantUpdate, admin: Operator, sb: S
 
 @router.post("/tenants/{tenant_id}/invite-admin", status_code=202)
 def invite_tenant_admin(tenant_id: UUID, payload: AdminInvite, admin: Operator, sb: Supabase):
-    return invite_member(sb, tenant_id, admin, payload.email, "tenant_admin")
+    return invite_member(sb, tenant_id, admin, payload.email, [{"role": "tenant_admin", "entity_id": None}])

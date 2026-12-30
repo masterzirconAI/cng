@@ -1,40 +1,51 @@
-"""The caller's position in one company: role and licensed features."""
-from dataclasses import dataclass
+"""What the caller can do in one company: permissions, legal entities and licensed features."""
+from dataclasses import dataclass, field
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, HTTPException
 from supabase import Client
 
-from .auth import OPEN_TENANT, CurrentUser, Supabase, User
+from .auth import CurrentUser, Supabase, User
 
 
 @dataclass(frozen=True)
 class Access:
     tenant_id: UUID
     user: CurrentUser
-    role: str
+    permissions: frozenset[str]  # for the whole company
+    entities: dict[str, frozenset[str]] = field(default_factory=dict)  # for each entity the caller has access to
+
+    def can(self, permission: str, entity_id: UUID | str) -> bool:
+        return permission in self.entities.get(str(entity_id), ())
+
+    def can_somewhere(self, permission: str) -> bool:
+        return permission in self.permissions or any(permission in p for p in self.entities.values())
 
 
 def tenant_access(tenant_id: UUID, user: User, sb: Supabase) -> Access:
-    rows = (
-        sb.schema("iam").table("tenant_memberships").select("role_code")
-        .eq("tenant_id", str(tenant_id)).eq("user_id", user.id).eq("status", "active").limit(1).execute().data
-    )
-    is_open = sb.schema("platform").table("tenants").select("id").eq("id", str(tenant_id)).in_("status", OPEN_TENANT).execute().data
-    if not rows or not is_open:
+    data = load_access(sb, tenant_id, user)
+    if data is None:
         raise HTTPException(403, "Accès refusé.")
-    return Access(tenant_id, user, rows[0]["role_code"])
+    return Access(tenant_id, user, frozenset(data["permissions"]), {e["id"]: frozenset(e["permissions"]) for e in data["entities"]})
+
+
+def load_access(sb: Client, tenant_id: UUID | str, user: CurrentUser) -> dict | None:
+    return call(sb, "iam", "access", tenant_id, user)
 
 
 def tenant_license(sb: Client, tenant_id: UUID | str) -> dict | None:
     return sb.schema("licensing").rpc("tenant_license", {"p_tenant": str(tenant_id)}).execute().data
 
 
-def require(*roles: str, feature: str | None = None):
-    """Dependency: one of the roles and, if given, a feature included in the company's package."""
+def require(permission: str, feature: str | None = None, everywhere: bool = False):
+    """Dependency: a permission and, if given, a feature included in the company's package.
+
+    By default the permission may cover a single entity: the operation must then check which one.
+    With everywhere=True it must cover the whole company.
+    """
     def check(access: Annotated[Access, Depends(tenant_access)], sb: Supabase) -> Access:
-        if access.role not in roles:
+        if not (permission in access.permissions if everywhere else access.can_somewhere(permission)):
             raise HTTPException(403, "Accès refusé.")
         if feature and feature not in (tenant_license(sb, access.tenant_id) or {"features": []})["features"]:
             raise HTTPException(403, "L'offre de votre entreprise ne comprend pas ce module, ou son abonnement n'est plus actif.")
@@ -42,7 +53,7 @@ def require(*roles: str, feature: str | None = None):
     return check
 
 
-def call(sb: Client, schema: str, function: str, tenant_id: UUID, actor: CurrentUser, **params):
+def call(sb: Client, schema: str, function: str, tenant_id: UUID | str, actor: CurrentUser, **params):
     """Runs a database operation, which checks the actor's rights again."""
     args = {"p_tenant": str(tenant_id), "p_actor": actor.id} | {f"p_{k}": v for k, v in params.items()}
     return sb.schema(schema).rpc(function, args).execute().data

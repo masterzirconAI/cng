@@ -4,9 +4,10 @@ Une seule application FastAPI, découpée en modules dans `app/modules/`. Chaque
 
 - `accounts` : utilisateur connecté et ses entreprises
 - `billing` : clients, produits, devis, factures, avoirs, paiements, PDF et tableau de bord
-- `members` : membres de l'entreprise et journal d'audit
+- `entities` : sociétés de l'entreprise
+- `members` : membres, rôles et journal d'audit
 - `platform` : création des entreprises et invitation de leur administrateur
 
-La clé `service_role` contourne la sécurité par ligne (RLS). Toute route qui l'utilise doit vérifier l'appelant avec une dépendance de `app/auth.py`.
+La clé `service_role` contourne la sécurité par ligne (RLS). Toute route qui l'utilise doit vérifier l'appelant avec `require(permission)` de `app/tenants.py` ou une dépendance de `app/auth.py`.
 
-En facturation, les lectures utilisent la session de l'utilisateur (`UserDb`, RLS active). Les écritures passent par des fonctions SQL qui vérifient à nouveau son rôle.
+En facturation, les lectures utilisent la session de l'utilisateur (`UserDb`, RLS active). Les écritures passent par des fonctions SQL qui vérifient à nouveau ses droits.

@@ -6,8 +6,8 @@ type Board = {
   months: { month: number; invoiced: number; collected: number }[];
 };
 
-export function Dashboard({ base }: { base: string }) {
-  const { data, error } = useLoad<Board>(`${base}/dashboard`);
+export function Dashboard({ base, entity }: { base: string; entity: string }) {
+  const { data, error } = useLoad<Board>(`${base}/dashboard${entity && `?entity_id=${entity}`}`);
   if (!data) return error ? <Alert>{error}</Alert> : <p>Chargement…</p>;
   const month = (m: number) => new Date(2000, m - 1).toLocaleDateString("fr-FR", { month: "long" });
   return (

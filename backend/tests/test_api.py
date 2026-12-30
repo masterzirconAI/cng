@@ -99,13 +99,13 @@ def test_auth_outage_is_not_reported_as_invalid_session(sb, client):
 
 def test_me_lists_companies_and_platform_role(sb, client):
     sb.tables["iam.tenant_memberships"] = [
-        {"user_id": "u1", "tenant_id": TENANT, "role_code": "accountant", "status": "active"},
-        {"user_id": "someone-else", "tenant_id": "other", "role_code": "accountant", "status": "active"},
+        {"user_id": "u1", "tenant_id": TENANT, "status": "active"},
+        {"user_id": "someone-else", "tenant_id": "other", "status": "active"},
     ]
     sb.tables["platform.tenants"] = [{"id": TENANT, "legal_name": "A"}, {"id": "other", "legal_name": "B"}]
     body = client.get("/v1/me").json()
     assert body["is_operator"] is False
-    assert [(m["tenant"]["legal_name"], m["role"]) for m in body["memberships"]] == [("A", "accountant")]
+    assert [m["tenant"]["legal_name"] for m in body["memberships"]] == ["A"]
     assert body["memberships"][0]["features"] == ["finance"]
 
 

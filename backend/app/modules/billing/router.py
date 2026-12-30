@@ -18,9 +18,9 @@ router = APIRouter(prefix="/v1/tenants/{tenant_id}/billing", tags=["billing"])
 
 # Reads use the caller's own rights (RLS) and stay open without the finance feature: invoices must remain available.
 # Writes use the service role, after these checks.
-WRITERS = ("tenant_admin", "platform_admin", "accountant")
-Writer = Annotated[Access, Depends(require(*WRITERS, feature="finance"))]
-Reader = Depends(require(*WRITERS, "manager"))
+# Rights on the entity of a document are checked by RLS (reads) and by the database functions (writes).
+Writer = Annotated[Access, Depends(require("finance.manage", feature="finance"))]
+Reader = Depends(require("finance.read"))
 
 
 def call(sb, function: str, tenant_id: UUID, access: Access, **params):
@@ -30,16 +30,18 @@ def call(sb, function: str, tenant_id: UUID, access: Access, **params):
 # Company profile, customers and products
 
 @router.get("/profile", dependencies=[Reader])
-def get_profile(tenant_id: UUID, db: UserDb):
-    rows = db.schema("billing").table("company_profiles").select("*").eq("tenant_id", str(tenant_id)).execute().data
+def get_profile(tenant_id: UUID, entity_id: UUID, db: UserDb):
+    rows = db.schema("billing").table("company_profiles").select("*").eq("tenant_id", str(tenant_id)).eq("entity_id", str(entity_id)).execute().data
     return rows[0] if rows else None
 
 
 @router.put("/profile")
-def save_profile(tenant_id: UUID, payload: CompanyProfile, _: Writer, sb: Supabase):
+def save_profile(tenant_id: UUID, entity_id: UUID, payload: CompanyProfile, access: Writer, sb: Supabase):
+    if not access.can("finance.manage", entity_id):
+        raise HTTPException(403, "Accès refusé.")
     if not payload.vat_exempt and not payload.vat_number:
         raise HTTPException(422, "Indiquez votre numéro de TVA, ou cochez la franchise en base.")
-    row = payload.model_dump(mode="json") | {"tenant_id": str(tenant_id), "updated_at": "now"}
+    row = payload.model_dump(mode="json") | {"tenant_id": str(tenant_id), "entity_id": str(entity_id), "updated_at": "now"}
     return sb.schema("billing").table("company_profiles").upsert(row).execute().data[0]
 
 
@@ -98,7 +100,7 @@ def update_product(tenant_id: UUID, item_id: UUID, payload: Product, _: Writer, 
 # Quotes, invoices and credit notes
 
 LIST_COLUMNS = (
-    "id,kind,status,number,customer_name,source_number,issue_date,due_date,created_at,"
+    "id,entity_id,kind,status,number,customer_name,source_number,issue_date,due_date,created_at,"
     "total_ht,total_ttc,balance,payment_status"
 )
 
@@ -119,11 +121,14 @@ def load_document(db, tenant_id: UUID, document_id: UUID) -> dict:
 def list_documents(
     tenant_id: UUID, db: UserDb,
     kind: Annotated[list[Literal["quote", "invoice", "credit_note"]], Query()],
+    entity_id: UUID | None = None,
     offset: Annotated[int, Query(ge=0)] = 0, limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ):
+    query = db.schema("billing").table("document_overview").select(LIST_COLUMNS).eq("tenant_id", str(tenant_id))
+    if entity_id:
+        query = query.eq("entity_id", str(entity_id))
     rows = (
-        db.schema("billing").table("document_overview").select(LIST_COLUMNS).eq("tenant_id", str(tenant_id))
-        .in_("kind", kind).order("created_at", desc=True).order("id").range(offset, offset + limit).execute().data
+        query.in_("kind", kind).order("created_at", desc=True).order("id").range(offset, offset + limit).execute().data
     )
     return {"items": rows[:limit], "has_more": len(rows) > limit}
 
@@ -190,6 +195,10 @@ def download_pdf(tenant_id: UUID, document_id: UUID, db: UserDb):
 
 
 @router.get("/dashboard", dependencies=[Reader])
-def dashboard(tenant_id: UUID, db: UserDb, year: Annotated[int | None, Query(ge=2000, le=2100)] = None):
+def dashboard(
+    tenant_id: UUID, db: UserDb, entity_id: UUID | None = None, year: Annotated[int | None, Query(ge=2000, le=2100)] = None,
+):
     year = year or datetime.now(ZoneInfo("Europe/Paris")).year
-    return db.schema("billing").rpc("dashboard", {"p_tenant": str(tenant_id), "p_year": year}).execute().data
+    return db.schema("billing").rpc("dashboard", {
+        "p_tenant": str(tenant_id), "p_year": year, "p_entity": str(entity_id) if entity_id else None,
+    }).execute().data

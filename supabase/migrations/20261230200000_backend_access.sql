@@ -9,13 +9,6 @@ language sql stable security definer set search_path = '' as $$
     where m.tenant_id = p_tenant_id and m.user_id = (select auth.uid())
       and m.status = 'active' and t.status in ('trial', 'active'))
 $$;
-create or replace function private.has_tenant_role(p_tenant_id uuid, p_roles text[]) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select exists (
-    select 1 from iam.tenant_memberships m join platform.tenants t on t.id = m.tenant_id
-    where m.tenant_id = p_tenant_id and m.user_id = (select auth.uid())
-      and m.status = 'active' and t.status in ('trial', 'active') and m.role_code = any (p_roles))
-$$;
 
 -- A company administrator could change the status of their own company, or rewrite the audit log.
 revoke insert, update, delete on all tables in schema platform, audit from authenticated;
@@ -28,7 +21,7 @@ revoke all on finance.customers, finance.invoices, finance.invoice_lines, financ
 
 grant usage on schema platform, iam, licensing, audit to service_role;
 grant select on platform.tenants, platform.pilot_operators, licensing.packages to service_role;
-grant select, insert, update on iam.tenant_memberships to service_role;
+grant select on iam.tenant_memberships to service_role;
 grant select, insert on audit.events to service_role;
 
 -- Called by the backend for a signed-in operator, whose registration is checked again here.

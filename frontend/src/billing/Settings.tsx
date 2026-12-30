@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api } from "../lib/api";
+import { api, type EntityAccess } from "../lib/api";
 import type { Profile } from "./types";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
 
@@ -9,9 +9,10 @@ const defaults: Profile = {
   vat_on_debits: false, payment_terms_days: 30, late_penalty: "Taux de refinancement de la BCE majoré de 10 points",
 };
 
-export function Settings({ base, canWrite, companyName }: { base: string; canWrite: boolean; companyName: string }) {
-  const { data, error } = useLoad<Profile | null>(`${base}/profile`);
-  const [form, setForm] = useState<Profile>({ ...defaults, legal_name: companyName });
+export function Settings({ base, canWrite, entity }: { base: string; canWrite: boolean; entity: EntityAccess }) {
+  const path = `${base}/profile?entity_id=${entity.id}`;
+  const { data, error } = useLoad<Profile | null>(path);
+  const [form, setForm] = useState<Profile>({ ...defaults, legal_name: entity.name });
   const [saved, setSaved] = useState(false);
   const { busy, error: saveError, run } = useAction();
 
@@ -25,17 +26,17 @@ export function Settings({ base, canWrite, companyName }: { base: string; canWri
   );
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    run(async () => { await api(`${base}/profile`, form, "PUT"); setSaved(true); });
+    run(async () => { await api(path, form, "PUT"); setSaved(true); });
   };
 
   return (
     <form onSubmit={submit}>
-      <h1>Paramètres</h1>
+      <h1>Paramètres de facturation</h1>
       <p className="muted">Ces informations figurent sur vos devis et factures. Un changement ne modifie pas les documents déjà émis.</p>
       <Alert>{error || saveError}</Alert>
       {saved && <div className="success banner" role="status">Paramètres enregistrés.</div>}
       <fieldset className="panel" disabled={!canWrite || busy}>
-        <h2>Votre entreprise</h2>
+        <h2>{entity.name}</h2>
         <div className="fields">
           {text("legal_name", "Raison sociale (ou nom et prénom)", true)}
           {text("legal_form", "Forme juridique (SAS, SARL, EI…)")}

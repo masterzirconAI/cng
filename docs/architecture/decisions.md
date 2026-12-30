@@ -2,7 +2,7 @@
 
 1. **Un backend modulaire.** Une application FastAPI avec des modules, au lieu de cinq microservices. Un module ne sera séparé que si un besoin réel apparaît.
 2. **Une application React.** Les rôles décident de ce qui est affiché. Le backend et la base décident de ce qui est autorisé.
-3. **Multi-entreprise.** Une base Supabase, un `tenant_id` sur chaque table métier, et la RLS basée sur `private.has_tenant_role(tenant_id, rôles)`. Un utilisateur peut appartenir à plusieurs entreprises.
+3. **Multi-entreprise.** Une base Supabase, un `tenant_id` sur chaque table métier, et la RLS. Un utilisateur peut appartenir à plusieurs entreprises.
 4. **Écritures par le backend.** Le navigateur n'a aucun droit d'écriture sur la base.
 5. **Journal d'audit en ajout seul.** Même le backend ne peut ni modifier ni supprimer un événement.
 6. **Secrets.** La clé `service_role` reste dans l'environnement du backend, jamais dans le navigateur ni dans Git.
@@ -12,3 +12,6 @@
 10. **Une seule facturation.** Elle vit dans `billing`. Les tables vides `finance.customers`, `finance.invoices`, `finance.invoice_lines` et `finance.payments` sont fermées au navigateur, car elles permettaient de modifier une facture émise.
 11. **Un module à la fois.** Un schéma (`hr`, `inventory`, etc.) n'est exposé par l'API qu'une fois ses droits revus et testés.
 12. **L'offre est appliquée côté serveur.** Chaque module déclare la fonction de l'offre dont il dépend (`require(..., feature=...)` dans l'API, `private.tenant_has_feature` dans la base). Sans elle, les données restent lisibles mais ne changent plus.
+13. **Plusieurs sociétés par entreprise.** Une entreprise cliente (`platform.tenants`) contient une ou plusieurs sociétés (`core.entities`). Paramètres de facturation, numérotation et documents appartiennent à une société. Les clients et les produits sont communs. La facturation n'accepte que les sociétés en euros.
+14. **Des permissions, pas des rôles.** Le code vérifie une permission de `iam.permissions` avec `private.has_permission(entreprise, utilisateur, permission, société)`. Un membre a plusieurs rôles (`iam.member_roles`), chacun pour toute l'entreprise ou pour une société. Une entreprise peut créer ses propres rôles.
+15. **Personne ne donne plus de droits qu'il n'en a.** La règle vaut pour les invitations, les changements de rôle et les rôles personnalisés. Personne ne modifie son propre accès.

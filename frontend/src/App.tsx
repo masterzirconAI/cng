@@ -33,11 +33,10 @@ function Shell() {
   const [error, setError] = useState("");
   const [chosen, setChosen] = useState("");
 
-  useEffect(() => {
-    api<Me>("/v1/me").then(setMe).catch((e) => setError(message(e)));
-  }, []);
+  const reload = () => { api<Me>("/v1/me").then(setMe).catch((e) => setError(message(e))); };
+  useEffect(reload, []);
 
-  const companies = me?.memberships.filter((m) => m.membership_status === "active" && ["trial", "active"].includes(m.tenant.status)) ?? [];
+  const companies = me?.memberships.filter((m) => m.access) ?? [];
   const spaces = [
     ...(me?.is_operator ? [{ id: PLATFORM, name: "Administration" }] : []),
     ...companies.map((m) => ({ id: m.tenant.id, name: m.tenant.legal_name })),
@@ -65,7 +64,7 @@ function Shell() {
         {!me && !error && <p>Chargement…</p>}
         {me && !spaces.length && <p>Aucune entreprise active n'est associée à ce compte. Contactez votre administrateur.</p>}
         {current === PLATFORM && me && <Platform />}
-        {membership && <Workspace key={membership.tenant.id} membership={membership} userId={me!.user.id} />}
+        {membership && <Workspace key={membership.tenant.id} membership={membership} access={membership.access!} userId={me!.user.id} onAccessChange={reload} />}
       </section>
     </main>
   );

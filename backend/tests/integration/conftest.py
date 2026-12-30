@@ -28,9 +28,10 @@ HT, TTC = 1226.97, 1468.45  # 1200.00 + 26.97; VAT 240.00 + 1.48
 
 
 class Api:
-    def __init__(self, token, tenant=None):
+    def __init__(self, token, tenant=None, entity=None):
         self.http = TestClient(app, headers={"Authorization": f"Bearer {token}"})
         self.base = f"/v1/tenants/{tenant}/billing" if tenant else "/v1"
+        self.entity = entity
 
     def __call__(self, method, path, body=None, status=None):
         response = self.http.request(method, self.base + path, json=body)
@@ -38,7 +39,7 @@ class Api:
         return response.json() if response.content and "json" in response.headers["content-type"] else response.content
 
     def document(self, customer, kind="invoice", lines=LINES, **extra):
-        return self("POST", "/documents", {"kind": kind, "customer_id": customer, "lines": lines, **extra})["id"]
+        return self("POST", "/documents", {"entity_id": self.entity, "kind": kind, "customer_id": customer, "lines": lines, **extra})["id"]
 
     def issued(self, customer, **kw):
         doc = self.document(customer, **kw)
@@ -46,14 +47,25 @@ class Api:
         return doc
 
 
+    def save_profile(self, profile, **kw):
+        return self("PUT", f"/profile?entity_id={self.entity}", profile, **kw)
+
+
 def execute(query, *params):
     """Test setup that the application itself is not allowed to do."""
     with psycopg.connect(DATABASE) as db:
-        db.execute(query, params)
+        cursor = db.execute(query, params)
+        return cursor.fetchone()[0] if cursor.description else None
 
 
-def add_membership(tenant, user, role):
-    execute("insert into iam.tenant_memberships (tenant_id, user_id, role_code, status) values (%s, %s, %s, 'active')", tenant, user, role)
+def first_entity(tenant):
+    return str(execute("select id from core.entities where tenant_id = %s order by code limit 1", tenant))
+
+
+def add_membership(tenant, user, role, entity=None):
+    execute("""with m as (insert into iam.tenant_memberships (tenant_id, user_id, status) values (%s, %s, 'active') returning id, tenant_id)
+        insert into iam.member_roles (tenant_id, membership_id, role_id, entity_id)
+        select m.tenant_id, m.id, r.id, %s from m, iam.roles r where r.code = %s""", tenant, user, entity, role)
 
 
 @pytest.fixture(scope="session")
@@ -83,18 +95,18 @@ def company(sign_up, platform):
     """A new company; returns a function giving API access with a role."""
     tenant = platform("POST", "/tenants", {"legal_name": "Exemple SAS", "slug": f"t-{uuid4().hex}", "package_code": "MEDIUM"})["id"]
 
-    def member(role):
+    def member(role, entity=None):
         user, token = sign_up()
-        add_membership(tenant, user, role)
-        return Api(token, tenant)
-    member.tenant = tenant
+        add_membership(tenant, user, role, entity)
+        return Api(token, tenant, entity or member.entity)
+    member.tenant, member.entity = tenant, first_entity(tenant)
     return member
 
 
 @pytest.fixture
 def api(company):
     api = company("tenant_admin")
-    api("PUT", "/profile", COMPANY)
+    api.save_profile(COMPANY)
     return api
 
 

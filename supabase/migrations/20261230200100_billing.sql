@@ -4,7 +4,8 @@
 create schema if not exists billing;
 
 create table billing.company_profiles (
-  tenant_id uuid primary key references platform.tenants(id) on delete restrict,
+  entity_id uuid primary key,
+  tenant_id uuid not null references platform.tenants(id) on delete restrict,
   legal_name text not null check (length(trim(legal_name)) >= 2),
   legal_form text not null default '',
   share_capital text not null default '',
@@ -24,6 +25,7 @@ create table billing.company_profiles (
   payment_terms_days integer not null default 30 check (payment_terms_days between 0 and 60),
   late_penalty text not null default 'Taux de refinancement de la BCE majoré de 10 points',
   updated_at timestamptz not null default now(),
+  foreign key (tenant_id, entity_id) references core.entities (tenant_id, id),
   check (vat_exempt or vat_number <> '')
 );
 
@@ -63,16 +65,17 @@ create table billing.products (
 create index on billing.products (tenant_id);
 
 create table billing.counters (
-  tenant_id uuid not null references platform.tenants(id) on delete restrict,
+  entity_id uuid not null references core.entities(id) on delete restrict,
   kind text not null,
   year integer not null,
   last_number integer not null,
-  primary key (tenant_id, kind, year)
+  primary key (entity_id, kind, year)
 );
 
 create table billing.documents (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid not null references platform.tenants(id) on delete restrict,
+  entity_id uuid not null,              -- the legal entity that sells
   kind text not null check (kind in ('quote', 'invoice', 'credit_note')),
   status text not null default 'draft' check (status in ('draft', 'issued', 'accepted', 'refused')),
   number text,
@@ -94,7 +97,8 @@ create table billing.documents (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (tenant_id, id),
-  unique (tenant_id, kind, number),
+  unique (entity_id, kind, number),
+  foreign key (tenant_id, entity_id) references core.entities (tenant_id, id),
   foreign key (tenant_id, customer_id) references billing.customers (tenant_id, id),
   foreign key (tenant_id, source_id) references billing.documents (tenant_id, id),
   check (status in ('draft', 'issued') or kind = 'quote'),
@@ -105,6 +109,7 @@ create table billing.documents (
 create unique index one_invoice_per_quote on billing.documents (source_id) where kind = 'invoice';
 create index on billing.documents (tenant_id, kind, created_at desc);
 create index on billing.documents (source_id);
+create index on billing.documents (entity_id);
 
 create table billing.document_lines (
   id uuid primary key default gen_random_uuid(),
@@ -202,13 +207,15 @@ cross join lateral (select coalesce(sum(amount), 0) as paid from billing.payment
 cross join lateral (select coalesce(sum(total_ttc), 0) as credited from billing.documents
   where source_id = d.id and kind = 'credit_note' and status = 'issued') cr;
 
-create function billing.dashboard(p_tenant uuid, p_year integer) returns jsonb
+-- For one entity, or for all those the caller can read.
+create function billing.dashboard(p_tenant uuid, p_year integer, p_entity uuid default null) returns jsonb
 language sql stable set search_path = '' as $$
   with docs as (
     select *, case kind when 'credit_note' then -1 else 1 end as sign from billing.document_overview
-    where tenant_id = p_tenant and status = 'issued' and kind in ('invoice', 'credit_note')
+    where tenant_id = p_tenant and (p_entity is null or entity_id = p_entity) and status = 'issued' and kind in ('invoice', 'credit_note')
   ), pay as (
-    select * from billing.payments where tenant_id = p_tenant and voided_at is null and extract(year from paid_on) = p_year
+    select p.* from billing.payments p join billing.documents d on d.id = p.invoice_id
+    where p.tenant_id = p_tenant and (p_entity is null or d.entity_id = p_entity) and p.voided_at is null and extract(year from p.paid_on) = p_year
   )
   select jsonb_build_object(
     'year', p_year,
@@ -228,29 +235,24 @@ $$;
 
 -- Internal helpers -----------------------------------------------------------------------------
 
-create function billing.check_writer(p_tenant uuid, p_actor uuid) returns void
+-- Billing is part of the finance feature. Reading stays possible without it: invoices must remain available.
+create function billing.check_writer(p_tenant uuid, p_actor uuid, p_entity uuid) returns void
 language plpgsql stable set search_path = '' as $$
 begin
-  if not exists (select 1 from iam.tenant_memberships m join platform.tenants t on t.id = m.tenant_id
-      where m.tenant_id = p_tenant and m.user_id = p_actor and m.status = 'active' and t.status in ('trial', 'active')
-        and m.role_code in ('tenant_admin', 'platform_admin', 'accountant')) then
+  if not private.has_permission(p_tenant, p_actor, 'finance.manage', p_entity)
+    or not private.tenant_has_feature(p_tenant, 'finance') then
     raise exception 'not_authorized' using errcode = '42501';
   end if;
 end $$;
 
-create function billing.log(p_tenant uuid, p_actor uuid, p_action text, p_id uuid, p_metadata jsonb default '{}')
-returns void language sql set search_path = '' as $$
-  insert into audit.events (tenant_id, actor_user_id, action, resource_type, resource_id, metadata)
-  values (p_tenant, p_actor, p_action, 'billing', p_id::text, p_metadata)
-$$;
-
--- Locks the document for the rest of the transaction.
-create function billing.lock_document(p_tenant uuid, p_id uuid) returns billing.documents
+-- Checks the caller's rights and locks the document for the rest of the transaction.
+create function billing.lock_document(p_tenant uuid, p_actor uuid, p_id uuid) returns billing.documents
 language plpgsql set search_path = '' as $$
 declare d billing.documents;
 begin
   select * into d from billing.documents where tenant_id = p_tenant and id = p_id for update;
   if d.id is null then raise exception 'Document introuvable.' using errcode = 'P0002'; end if;
+  perform billing.check_writer(p_tenant, p_actor, d.entity_id);
   return d;
 end $$;
 
@@ -277,9 +279,10 @@ $$;
 
 create function billing.save_document(p_tenant uuid, p_actor uuid, p_id uuid, p_data jsonb) returns uuid
 language plpgsql security definer set search_path = '' as $$
-declare d billing.documents; v_id uuid := p_id; v_exempt boolean;
+declare d billing.documents; v_id uuid := p_id; v_exempt boolean; v_entity uuid := (p_data ->> 'entity_id')::uuid;
 begin
-  perform billing.check_writer(p_tenant, p_actor);
+  if p_id is null then perform billing.check_writer(p_tenant, p_actor, v_entity);
+  else d := billing.lock_document(p_tenant, p_actor, p_id); end if;
   if not exists (select 1 from billing.customers where tenant_id = p_tenant and id = (p_data ->> 'customer_id')::uuid) then
     raise exception 'Client introuvable.' using errcode = 'P0002';
   end if;
@@ -287,11 +290,16 @@ begin
     if p_data ->> 'kind' not in ('quote', 'invoice') then
       raise exception 'Un avoir se crée à partir d''une facture.';
     end if;
-    insert into billing.documents (tenant_id, kind, customer_id, created_by)
-    values (p_tenant, p_data ->> 'kind', (p_data ->> 'customer_id')::uuid, p_actor) returning * into d;
+    if not exists (select 1 from core.entities where tenant_id = p_tenant and id = v_entity and is_active) then
+      raise exception 'Société introuvable ou inactive.' using errcode = 'P0002';
+    end if;
+    if not exists (select 1 from core.entities where id = v_entity and currency_code = 'EUR') then
+      raise exception 'La facturation n''est disponible qu''en euros pour le moment.';
+    end if;
+    insert into billing.documents (tenant_id, entity_id, kind, customer_id, created_by)
+    values (p_tenant, v_entity, p_data ->> 'kind', (p_data ->> 'customer_id')::uuid, p_actor) returning * into d;
     v_id := d.id;
   else
-    d := billing.lock_document(p_tenant, v_id);
     if d.status <> 'draft' then raise exception 'Seul un brouillon peut être modifié.'; end if;
     if d.kind = 'credit_note' and d.customer_id <> (p_data ->> 'customer_id')::uuid then
       raise exception 'Le client d''un avoir est celui de la facture.';
@@ -302,7 +310,7 @@ begin
     purchase_order = coalesce(p_data ->> 'purchase_order', ''),
     vat_note = coalesce(p_data ->> 'vat_note', ''), notes = coalesce(p_data ->> 'notes', '')
   where id = v_id;
-  select vat_exempt into v_exempt from billing.company_profiles where tenant_id = p_tenant;
+  select vat_exempt into v_exempt from billing.company_profiles where entity_id = d.entity_id;
   delete from billing.document_lines where document_id = v_id;
   insert into billing.document_lines (tenant_id, document_id, position, description, item_kind, quantity, unit, unit_price, discount_percent, vat_rate)
   select p_tenant, v_id, n, l ->> 'description', l ->> 'item_kind', (l ->> 'quantity')::numeric, l ->> 'unit',
@@ -317,8 +325,7 @@ create function billing.delete_draft(p_tenant uuid, p_actor uuid, p_id uuid) ret
 language plpgsql security definer set search_path = '' as $$
 declare d billing.documents;
 begin
-  perform billing.check_writer(p_tenant, p_actor);
-  d := billing.lock_document(p_tenant, p_id);
+  d := billing.lock_document(p_tenant, p_actor, p_id);
   if d.status <> 'draft' then raise exception 'Un document émis ne peut pas être supprimé.'; end if;
   delete from billing.documents where id = p_id;
 end $$;
@@ -329,20 +336,19 @@ declare
   d billing.documents; inv billing.documents; profile billing.company_profiles; c billing.customers;
   v_seller jsonb; v_customer jsonb; v_date date := billing.today(); v_next integer; v_number text;
 begin
-  perform billing.check_writer(p_tenant, p_actor);
-  d := billing.lock_document(p_tenant, p_id);
+  d := billing.lock_document(p_tenant, p_actor, p_id);
   if d.status <> 'draft' then raise exception 'Ce document est déjà émis.'; end if;
   if not exists (select 1 from billing.document_lines where document_id = p_id) then
     raise exception 'Ajoutez au moins une ligne.';
   end if;
-  select * into profile from billing.company_profiles where tenant_id = p_tenant;
-  if profile.tenant_id is null then
-    raise exception 'Renseignez d''abord les informations de votre entreprise dans les paramètres.';
+  select * into profile from billing.company_profiles where entity_id = d.entity_id;
+  if profile.entity_id is null then
+    raise exception 'Renseignez d''abord les informations de votre société dans les paramètres.';
   end if;
   v_seller := to_jsonb(profile);
 
   if d.kind = 'credit_note' then
-    inv := billing.lock_document(p_tenant, d.source_id);
+    inv := billing.lock_document(p_tenant, p_actor, d.source_id);
     -- The invoice's customer and VAT regime apply, even if they have changed since.
     v_customer := inv.customer;
     v_seller := v_seller || jsonb_build_object('vat_exempt', inv.seller -> 'vat_exempt',
@@ -376,9 +382,9 @@ begin
     raise exception 'Indiquez le motif d''exonération pour les lignes sans TVA.';
   end if;
 
-  insert into billing.counters as k (tenant_id, kind, year, last_number)
-  values (p_tenant, d.kind, extract(year from v_date), 1)
-  on conflict (tenant_id, kind, year) do update set last_number = k.last_number + 1
+  insert into billing.counters as k (entity_id, kind, year, last_number)
+  values (d.entity_id, d.kind, extract(year from v_date), 1)
+  on conflict (entity_id, kind, year) do update set last_number = k.last_number + 1
   returning last_number into v_next;
   v_number := case d.kind when 'quote' then 'DE' when 'invoice' then 'FA' else 'AV' end
     || '-' || extract(year from v_date) || '-' || lpad(v_next::text, greatest(4, length(v_next::text)), '0');
@@ -389,7 +395,7 @@ begin
     service_date = case when d.kind = 'invoice' then coalesce(d.service_date, v_date) else d.service_date end,
     seller = v_seller, customer = v_customer
   where id = p_id;
-  perform billing.log(p_tenant, p_actor, d.kind || '.issued', p_id, jsonb_build_object('number', v_number, 'total_ttc', d.total_ttc));
+  perform private.log(p_tenant, p_actor, d.kind || '.issued', 'billing', p_id, jsonb_build_object('number', v_number, 'total_ttc', d.total_ttc));
   return v_number;
 end $$;
 
@@ -397,31 +403,29 @@ create function billing.answer_quote(p_tenant uuid, p_actor uuid, p_id uuid, p_a
 language plpgsql security definer set search_path = '' as $$
 declare d billing.documents;
 begin
-  perform billing.check_writer(p_tenant, p_actor);
-  d := billing.lock_document(p_tenant, p_id);
+  d := billing.lock_document(p_tenant, p_actor, p_id);
   if d.kind <> 'quote' or d.status = 'draft' then raise exception 'Seul un devis émis peut être accepté ou refusé.'; end if;
   if exists (select 1 from billing.documents where source_id = p_id) then raise exception 'Ce devis est déjà facturé.'; end if;
   update billing.documents set status = case when p_accepted then 'accepted' else 'refused' end where id = p_id;
-  perform billing.log(p_tenant, p_actor, case when p_accepted then 'quote.accepted' else 'quote.refused' end, p_id);
+  perform private.log(p_tenant, p_actor, case when p_accepted then 'quote.accepted' else 'quote.refused' end, 'billing', p_id);
 end $$;
 
 create function billing.invoice_quote(p_tenant uuid, p_actor uuid, p_id uuid) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare d billing.documents; v_id uuid;
 begin
-  perform billing.check_writer(p_tenant, p_actor);
-  d := billing.lock_document(p_tenant, p_id);
+  d := billing.lock_document(p_tenant, p_actor, p_id);
   if d.kind <> 'quote' or d.status not in ('issued', 'accepted') then
     raise exception 'Seul un devis émis ou accepté peut être facturé.';
   end if;
   if exists (select 1 from billing.documents where source_id = p_id) then raise exception 'Ce devis est déjà facturé.'; end if;
-  insert into billing.documents (tenant_id, kind, customer_id, source_id, service_date, purchase_order, vat_note, notes, created_by)
-  values (p_tenant, 'invoice', d.customer_id, p_id, d.service_date, d.purchase_order, d.vat_note, d.notes, p_actor) returning id into v_id;
+  insert into billing.documents (tenant_id, entity_id, kind, customer_id, source_id, service_date, purchase_order, vat_note, notes, created_by)
+  values (p_tenant, d.entity_id, 'invoice', d.customer_id, p_id, d.service_date, d.purchase_order, d.vat_note, d.notes, p_actor) returning id into v_id;
   perform billing.copy_lines(p_id, v_id);
   perform billing.recompute(v_id);
   if d.status = 'issued' then
     update billing.documents set status = 'accepted' where id = p_id;
-    perform billing.log(p_tenant, p_actor, 'quote.accepted', p_id);
+    perform private.log(p_tenant, p_actor, 'quote.accepted', 'billing', p_id);
   end if;
   return v_id;
 end $$;
@@ -430,14 +434,13 @@ create function billing.credit_invoice(p_tenant uuid, p_actor uuid, p_id uuid) r
 language plpgsql security definer set search_path = '' as $$
 declare d billing.documents; v_id uuid;
 begin
-  perform billing.check_writer(p_tenant, p_actor);
-  d := billing.lock_document(p_tenant, p_id);
+  d := billing.lock_document(p_tenant, p_actor, p_id);
   if d.kind <> 'invoice' or d.status <> 'issued' then raise exception 'Seule une facture émise peut donner lieu à un avoir.'; end if;
   if exists (select 1 from billing.documents where source_id = p_id and kind = 'credit_note' and status = 'draft') then
     raise exception 'Un avoir en brouillon existe déjà pour cette facture.';
   end if;
-  insert into billing.documents (tenant_id, kind, customer_id, source_id, purchase_order, vat_note, created_by)
-  values (p_tenant, 'credit_note', d.customer_id, p_id, d.purchase_order, d.vat_note, p_actor) returning id into v_id;
+  insert into billing.documents (tenant_id, entity_id, kind, customer_id, source_id, purchase_order, vat_note, created_by)
+  values (p_tenant, d.entity_id, 'credit_note', d.customer_id, p_id, d.purchase_order, d.vat_note, p_actor) returning id into v_id;
   perform billing.copy_lines(p_id, v_id);
   perform billing.recompute(v_id);
   return v_id;
@@ -447,25 +450,27 @@ create function billing.add_payment(p_tenant uuid, p_actor uuid, p_id uuid, p_am
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare d billing.documents; v_id uuid; v_balance numeric;
 begin
-  perform billing.check_writer(p_tenant, p_actor);
-  d := billing.lock_document(p_tenant, p_id);
+  d := billing.lock_document(p_tenant, p_actor, p_id);
   if d.kind <> 'invoice' or d.status <> 'issued' then raise exception 'Seule une facture émise peut être payée.'; end if;
   if p_paid_on > billing.today() then raise exception 'La date de paiement est dans le futur.'; end if;
   select balance into v_balance from billing.document_overview where id = p_id;
   if p_amount > v_balance then raise exception 'Le paiement dépasse le reste à payer (% €).', v_balance; end if;
   insert into billing.payments (tenant_id, invoice_id, amount, paid_on, method, reference, created_by)
   values (p_tenant, p_id, p_amount, p_paid_on, p_method, p_reference, p_actor) returning id into v_id;
-  perform billing.log(p_tenant, p_actor, 'payment.added', v_id, jsonb_build_object('invoice', d.number, 'amount', p_amount));
+  perform private.log(p_tenant, p_actor, 'payment.added', 'billing', v_id, jsonb_build_object('invoice', d.number, 'amount', p_amount));
   return v_id;
 end $$;
 
 create function billing.void_payment(p_tenant uuid, p_actor uuid, p_id uuid) returns void
 language plpgsql security definer set search_path = '' as $$
+declare v_invoice uuid;
 begin
-  perform billing.check_writer(p_tenant, p_actor);
+  select invoice_id into v_invoice from billing.payments where tenant_id = p_tenant and id = p_id;
+  if v_invoice is null then raise exception 'Paiement introuvable.' using errcode = 'P0002'; end if;
+  perform billing.lock_document(p_tenant, p_actor, v_invoice);
   update billing.payments set voided_at = now() where tenant_id = p_tenant and id = p_id and voided_at is null;
-  if not found then raise exception 'Paiement introuvable ou déjà annulé.' using errcode = 'P0002'; end if;
-  perform billing.log(p_tenant, p_actor, 'payment.voided', p_id);
+  if not found then raise exception 'Ce paiement est déjà annulé.' using errcode = 'P0002'; end if;
+  perform private.log(p_tenant, p_actor, 'payment.voided', 'billing', p_id);
 end $$;
 
 -- Access ---------------------------------------------------------------------------------------
@@ -473,10 +478,22 @@ end $$;
 do $$ declare t text; begin
   foreach t in array array['company_profiles', 'customers', 'products', 'documents', 'document_lines', 'payments'] loop
     execute format('alter table billing.%I enable row level security', t);
+  end loop;
+  -- Customers and products are shared by the entities of a company.
+  foreach t in array array['customers', 'products'] loop
     execute format($p$create policy billing_read on billing.%I for select to authenticated
-      using (private.has_tenant_role(tenant_id, array['tenant_admin', 'platform_admin', 'accountant', 'manager']))$p$, t);
+      using (private.has_permission_somewhere(tenant_id, (select auth.uid()), 'finance.read'))$p$, t);
+  end loop;
+  foreach t in array array['company_profiles', 'documents'] loop
+    execute format($p$create policy billing_read on billing.%I for select to authenticated
+      using (private.has_permission(tenant_id, (select auth.uid()), 'finance.read', entity_id))$p$, t);
   end loop;
 end $$;
+-- Readable when their document is.
+create policy billing_read on billing.document_lines for select to authenticated
+  using (exists (select 1 from billing.documents d where d.id = document_id));
+create policy billing_read on billing.payments for select to authenticated
+  using (exists (select 1 from billing.documents d where d.id = invoice_id));
 alter table billing.counters enable row level security;
 
 grant usage on schema billing to authenticated, service_role;
@@ -485,7 +502,7 @@ grant select on billing.company_profiles, billing.customers, billing.products, b
 grant insert, update on billing.company_profiles, billing.customers, billing.products to service_role;
 
 revoke all on all functions in schema billing from public, anon, authenticated;
-grant execute on function billing.today(), billing.dashboard(uuid, integer) to authenticated, service_role;
+grant execute on function billing.today(), billing.dashboard(uuid, integer, uuid) to authenticated, service_role;
 grant execute on function billing.save_document(uuid, uuid, uuid, jsonb), billing.delete_draft(uuid, uuid, uuid),
   billing.issue_document(uuid, uuid, uuid), billing.answer_quote(uuid, uuid, uuid, boolean),
   billing.invoice_quote(uuid, uuid, uuid), billing.credit_invoice(uuid, uuid, uuid),

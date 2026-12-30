@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { api } from "../lib/api";
+import { api, type EntityAccess } from "../lib/api";
 import { decimal, KINDS, money, percent, VAT_RATES, type Customer, type Document, type ItemKind, type Kind, type Line, type Product, type Profile } from "./types";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
 
@@ -21,12 +21,13 @@ function preview(rows: Row[], exempt: boolean) {
   return { ht, vat };
 }
 
-export function Editor({ base, kind, document, onSaved, onCancel }: {
-  base: string; kind: Kind; document?: Document; onSaved: (id: string) => void; onCancel: () => void;
+export function Editor({ base, kind, document, entities, onSaved, onCancel }: {
+  base: string; kind: Kind; document?: Document; entities: EntityAccess[]; onSaved: (id: string) => void; onCancel: () => void;
 }) {
   const customers = useLoad<{ items: Customer[] }>(`${base}/customers`);
   const products = useLoad<{ items: Product[] }>(`${base}/products`);
-  const profile = useLoad<Profile | null>(`${base}/profile`);
+  const [entity, setEntity] = useState(entities[0].id);
+  const profile = useLoad<Profile | null>(`${base}/profile?entity_id=${entity}`);
   const [form, setForm] = useState({
     customer_id: document?.customer_id ?? "", service_date: document?.service_date ?? "", purchase_order: document?.purchase_order ?? "",
     vat_note: document?.vat_note ?? "", notes: document?.notes ?? "",
@@ -50,7 +51,7 @@ export function Editor({ base, kind, document, onSaved, onCancel }: {
       };
       const saved = document
         ? await api<{ id: string }>(`${base}/documents/${document.id}`, body, "PUT")
-        : await api<{ id: string }>(`${base}/documents`, { ...body, kind });
+        : await api<{ id: string }>(`${base}/documents`, { ...body, kind, entity_id: entity });
       onSaved(saved.id);
     });
   };
@@ -61,6 +62,7 @@ export function Editor({ base, kind, document, onSaved, onCancel }: {
       <Alert>{error || customers.error || products.error}</Alert>
       <section className="panel">
         <div className="fields">
+          {entities.length > 1 && <Field label="Société"><select value={entity} onChange={(e) => setEntity(e.target.value)}>{entities.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></Field>}
           <Field label="Client">
             <select required disabled={kind === "credit_note"} value={form.customer_id} onChange={(e) => set({ customer_id: e.target.value })}>
               <option value="">Sélectionner…</option>

@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from "react";
-import { api, download } from "../lib/api";
+import { api, download, type EntityAccess } from "../lib/api";
 import { Editor } from "./Editor";
 import { day, decimal, KINDS, METHODS, money, percent, type Document } from "./types";
 import { Alert, Badge, Field, useAction, useLoad } from "../lib/ui";
 
 const today = () => new Date().toLocaleDateString("sv-SE");
 
-export function DocumentView({ base, id, canWrite, onOpen, onClose }: {
-  base: string; id: string; canWrite: boolean; onOpen: (id: string) => void; onClose: () => void;
+export function DocumentView({ base, id, entities, writable, onOpen, onClose }: {
+  base: string; id: string; entities: EntityAccess[]; writable: EntityAccess[]; onOpen: (id: string) => void; onClose: () => void;
 }) {
   const path = `${base}/documents/${id}`;
   const { data: doc, error, reload } = useLoad<Document>(path);
@@ -16,7 +16,8 @@ export function DocumentView({ base, id, canWrite, onOpen, onClose }: {
   const { busy, error: actionError, run } = useAction();
 
   if (!doc) return error ? <Alert>{error}</Alert> : <p>Chargement…</p>;
-  if (editing) return <Editor base={base} kind={doc.kind} document={doc} onSaved={() => { setEditing(false); reload(); }} onCancel={() => setEditing(false)} />;
+  const canWrite = writable.some((e) => e.id === doc.entity_id);
+  if (editing) return <Editor base={base} kind={doc.kind} document={doc} entities={entities.filter((e) => e.id === doc.entity_id)} onSaved={() => { setEditing(false); reload(); }} onCancel={() => setEditing(false)} />;
 
   const act = (action: () => Promise<unknown>) => run(async () => { await action(); reload(); });
   const openNew = (step: string) => run(async () => onOpen((await api<{ id: string }>(`${path}/${step}`, {})).id));
@@ -55,6 +56,7 @@ export function DocumentView({ base, id, canWrite, onOpen, onClose }: {
       )}
       <section className="panel">
         <dl className="facts">
+          {entities.length > 1 && <div><dt>Société</dt><dd>{entities.find((e) => e.id === doc.entity_id)?.name}</dd></div>}
           <div><dt>Client</dt><dd>{doc.customer_name}</dd></div>
           <div><dt>Émission</dt><dd>{day(doc.issue_date)}</dd></div>
           {doc.kind !== "credit_note" && <div><dt>{doc.kind === "quote" ? "Valable jusqu'au" : "Échéance"}</dt><dd>{day(doc.due_date)}</dd></div>}

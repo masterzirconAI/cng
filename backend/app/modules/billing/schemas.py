@@ -105,6 +105,7 @@ class DocumentUpdate(Input):
 
 
 class DocumentCreate(DocumentUpdate):
+    entity_id: UUID
     kind: Literal["quote", "invoice"]
 
 

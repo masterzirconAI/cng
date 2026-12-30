@@ -1,32 +1,60 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
+import { roleName, STATUSES } from "./labels";
 
-type Member = { id: string; user_id: string; email: string; role: string; status: string };
-type TeamData = { items: Member[]; roles: { code: string }[]; license: { package_name: string; used_users: number; max_users: number } | null };
+type Assignment = { role: string; entity_id: string | null };
+type Member = { id: string; user_id: string; email: string; roles: Assignment[]; status: string };
+type Role = { code: string; name: string };
+type Entity = { id: string; name: string };
+type TeamData = { items: Member[]; roles: Role[]; entities: Entity[]; license: { package_name: string; used_users: number; max_users: number } | null };
 
-export const ROLES: Record<string, string> = {
-  platform_admin: "Administrateur de la plateforme", tenant_admin: "Administrateur", manager: "Responsable", accountant: "Comptable",
-  hr_manager: "Ressources humaines", employee: "Salarié", tenant_user: "Utilisateur",
-};
-export const STATUSES: Record<string, string> = { invited: "Invitation envoyée", active: "Actif", suspended: "Suspendu", revoked: "Retiré" };
 const tone = (status: string) => ({ active: "good", invited: "info", suspended: "bad" })[status] ?? "neutral";
+const NEW: Assignment = { role: "employee", entity_id: null };
 
-export function Team({ tenantId, userId }: { tenantId: string; userId: string }) {
+function RoleEditor({ data, value, onChange }: { data: TeamData; value: Assignment[]; onChange: (value: Assignment[]) => void }) {
+  const set = (i: number, change: Partial<Assignment>) => onChange(value.map((a, j) => (i === j ? { ...a, ...change } : a)));
+  return (
+    <div className="role-editor">
+      {value.map((a, i) => (
+        <div className="role-row" key={i}>
+          <select aria-label={`Rôle ${i + 1}`} value={a.role} onChange={(e) => set(i, { role: e.target.value })}>
+            {data.roles.map((r) => <option key={r.code} value={r.code}>{roleName(r)}</option>)}
+          </select>
+          {data.entities.length > 1 && (
+            <select aria-label={`Société du rôle ${i + 1}`} value={a.entity_id ?? ""} onChange={(e) => set(i, { entity_id: e.target.value || null })}>
+              <option value="">Toutes les sociétés</option>
+              {data.entities.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+            </select>
+          )}
+          {value.length > 1 && <button type="button" className="link-button" aria-label={`Supprimer le rôle ${i + 1}`} onClick={() => onChange(value.filter((_, j) => j !== i))}>Supprimer</button>}
+        </div>
+      ))}
+      <button type="button" className="link-button" onClick={() => onChange([...value, NEW])}>Ajouter un rôle</button>
+    </div>
+  );
+}
+
+export function Team({ tenantId, userId, canManage }: { tenantId: string; userId: string; canManage: boolean }) {
   const path = `/v1/tenants/${tenantId}/members`;
   const { data, error, reload } = useLoad<TeamData>(path);
-  const [form, setForm] = useState({ email: "", role: "employee" });
+  const [email, setEmail] = useState("");
+  const [roles, setRoles] = useState([NEW]);
+  const [editing, setEditing] = useState<Member | null>(null);
   const [notice, setNotice] = useState("");
   const { busy, error: actionError, run } = useAction();
 
   const act = (text: string, action: () => Promise<unknown>) => run(async () => { setNotice(""); await action(); setNotice(text); reload(); });
-  const change = (m: Member, role: string, status: string) =>
-    act("Accès mis à jour.", () => api(`${path}/${m.id}`, { role, status }, "PUT"));
+  const change = (m: Member, status: string) =>
+    act("Accès mis à jour.", async () => { await api(`${path}/${m.id}`, { roles: m.roles, status }, "PUT"); setEditing(null); });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    act(`${form.email} a été ajouté à l'équipe.`, async () => { await api(path, form); setForm({ ...form, email: "" }); });
+    act(`${email} a été ajouté à l'équipe.`, async () => { await api(path, { email, roles }); setEmail(""); setRoles([NEW]); });
   };
-  const roles = data?.roles.map((r) => <option key={r.code} value={r.code}>{ROLES[r.code] ?? r.code}</option>);
+  const describe = (a: Assignment) => {
+    const name = roleName(data!.roles.find((r) => r.code === a.role) ?? { code: a.role });
+    return a.entity_id ? `${name} (${data!.entities.find((e) => e.id === a.entity_id)?.name})` : name;
+  };
 
   return (
     <>
@@ -34,31 +62,46 @@ export function Team({ tenantId, userId }: { tenantId: string; userId: string })
       {data?.license && <p className="muted">Offre {data.license.package_name} : {data.license.used_users} utilisateur{data.license.used_users > 1 ? "s" : ""} sur {data.license.max_users}.</p>}
       <Alert>{error || actionError}</Alert>
       {notice && <div className="success banner" role="status">{notice}</div>}
-      <form className="panel" onSubmit={submit}>
-        <h2>Inviter une personne</h2>
-        <div className="fields">
-          <Field label="Email"><input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
-          <Field label="Rôle"><select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>{roles}</select></Field>
-        </div>
-        <div className="actions"><button disabled={busy || !data}>Inviter</button></div>
-      </form>
+      {canManage && data && (
+        <form className="panel" onSubmit={submit}>
+          <h2>Inviter une personne</h2>
+          <Field label="Email"><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+          <RoleEditor data={data} value={roles} onChange={setRoles} />
+          <div className="actions"><button disabled={busy}>Inviter</button></div>
+        </form>
+      )}
       <section className="panel">
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Email</th><th>Rôle</th><th>Statut</th><th /></tr></thead>
+            <thead><tr><th>Email</th><th>Rôles</th><th>Statut</th><th /></tr></thead>
             <tbody>
               {data?.items.map((m) => {
                 const self = m.user_id === userId;
+                const manageable = canManage && !self && !m.roles.some((r) => r.role === "platform_admin");
+                const current = m.status === "invited" ? "active" : m.status; // the API keeps "invited" until the address is confirmed
+                if (editing?.id === m.id) {
+                  return (
+                    <tr key={m.id}>
+                      <td>{m.email}</td>
+                      <td colSpan={2}><RoleEditor data={data} value={editing.roles} onChange={(value) => setEditing({ ...editing, roles: value })} /></td>
+                      <td><span className="row-actions">
+                        <button className="link-button" disabled={busy} onClick={() => change(editing, current)}>Enregistrer</button>
+                        <button className="link-button" onClick={() => setEditing(null)}>Annuler</button>
+                      </span></td>
+                    </tr>
+                  );
+                }
                 return (
                   <tr key={m.id}>
                     <td>{m.email}{self && " (vous)"}</td>
-                    <td>{self || m.role === "platform_admin" ? ROLES[m.role] : <select aria-label={`Rôle de ${m.email}`} disabled={busy} value={m.role} onChange={(e) => change(m, e.target.value, m.status === "invited" ? "active" : m.status)}>{roles}</select>}</td>
+                    <td>{m.roles.map(describe).join(", ")}</td>
                     <td><span className={`status ${tone(m.status)}`}>{STATUSES[m.status]}</span></td>
-                    <td>{!self && <span className="row-actions">
-                      {m.status === "active" && <button className="link-button" disabled={busy} onClick={() => change(m, m.role, "suspended")}>Suspendre</button>}
-                      {(m.status === "suspended" || m.status === "revoked") && <button className="link-button" disabled={busy} onClick={() => change(m, m.role, "active")}>Réactiver</button>}
-                      {m.status === "invited" && <button className="link-button" disabled={busy} onClick={() => act("Invitation renvoyée.", () => api(path, { email: m.email, role: m.role }))}>Renvoyer</button>}
-                      {m.status !== "revoked" && <button className="link-button" disabled={busy} onClick={() => change(m, m.role, "revoked")}>Retirer</button>}
+                    <td>{manageable && <span className="row-actions">
+                      <button className="link-button" disabled={busy} aria-label={`Modifier les rôles de ${m.email}`} onClick={() => setEditing(m)}>Modifier</button>
+                      {m.status === "active" && <button className="link-button" disabled={busy} onClick={() => change(m, "suspended")}>Suspendre</button>}
+                      {(m.status === "suspended" || m.status === "revoked") && <button className="link-button" disabled={busy} onClick={() => change(m, "active")}>Réactiver</button>}
+                      {m.status === "invited" && <button className="link-button" disabled={busy} onClick={() => act("Invitation renvoyée.", () => api(path, { email: m.email, roles: m.roles }))}>Renvoyer</button>}
+                      {m.status !== "revoked" && <button className="link-button" disabled={busy} onClick={() => change(m, "revoked")}>Retirer</button>}
                     </span>}</td>
                   </tr>
                 );
