@@ -15,7 +15,7 @@ export const MODULES: Record<string, string> = {
 export const PERMISSIONS: Record<string, string> = {
   "tenant.read": "Voir l'entreprise", "tenant.manage": "Configurer l'entreprise", "users.read": "Voir les membres", "users.manage": "Inviter et gérer les membres",
   "roles.manage": "Gérer les rôles", "entities.manage": "Gérer les sociétés", "hr.employee.read": "Voir les salariés", "hr.employee.manage": "Gérer les salariés",
-  "hr.contract.read": "Voir les contrats", "hr.contract.manage": "Gérer les contrats", "hr.leave.request": "Demander des congés", "hr.leave.approve": "Valider les congés",
+  "hr.contract.read": "Voir les contrats", "hr.contract.manage": "Gérer les contrats", "hr.leave.request": "Demander des congés", "hr.leave.approve": "Valider les congés", "hr.time.approve": "Valider les feuilles de temps",
   "payroll.read": "Voir la paie", "payroll.manage": "Préparer la paie", "payroll.approve": "Valider la paie", "finance.read": "Voir les données financières",
   "finance.manage": "Gérer les données financières", "finance.post": "Comptabiliser les écritures", "procurement.read": "Voir les achats", "procurement.manage": "Gérer les achats",
   "procurement.approve": "Valider les achats", "documents.read": "Voir les documents", "documents.manage": "Gérer les documents", "workflow.read": "Voir les workflows",

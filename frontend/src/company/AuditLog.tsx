@@ -13,6 +13,11 @@ const ACTIONS: Record<string, string> = {
   "entity.created": "Société ajoutée", "entity.updated": "Société modifiée", "role.saved": "Rôle enregistré", "role.deleted": "Rôle supprimé",
   "document.uploaded": "Document ajouté", "document.downloaded": "Document téléchargé", "document.updated": "Document modifié",
   "document.archived": "Document archivé", "document.restored": "Document restauré",
+  "employee.created": "Salarié ajouté", "employee.updated": "Fiche salarié modifiée", "department.saved": "Service enregistré",
+  "leave_type.saved": "Type de congé enregistré", "leave.credited": "Soldes de congés modifiés", "leave.requested": "Congé demandé", "leave.approved": "Congé accepté",
+  "leave.rejected": "Congé refusé", "leave.cancelled": "Congé annulé", "timesheet.submitted": "Feuille de temps envoyée", "timesheet.approved": "Feuille de temps acceptée",
+  "timesheet.rejected": "Feuille de temps refusée", "expense.submitted": "Dépense envoyée", "expense.approved": "Dépense acceptée", "expense.rejected": "Dépense refusée",
+  "expense.reimbursed": "Dépense remboursée",
   "quote.issued": "Devis émis", "quote.accepted": "Devis accepté", "quote.refused": "Devis refusé", "invoice.issued": "Facture émise",
   "credit_note.issued": "Avoir émis", "payment.added": "Paiement enregistré", "payment.voided": "Paiement annulé",
 };

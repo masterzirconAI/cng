@@ -103,32 +103,48 @@ end $$;
 
 -- Operations ---------------------------------------------------------------------------------
 
--- Reserves a version, before the file is sent to storage. The document appears once the upload is confirmed.
+create function private.new_document(p_tenant uuid, p_actor uuid, p_entity uuid, p_module text, p_title text, p_classification text, p_file_name text)
+returns documents.records language plpgsql set search_path = '' as $$
+declare v_id uuid := gen_random_uuid(); d documents.records;
+begin
+  insert into documents.records (id, tenant_id, entity_id, module_code, title, classification, file_name, storage_path, uploaded_by)
+  values (v_id, p_tenant, p_entity, p_module, p_title, p_classification, p_file_name,
+    p_tenant || '/' || p_entity || '/' || p_module || '/' || v_id, p_actor) returning * into d;
+  return d;
+end $$;
+
+-- Reserves a version, before the file is sent to storage. It becomes visible once the upload is confirmed.
+create function private.reserve_version(d documents.records, p_actor uuid, p_file_name text, p_mime_type text, p_extension text,
+  p_file_size bigint, p_checksum text, p_provider text) returns jsonb
+language plpgsql set search_path = '' as $$
+declare v documents.document_versions; v_number integer;
+begin
+  if exists (select 1 from documents.document_versions where document_id = d.id and version_number = d.current_version and checksum_sha256 = p_checksum) then
+    raise exception 'Ce fichier est identique à la version actuelle.';
+  end if;
+  select coalesce(max(version_number), 0) + 1 into v_number from documents.document_versions where document_id = d.id;
+  insert into documents.document_versions (tenant_id, document_id, version_number, storage_path, checksum_sha256, file_name, mime_type, file_size, storage_provider, created_by)
+  values (d.tenant_id, d.id, v_number, d.storage_path || '/version-' || lpad(v_number::text, greatest(6, length(v_number::text)), '0') || '.' || p_extension,
+    p_checksum, p_file_name, p_mime_type, p_file_size, p_provider, p_actor) returning * into v;
+  return jsonb_build_object('id', d.id, 'version_id', v.id, 'version', v.version_number, 'storage_key', v.storage_path);
+end $$;
+
 create function documents.begin_upload(p_tenant uuid, p_actor uuid, p_id uuid, p_entity uuid, p_module text, p_title text, p_classification text,
   p_file_name text, p_mime_type text, p_extension text, p_file_size bigint, p_checksum text, p_provider text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare d documents.records; v_id uuid := gen_random_uuid(); v documents.document_versions; v_number integer;
+declare d documents.records;
 begin
   if p_id is null then
     perform private.require_document_manager(p_tenant, p_actor, p_entity, p_module);
     if not exists (select 1 from core.entities where tenant_id = p_tenant and id = p_entity and is_active) then
       raise exception 'Société introuvable ou inactive.' using errcode = 'P0002';
     end if;
-    insert into documents.records (id, tenant_id, entity_id, module_code, title, classification, file_name, storage_path, uploaded_by)
-    values (v_id, p_tenant, p_entity, p_module, p_title, p_classification, p_file_name,
-      p_tenant || '/' || p_entity || '/' || p_module || '/' || v_id, p_actor) returning * into d;
+    d := private.new_document(p_tenant, p_actor, p_entity, p_module, p_title, p_classification, p_file_name);
   else
     d := private.lock_document_record(p_tenant, p_actor, p_id);
     if d.status = 'archived' then raise exception 'Ce document est archivé.'; end if;
-    if exists (select 1 from documents.document_versions where document_id = d.id and version_number = d.current_version and checksum_sha256 = p_checksum) then
-      raise exception 'Ce fichier est identique à la version actuelle.';
-    end if;
   end if;
-  select coalesce(max(version_number), 0) + 1 into v_number from documents.document_versions where document_id = d.id;
-  insert into documents.document_versions (tenant_id, document_id, version_number, storage_path, checksum_sha256, file_name, mime_type, file_size, storage_provider, created_by)
-  values (p_tenant, d.id, v_number, d.storage_path || '/version-' || lpad(v_number::text, greatest(6, length(v_number::text)), '0') || '.' || p_extension,
-    p_checksum, p_file_name, p_mime_type, p_file_size, p_provider, p_actor) returning * into v;
-  return jsonb_build_object('id', d.id, 'version_id', v.id, 'version', v.version_number, 'storage_key', v.storage_path);
+  return private.reserve_version(d, p_actor, p_file_name, p_mime_type, p_extension, p_file_size, p_checksum, p_provider);
 end $$;
 
 create function documents.finish_upload(p_tenant uuid, p_actor uuid, p_version_id uuid, p_stored boolean) returns void
@@ -186,17 +202,24 @@ begin
 end $$;
 
 -- For the backend only: the storage key must not be sent to users.
+create function private.open_document(p_actor uuid, d documents.records, p_version integer) returns jsonb
+language plpgsql set search_path = '' as $$
+declare v documents.document_versions;
+begin
+  select * into v from documents.document_versions where document_id = d.id and version_number = coalesce(p_version, d.current_version) and status = 'stored';
+  if v.id is null then raise exception 'Fichier introuvable.' using errcode = 'P0002'; end if;
+  perform private.log(d.tenant_id, p_actor, 'document.downloaded', 'document', d.id, jsonb_build_object('name', d.title, 'version', v.version_number));
+  return jsonb_build_object('storage_key', v.storage_path, 'provider', v.storage_provider, 'checksum', v.checksum_sha256,
+    'file_name', v.file_name, 'mime_type', v.mime_type);
+end $$;
+
 create function documents.open_version(p_tenant uuid, p_actor uuid, p_id uuid, p_version integer) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare d documents.records; v documents.document_versions;
+declare d documents.records;
 begin
   select * into d from documents.records where tenant_id = p_tenant and id = p_id;
   if d.id is null or not private.can_read_document(p_actor, d) then raise exception 'Document introuvable.' using errcode = 'P0002'; end if;
-  select * into v from documents.document_versions where document_id = d.id and version_number = coalesce(p_version, d.current_version) and status = 'stored';
-  if v.id is null then raise exception 'Version introuvable.' using errcode = 'P0002'; end if;
-  perform private.log(p_tenant, p_actor, 'document.downloaded', 'document', d.id, jsonb_build_object('name', d.title, 'version', v.version_number));
-  return jsonb_build_object('storage_key', v.storage_path, 'provider', v.storage_provider, 'checksum', v.checksum_sha256,
-    'file_name', v.file_name, 'mime_type', v.mime_type);
+  return private.open_document(p_actor, d, p_version);
 end $$;
 
 create function documents.update_record(p_tenant uuid, p_actor uuid, p_id uuid, p_title text, p_classification text, p_archived boolean) returns void
@@ -227,7 +250,7 @@ grant usage on schema documents to service_role;
 grant execute on all functions in schema documents to service_role;
 do $$ declare f regprocedure; begin
   for f in select oid::regprocedure from pg_proc where pronamespace = 'private'::regnamespace
-    and proname in ('can_file', 'can_read_document', 'require_document_manager', 'lock_document_record') loop
+    and proname in ('can_file', 'can_read_document', 'new_document', 'reserve_version', 'open_document', 'require_document_manager', 'lock_document_record') loop
     execute format('revoke all on function %s from public', f);
   end loop;
 end $$;

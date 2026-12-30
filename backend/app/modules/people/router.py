@@ -1,0 +1,159 @@
+"""Employees, leave, timesheets and expenses. The database decides what each caller may see and do."""
+from datetime import date
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, File, Response, UploadFile
+
+from ...auth import Supabase
+from ...tenants import Access, call, require, require_feature, tenant_access
+from ..documents.service import send, store
+from .schemas import Decision, Department, Employee, Expense, LeaveCredit, LeaveRequest, LeaveType, Timesheet
+
+router = APIRouter(prefix="/api/v1/tenants/{tenant_id}")
+
+Member = Annotated[Access, Depends(tenant_access)]
+HrMember = Annotated[Access, Depends(require_feature("hr"))]
+TimeMember = Annotated[Access, Depends(require_feature("time_tracking"))]
+ExpenseMember = Annotated[Access, Depends(require_feature("finance"))]
+HrManager = Annotated[Access, Depends(require("hr.employee.manage", "hr"))]
+HrAdmin = Annotated[Access, Depends(require("hr.employee.manage", "hr", everywhere=True))]
+
+
+# Employees
+
+@router.get("/employees", tags=["employees"])
+def list_employees(tenant_id: UUID, member: Member, sb: Supabase):
+    """Full files for HR, managers and the employee; a directory for others with `hr.employee.read`."""
+    return call(sb, "hr", "list_employees", tenant_id, member.user)
+
+
+@router.post("/employees", status_code=201, tags=["employees"])
+def create_employee(tenant_id: UUID, payload: Employee, hr: HrManager, sb: Supabase):
+    return {"id": call(sb, "hr", "save_employee", tenant_id, hr.user, id=None, data=payload.model_dump(mode="json"))}
+
+
+@router.put("/employees/{employee_id}", status_code=204, tags=["employees"])
+def update_employee(tenant_id: UUID, employee_id: UUID, payload: Employee, hr: HrManager, sb: Supabase):
+    call(sb, "hr", "save_employee", tenant_id, hr.user, id=str(employee_id), data=payload.model_dump(mode="json"))
+
+
+@router.post("/departments", status_code=201, tags=["employees"])
+def create_department(tenant_id: UUID, payload: Department, hr: HrAdmin, sb: Supabase):
+    return {"id": call(sb, "hr", "save_department", tenant_id, hr.user, id=None, **payload.model_dump())}
+
+
+@router.put("/departments/{department_id}", status_code=204, tags=["employees"])
+def update_department(tenant_id: UUID, department_id: UUID, payload: Department, hr: HrAdmin, sb: Supabase):
+    call(sb, "hr", "save_department", tenant_id, hr.user, id=str(department_id), **payload.model_dump())
+
+
+# Leave
+
+@router.get("/leave", tags=["leave"])
+def leave_overview(tenant_id: UUID, member: Member, sb: Supabase):
+    """Leave types, balances and requests the caller may see: their own, and those of the people they manage."""
+    return call(sb, "hr", "leave_overview", tenant_id, member.user)
+
+
+@router.post("/leave/types", status_code=201, tags=["leave"])
+def create_leave_type(tenant_id: UUID, payload: LeaveType, hr: HrAdmin, sb: Supabase):
+    return {"id": call(sb, "hr", "save_leave_type", tenant_id, hr.user, id=None, data=payload.model_dump())}
+
+
+@router.put("/leave/types/{type_id}", status_code=204, tags=["leave"])
+def update_leave_type(tenant_id: UUID, type_id: UUID, payload: LeaveType, hr: HrAdmin, sb: Supabase):
+    call(sb, "hr", "save_leave_type", tenant_id, hr.user, id=str(type_id), data=payload.model_dump())
+
+
+@router.post("/leave/credits", status_code=201, tags=["leave"])
+def credit_leave(tenant_id: UUID, payload: LeaveCredit, hr: HrManager, sb: Supabase):
+    """Adds days to a balance, or removes them with a negative number."""
+    data = payload.model_dump(mode="json")
+    return {"employees": call(sb, "hr", "credit_leave", tenant_id, hr.user, employee=data["employee_id"], type=data["type_id"],
+                              days=data["days"], reason=data["reason"])}
+
+
+@router.post("/leave/requests", status_code=201, tags=["leave"])
+def request_leave(tenant_id: UUID, payload: LeaveRequest, member: HrMember, sb: Supabase):
+    data = payload.model_dump(mode="json")
+    return {"id": call(sb, "hr", "request_leave", tenant_id, member.user, employee=data["employee_id"], type=data["type_id"], start=data["start_date"],
+                       end=data["end_date"], starts_at_noon=payload.starts_at_noon, ends_at_noon=payload.ends_at_noon, reason=payload.reason)}
+
+
+@router.post("/leave/requests/{request_id}/decision", status_code=204, tags=["leave"])
+def decide_leave(tenant_id: UUID, request_id: UUID, payload: Decision, member: HrMember, sb: Supabase):
+    call(sb, "hr", "decide_leave", tenant_id, member.user, id=str(request_id), **payload.model_dump())
+
+
+@router.post("/leave/requests/{request_id}/cancel", status_code=204, tags=["leave"])
+def cancel_leave(tenant_id: UUID, request_id: UUID, member: HrMember, sb: Supabase):
+    call(sb, "hr", "cancel_leave", tenant_id, member.user, id=str(request_id))
+
+
+# Timesheets
+
+@router.get("/timesheets", tags=["timesheets"])
+def time_overview(tenant_id: UUID, week: date, member: Member, sb: Supabase):
+    """The caller's timesheet for the week of the given day, and those waiting for their decision."""
+    return call(sb, "hr", "time_overview", tenant_id, member.user, week=week.isoformat())
+
+
+@router.put("/timesheets/{week}", tags=["timesheets"])
+def save_timesheet(tenant_id: UUID, week: date, payload: Timesheet, member: TimeMember, sb: Supabase):
+    """Replaces the caller's timesheet for the week of the given day."""
+    return {"id": call(sb, "hr", "save_timesheet", tenant_id, member.user, week=week.isoformat(),
+                       entries=[e.model_dump(mode="json") for e in payload.entries], submit=payload.submit)}
+
+
+@router.post("/timesheets/{timesheet_id}/decision", status_code=204, tags=["timesheets"])
+def decide_timesheet(tenant_id: UUID, timesheet_id: UUID, payload: Decision, member: TimeMember, sb: Supabase):
+    call(sb, "hr", "decide_timesheet", tenant_id, member.user, id=str(timesheet_id), **payload.model_dump())
+
+
+# Expenses
+
+def expense_params(payload: Expense) -> dict:
+    data = payload.model_dump(mode="json")
+    return {"date": data.pop("expense_date")} | data
+
+
+@router.get("/expenses", tags=["expenses"])
+def expense_overview(tenant_id: UUID, member: Member, sb: Supabase):
+    return call(sb, "hr", "expense_overview", tenant_id, member.user)
+
+
+@router.post("/expenses", status_code=201, tags=["expenses"])
+def create_expense(tenant_id: UUID, payload: Expense, member: ExpenseMember, sb: Supabase):
+    return {"id": call(sb, "hr", "save_expense", tenant_id, member.user, id=None, **expense_params(payload))}
+
+
+@router.put("/expenses/{expense_id}", status_code=204, tags=["expenses"])
+def update_expense(tenant_id: UUID, expense_id: UUID, payload: Expense, member: ExpenseMember, sb: Supabase):
+    call(sb, "hr", "save_expense", tenant_id, member.user, id=str(expense_id), **expense_params(payload))
+
+
+@router.delete("/expenses/{expense_id}", status_code=204, tags=["expenses"])
+def delete_expense(tenant_id: UUID, expense_id: UUID, member: ExpenseMember, sb: Supabase):
+    call(sb, "hr", "delete_expense", tenant_id, member.user, id=str(expense_id))
+
+
+@router.post("/expenses/{expense_id}/decision", status_code=204, tags=["expenses"])
+def decide_expense(tenant_id: UUID, expense_id: UUID, payload: Decision, member: ExpenseMember, sb: Supabase):
+    call(sb, "hr", "decide_expense", tenant_id, member.user, id=str(expense_id), **payload.model_dump())
+
+
+@router.post("/expenses/{expense_id}/reimburse", status_code=204, tags=["expenses"])
+def reimburse_expense(tenant_id: UUID, expense_id: UUID, member: ExpenseMember, sb: Supabase):
+    """Records that an accepted expense was paid back. No payment is made."""
+    call(sb, "hr", "reimburse_expense", tenant_id, member.user, id=str(expense_id))
+
+
+@router.put("/expenses/{expense_id}/receipt", tags=["expenses"])
+def upload_receipt(tenant_id: UUID, expense_id: UUID, member: ExpenseMember, sb: Supabase, file: Annotated[UploadFile, File()]):
+    return store(sb, tenant_id, member.user, file, "hr", "begin_receipt", id=str(expense_id))
+
+
+@router.get("/expenses/{expense_id}/receipt", response_class=Response, tags=["expenses"])
+def download_receipt(tenant_id: UUID, expense_id: UUID, member: Member, sb: Supabase):
+    return send(sb, call(sb, "hr", "open_receipt", tenant_id, member.user, id=str(expense_id)))

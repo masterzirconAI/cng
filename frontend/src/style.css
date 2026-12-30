@@ -89,3 +89,13 @@ a.nav{text-decoration:none;color:inherit}
 .method{display:inline-block;min-width:56px;text-align:center;border-radius:6px;padding:2px 6px;font-size:11px;background:#e6edfb;color:#34569c}
 .method.post{background:#e3f4ea;color:#1f6b42}.method.put{background:#fdf1dc;color:#80560c}.method.delete{background:#fdeaea;color:#a13030}
 .changelog div{margin-top:12px}.changelog dt{font-weight:700}.changelog dd{margin:2px 0 0}
+
+/* Modules and people */
+.groups{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}
+.groups button{border:0;border-radius:8px;background:#e8edf8;padding:9px 14px;font:600 13px system-ui;color:#34507f;cursor:pointer;white-space:nowrap}
+.groups button.active{background:#405f9f;color:#fff}
+.metric small{color:#6b7a94}
+.entries{margin:6px 0 0;padding-left:18px;font-size:13px}
+.week input{padding:8px 10px}
+.week td:nth-child(2){width:110px}
+.panel .actions select{width:auto}

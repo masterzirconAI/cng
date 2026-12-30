@@ -9,16 +9,22 @@ import { Entities } from "../company/Entities";
 import { Roles } from "../company/Roles";
 import { Team } from "../company/Team";
 import { Files } from "../documents/Files";
+import { Employees } from "../people/Employees";
+import { Expenses } from "../people/Expenses";
+import { Leave } from "../people/Leave";
+import { Time } from "../people/Time";
 import type { Access, Membership } from "../lib/api";
 
 const BILLING = { dashboard: "Tableau de bord", invoices: "Factures", quotes: "Devis", customers: "Clients", products: "Produits", settings: "Paramètres" };
+const PEOPLE = { employees: "Salariés", leave: "Congés", time: "Temps", expenses: "Notes de frais" };
 const OTHER = { documents: "Documents" };
 const ADMIN = { team: "Équipe", roles: "Rôles", entities: "Sociétés", audit: "Journal d'audit" };
 const ADMIN_RIGHTS: Record<keyof typeof ADMIN, string> = { team: "users.read", roles: "users.read", entities: "entities.manage", audit: "audit.read" };
 // Each module's documents follow the rights of that module. The API gives the exact list.
 const FILE_RIGHTS = ["documents.read", "documents.manage", "hr.contract.read", "payroll.read", "finance.read", "procurement.read", "workflow.read", "crm.manage", "inventory.manage", "projects.manage"];
 const PER_ENTITY: string[] = ["dashboard", "invoices", "quotes", "settings"];
-type Tab = keyof typeof BILLING | keyof typeof OTHER | keyof typeof ADMIN;
+type Tab = keyof typeof BILLING | keyof typeof PEOPLE | keyof typeof OTHER | keyof typeof ADMIN;
+type Group = { name: string; tabs: Partial<Record<Tab, string>> };
 
 export function Workspace({ membership, access, userId, onAccessChange }: { membership: Membership; access: Access; userId: string; onAccessChange: () => void }) {
   const { tenant, features } = membership;
@@ -26,24 +32,39 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
   const readable = access.entities.filter((e) => e.permissions.includes("finance.read"));
   const writable = licensed ? readable.filter((e) => e.permissions.includes("finance.manage")) : [];
   const admin = Object.fromEntries(Object.entries(ADMIN).filter(([t]) => access.permissions.includes(ADMIN_RIGHTS[t as keyof typeof ADMIN])));
-  const files = access.entities.some((e) => e.permissions.some((p) => FILE_RIGHTS.includes(p)));
-  const tabs = { ...(readable.length ? BILLING : {}), ...(files ? OTHER : {}), ...admin } as Partial<Record<Tab, string>>;
-  const [tab, setTab] = useState<Tab>((readable.length && (licensed || !Object.keys(admin).length) ? "dashboard" : Object.keys({ ...(files ? OTHER : {}), ...admin })[0] ?? "dashboard") as Tab);
+  const hasRight = (rights: string[]) => access.entities.some((e) => e.permissions.some((p) => rights.includes(p)));
+  // Every member can ask for leave, enter their hours and their expenses. Existing data stays readable without the module.
+  const people = {
+    ...(hasRight(["hr.employee.read", "hr.employee.manage"]) && { employees: PEOPLE.employees }),
+    ...((features.includes("hr") || hasRight(["hr.leave.approve"])) && { leave: PEOPLE.leave }),
+    ...((features.includes("time_tracking") || hasRight(["hr.time.approve"])) && { time: PEOPLE.time }),
+    ...((licensed || hasRight(["finance.manage"])) && { expenses: PEOPLE.expenses }),
+  };
+  const groups: Group[] = [
+    { name: "Finance", tabs: readable.length ? BILLING : {} }, { name: "Ressources humaines", tabs: people },
+    { name: "Documents", tabs: hasRight(FILE_RIGHTS) ? OTHER : {} }, { name: "Administration", tabs: admin },
+  ].filter((g) => Object.keys(g.tabs).length);
+  const [tab, setTab] = useState<Tab>(() => Object.keys((!licensed && groups.find((g) => g.name !== "Finance") || groups[0])?.tabs ?? {})[0] as Tab);
+  const group = groups.find((g) => tab in g.tabs);
   const [visit, setVisit] = useState(0); // clicking a tab again returns to its list
   const [entity, setEntity] = useState(""); // empty: all of them
-  const base = `/api/v1/tenants/${tenant.id}/billing`;
+  const open = (t: Tab) => { setTab(t); setVisit(visit + 1); };
+  const root = `/api/v1/tenants/${tenant.id}`, base = `${root}/billing`;
   const canWrite = writable.length > 0;
   const chosen = readable.find((e) => e.id === entity) ?? readable[0];
   const documents = { base, entity, entities: readable, writable };
 
-  if (!Object.keys(tabs).length) {
+  if (!group) {
     return <><h1>{tenant.legal_name}</h1><p>Aucun module n'est encore disponible pour votre rôle.</p></>;
   }
   return (
     <>
-      <nav className="tabs" aria-label="Modules">
-        {(Object.keys(tabs) as Tab[]).map((t) => <button key={t} className={t === tab ? "active" : ""} aria-current={t === tab ? "page" : undefined} onClick={() => { setTab(t); setVisit(visit + 1); }}>{tabs[t]}</button>)}
+      <nav className="groups" aria-label="Modules">
+        {groups.map((g) => <button key={g.name} className={g === group ? "active" : ""} aria-current={g === group || undefined} onClick={() => open(Object.keys(g.tabs)[0] as Tab)}>{g.name}</button>)}
       </nav>
+      {Object.keys(group.tabs).length > 1 && <nav className="tabs" aria-label={group.name}>
+        {(Object.keys(group.tabs) as Tab[]).map((t) => <button key={t} className={t === tab ? "active" : ""} aria-current={t === tab ? "page" : undefined} onClick={() => open(t)}>{group.tabs[t]}</button>)}
+      </nav>}
       {!licensed && tab in BILLING && <div className="notice banner">L'offre de votre entreprise ne comprend pas la facturation, ou son abonnement n'est plus actif. Vos documents restent consultables.</div>}
       {readable.length > 1 && PER_ENTITY.includes(tab) && (
         <label className="entity-picker">Société{" "}
@@ -60,6 +81,10 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
         {tab === "customers" && <Customers base={base} canWrite={canWrite} />}
         {tab === "products" && <Products base={base} canWrite={canWrite} />}
         {tab === "settings" && <Settings base={base} canWrite={writable.includes(chosen)} entity={chosen} />}
+        {tab === "employees" && <Employees base={root} entities={access.entities} licensed={features.includes("hr")} />}
+        {tab === "leave" && <Leave base={root} />}
+        {tab === "time" && <Time base={root} />}
+        {tab === "expenses" && <Expenses base={root} />}
         {tab === "documents" && <Files tenantId={tenant.id} entities={access.entities} licensed={features.includes("documents")} />}
         {tab === "team" && <Team tenantId={tenant.id} userId={userId} canManage={access.permissions.includes("users.manage")} />}
         {tab === "roles" && <Roles tenantId={tenant.id} canManage={access.permissions.includes("roles.manage")} />}

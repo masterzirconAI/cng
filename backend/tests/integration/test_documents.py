@@ -7,7 +7,7 @@ import psycopg
 import pytest
 
 from app.config import get_settings
-from app.modules.documents import router as documents_router
+from app.modules.documents import service
 
 from .conftest import DATABASE, Api, execute, first_entity
 
@@ -146,7 +146,7 @@ def test_a_failed_upload_leaves_no_document(admin_files, monkeypatch):
     class Broken:
         def put(self, *_):
             raise OSError("disk full")
-    monkeypatch.setattr(documents_router, "open_storage", lambda *_: Broken())
+    monkeypatch.setattr(service, "open_storage", lambda *_: Broken())
     assert "disk" not in admin_files.upload(status=502)["detail"]
     monkeypatch.undo()
     assert admin_files.titles() == []

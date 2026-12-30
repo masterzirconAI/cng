@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000` et `20261230220000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000` et `20261230230000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -16,10 +16,12 @@ Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEM
 | Membres et rôles | toutes | VERIFIED_OPERATIONAL |
 | Journal d'audit | toutes | VERIFIED_OPERATIONAL |
 | Facturation | `finance` | PARTIALLY_IMPLEMENTED |
-| Comptabilité, notes de frais | `finance` | NOT_IMPLEMENTED (tables seules) |
-| Organisation (services, centres de coût) | toutes | NOT_IMPLEMENTED (tables seules) |
-| RH, contrats, congés | `hr` | NOT_IMPLEMENTED (tables seules) |
-| Temps | `time_tracking` | NOT_IMPLEMENTED (tables seules) |
+| Notes de frais | `finance` | PARTIALLY_IMPLEMENTED |
+| Comptabilité | `finance` | NOT_IMPLEMENTED (tables seules) |
+| Organisation (services, centres de coût) | `hr` | PARTIALLY_IMPLEMENTED (services seulement) |
+| Salariés et congés | `hr` | PARTIALLY_IMPLEMENTED |
+| Contrats de travail | `hr` | NOT_IMPLEMENTED (tables seules) |
+| Temps | `time_tracking` | PARTIALLY_IMPLEMENTED |
 | Paie | `payroll` | NOT_IMPLEMENTED (tables seules) |
 | Achats | `procurement` | NOT_IMPLEMENTED (tables seules) |
 | Stock | `inventory` | NOT_IMPLEMENTED (tables seules) |
@@ -53,7 +55,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 48 points d'accès, dont 46 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 71 points d'accès, dont 69 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré, suivi de consommation | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -144,6 +146,20 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Fournisseurs de stockage | Supabase Storage, dossier ou partage réseau monté | S3, Azure Blob, réglage par le Pilote | Les deux premiers : réussi | PARTIALLY_IMPLEMENTED |
 | Types, durées de conservation, liens temporaires, sauvegarde | Table des types | Tout le reste | Aucun | NOT_IMPLEMENTED |
 
+## Ressources humaines, temps et notes de frais
+
+- Fichiers : `backend/app/modules/people/`, `frontend/src/people/`. Base : `hr.*`, `time_tracking.*`, `finance.expenses`. API : `/employees`, `/departments`, `/leave`, `/timesheets`, `/expenses`
+- Droits : `hr.employee.read`, `hr.employee.manage`, `hr.leave.approve`, `hr.time.approve`, `finance.manage`, par société, et le responsable direct ou indirect du salarié
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Fiches salariés, services, hiérarchie, lien avec un compte | Fait, avec droits par société | Contrats, pièces jointes, import, organigramme | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Chacun ne voit que ce qui le concerne | Fait. Les tables ne sont plus lisibles depuis le navigateur | | API : réussi | VERIFIED_OPERATIONAL |
+| Demande, validation, refus motivé, annulation d'un congé | Fait, demi-journées et 11 jours fériés de métropole | Notifications, calendrier d'équipe, temps partiel, Alsace-Moselle | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Soldes de congés | Crédit manuel, individuel ou collectif, par type | Acquisition automatique et report annuel | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Feuilles de temps par semaine | Fait, avec validation | Projets, centres de coût, heures supplémentaires, export | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Notes de frais avec justificatif | Fait, avec validation et suivi du remboursement | TVA récupérable, barème kilométrique, écritures comptables, OCR | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+
 ## Modules où seules les tables existent
 
 Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de l'offre, l'audit et les tests. Aucun de ces schémas n'est exposé par l'API.
@@ -151,9 +167,7 @@ Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de 
 | Module | Tables existantes | Défauts à corriger avant de les ouvrir |
 |---|---|---|
 | Comptabilité | `finance.accounts`, `journals`, `journal_entries`, `journal_lines`, `fiscal_years` | Équilibre débit/crédit et clôture à vérifier |
-| Notes de frais | `finance.expenses` | Tous les membres peuvent lire celles des autres |
-| RH et congés | `hr.*` | Tous les membres peuvent lire les fiches et les demandes de congé des autres. Un comptable peut les modifier. Aucun solde de congés |
-| Temps | `time_tracking.*` | Tous les membres peuvent lire les feuilles de temps des autres |
+| Contrats de travail | `hr.*` | Lecture fermée au navigateur, aucune règle métier |
 | Paie | `payroll.*` | Un responsable ou un comptable peut écrire dans les bulletins. Les règles légales de paie sont un projet à part |
 | Achats | `procurement.*` | Aucun circuit d'approbation imposé |
 | Stock | `inventory.*` | Rien ne relie les mouvements aux quantités en stock |
@@ -171,7 +185,7 @@ Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de 
 
 ## Priorités
 
-1. RH, congés, temps et notes de frais, puis achats, stock et comptabilité.
+1. Achats, stock et comptabilité.
 2. CRM, projets et rapports.
 3. OCR, puis agents IA et planificateur.
 4. Paie, puis durcissement.
