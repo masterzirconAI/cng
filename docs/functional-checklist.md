@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000` et `20261230310000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000` et `20261230320000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -22,7 +22,7 @@ Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEM
 | Salariés et congés | `hr` | PARTIALLY_IMPLEMENTED |
 | Contrats de travail et salaires | `hr` | PARTIALLY_IMPLEMENTED |
 | Temps | `time_tracking` | PARTIALLY_IMPLEMENTED |
-| Paie | `payroll` | NOT_IMPLEMENTED (tables seules) |
+| Préparation de la paie et bulletins | `payroll` | PARTIALLY_IMPLEMENTED |
 | Achats | `procurement` | PARTIALLY_IMPLEMENTED |
 | Stock | `inventory` | PARTIALLY_IMPLEMENTED |
 | CRM | `crm` | PARTIALLY_IMPLEMENTED |
@@ -56,7 +56,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 166 points d'accès, dont 164 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 178 points d'accès, dont 176 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -243,6 +243,19 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Export | CSV au format français | Excel natif, PDF, envoi planifié | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Rapports personnalisés | | Tout | Aucun | NOT_IMPLEMENTED |
 
+## Paie
+
+- Fichiers : `backend/app/modules/payroll/`, `frontend/src/people/Payroll.tsx`. Base : `payroll.*`. API : `/payroll`
+- Droits : `payroll.read`, `payroll.manage`, `payroll.approve`, par société. Un salarié voit ses bulletins remis
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Éléments du mois | Salaire, entrées et sorties, absences, heures validées, frais, primes et heures supplémentaires | Acquisition des congés, repos compensateur | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Validation du mois | Par une autre personne, puis les éléments sont figés | | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Export pour le logiciel de paie | CSV avec une ligne par salarié | Formats propres à Silae, Sage ou PayFit | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Bulletins PDF remis aux salariés | Fait, avec notification | Envoi groupé, coffre-fort numérique, refus du bulletin électronique | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Calcul des cotisations, de l'impôt et du net, DSN | | Tout : à confier à un logiciel de paie agréé | Aucun | NOT_IMPLEMENTED |
+
 ## Notifications
 
 - Fichiers : `backend/app/modules/notifications/`, `backend/app/mail.py`, `backend/app/worker.py`, `frontend/src/company/Notifications.tsx`. Base : `core.notifications`. API : `/notifications`
@@ -260,7 +273,6 @@ Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de 
 
 | Module | Tables existantes | Défauts à corriger avant de les ouvrir |
 |---|---|---|
-| Paie | `payroll.*` | Un responsable ou un comptable peut écrire dans les bulletins. Les règles légales de paie sont un projet à part |
 | Workflows | `workflow.*` | Aucun moteur d'exécution |
 | Agents IA | `ai.*` | Aucun fournisseur, aucun outil, budget non appliqué |
 
@@ -274,4 +286,4 @@ Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de 
 ## Priorités
 
 1. Agents IA et planificateur.
-2. Paie, puis durcissement.
+2. Durcissement.

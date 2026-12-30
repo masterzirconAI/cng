@@ -21,6 +21,7 @@ import { Employees } from "../people/Employees";
 import { Expenses } from "../people/Expenses";
 import { Leave } from "../people/Leave";
 import { Time } from "../people/Time";
+import { Payroll } from "../people/Payroll";
 import { Projects } from "../projects/Projects";
 import { Orders } from "../purchasing/Orders";
 import { SupplierInvoices } from "../purchasing/SupplierInvoices";
@@ -32,7 +33,7 @@ import type { Access, Membership } from "../lib/api";
 const BILLING = { dashboard: "Tableau de bord", invoices: "Factures", quotes: "Devis", customers: "Clients", products: "Produits", accounting: "Comptabilité", settings: "Paramètres" };
 const CRM = { opportunities: "Opportunités", leads: "Prospects", activities: "Activités", relations: "Relation client" };
 const PROJECTS = { projects: "Projets" };
-const PEOPLE = { employees: "Salariés", contracts: "Contrats", leave: "Congés", time: "Temps", expenses: "Notes de frais" };
+const PEOPLE = { employees: "Salariés", contracts: "Contrats", leave: "Congés", time: "Temps", payroll: "Paie", expenses: "Notes de frais" };
 const PURCHASING = { orders: "Commandes", supplier_invoices: "Factures fournisseurs", suppliers: "Fournisseurs" };
 const STOCK = { stock: "Stock" };
 const REPORTS = { reports: "Rapports" };
@@ -59,6 +60,7 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
     ...((features.includes("hr") || hasRight(["hr.contract.read"])) && { contracts: PEOPLE.contracts }),
     ...((features.includes("hr") || hasRight(["hr.leave.approve"])) && { leave: PEOPLE.leave }),
     ...((features.includes("time_tracking") || hasRight(["hr.time.approve"])) && { time: PEOPLE.time }),
+    ...((features.includes("payroll") || hasRight(["payroll.read"])) && { payroll: PEOPLE.payroll }),
     ...((licensed || hasRight(["finance.manage"])) && { expenses: PEOPLE.expenses }),
   };
   const buys = access.entities.filter((e) => e.permissions.includes("procurement.read"));
@@ -125,6 +127,7 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
         {tab === "contracts" && <Contracts base={root} licensed={features.includes("hr")} />}
         {tab === "leave" && <Leave base={root} />}
         {tab === "time" && <Time base={root} />}
+        {tab === "payroll" && <Payroll base={root} entities={access.entities} licensed={features.includes("payroll")} />}
         {tab === "expenses" && <Expenses base={root} />}
         {tab === "orders" && <Orders base={root} entities={buys} writable={buyers} stock={hasRight(["inventory.read"])} />}
         {tab === "supplier_invoices" && <SupplierInvoices base={root} entities={buys} writable={buyers} />}

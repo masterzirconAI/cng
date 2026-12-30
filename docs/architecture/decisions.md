@@ -33,3 +33,4 @@
 31. **Un responsable ne voit ni le contrat ni le salaire de son équipe.** Seuls les RH et le salarié les voient. Les montants ne vont pas dans le journal d'audit, que d'autres personnes lisent.
 32. **Les notifications naissent dans la base, avec le changement lui-même.** Une demande faite par l'écran, par l'API ou par une clé prévient toujours la bonne personne : le responsable direct, ou ceux qui ont le droit de valider.
 33. **L'e-mail complète l'application.** Il part après cinq minutes, seulement pour ce qui n'est pas lu, en un seul message. Il ne contient aucun montant de salaire. Sans serveur SMTP configuré, rien ne part.
+34. **CNG prépare la paie, il ne la calcule pas.** Les cotisations changent souvent et une erreur engage l'employeur. CNG rassemble les éléments, les fait valider, les exporte, puis remet les bulletins produits par le logiciel de paie.
