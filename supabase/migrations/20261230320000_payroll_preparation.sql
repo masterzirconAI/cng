@@ -98,7 +98,7 @@ declare v_id uuid; v_start date := date_trunc('month', p_month)::date;
 begin
   perform private.check_entity(p_tenant, p_entity);
   perform private.require_right(p_tenant, p_actor, 'payroll.manage', 'payroll', p_entity);
-  if v_start > current_date + 31 then raise exception 'Ce mois est trop loin.'; end if;
+  if v_start > billing.today() + 31 then raise exception 'Ce mois est trop loin.'; end if;
   insert into payroll.pay_components (tenant_id, code, name, component_type, unit)
   select p_tenant, x.* from (values ('HS25', 'Heures supplémentaires à 25 %', 'earning', 'hours'), ('HS50', 'Heures supplémentaires à 50 %', 'earning', 'hours'),
     ('PRIME', 'Prime', 'earning', 'amount'), ('ACOMPTE', 'Acompte déjà versé', 'deduction', 'amount')) x

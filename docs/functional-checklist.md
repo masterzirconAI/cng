@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000` et `20261230340000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000` et `20261230350000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -31,7 +31,7 @@ Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEM
 | Documents | `documents` | PARTIALLY_IMPLEMENTED |
 | OCR et recherche | `documents` | PARTIALLY_IMPLEMENTED |
 | Workflows | `workflows` | NOT_IMPLEMENTED (tables seules) |
-| Agents IA | `ai` | NOT_IMPLEMENTED (tables seules), clé de fournisseur à prévoir |
+| Agents IA | `ai` | PARTIALLY_IMPLEMENTED, jamais essayé avec un vrai fournisseur (aucune clé) |
 | Notifications | toutes | PARTIALLY_IMPLEMENTED |
 
 Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les projets. L'offre STARTER ne comprend pas la facturation. L'offre STARTER active `ai_basic`, un code qui n'est relié à aucune fonction.
@@ -56,7 +56,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 202 points d'accès, dont 200 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 219 points d'accès, dont 217 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -281,6 +281,25 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Rappels de dates | Fait : factures en retard, factures à payer, fins de contrat et d'essai, tâches, activités. Délais réglables | Stock bas | API : réussi | PARTIALLY_IMPLEMENTED |
 | E-mail pour ce qui n'est pas lu | Fait, un seul message par personne, cinq essais, chacun peut le couper | Modèles, plusieurs fournisseurs, suivi des rejets, webhooks | Vrai envoi vers une boîte de test locale : réussi. Aucun fournisseur réel branché | IMPLEMENTED_NEEDS_TESTING |
 
+## Agents IA
+
+- Fichiers : `backend/app/modules/ai/`, `backend/app/worker.py`, `frontend/src/agents/`. Base : `ai.*`. API : `/ai` pour le Pilote, `/tenants/{id}/ai`
+- Droits : opérateur CNG pour les fournisseurs, modèles et agents. Pour les personnes : module `ai`, accord de l'entreprise et licence « Agents IA »
+- Tout est éteint par défaut. Les réponses ont été testées avec un serveur local qui imite les deux types d'API, **jamais avec un vrai fournisseur**.
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Fournisseurs et modèles | Anthropic et toute API compatible OpenAI, prix, quota du jour, priorité, essai manuel. Les clés restent sur le serveur | Images, embeddings, découverte des modèles gratuits, contrôle de santé planifié | Navigateur et API avec un faux fournisseur : réussi | IMPLEMENTED_NEEDS_TESTING |
+| Choix automatique du modèle | Gratuit d'abord, moins cher ou meilleure qualité. Relais si un fournisseur échoue | Choix selon la durée de réponse, règles personnalisées | API : réussi | PARTIALLY_IMPLEMENTED |
+| Budgets | Par mois, pour CNG et par entreprise, et demandes par personne et par jour | Alertes avant la limite, budget par agent. Plusieurs programmes en parallèle peuvent dépasser d'un appel chacun | API : réussi | PARTIALLY_IMPLEMENTED |
+| Agents | Consignes, outils, limites et version gérés par le Pilote. 4 exemples inactifs | Agents spécialisés de tous les métiers, plusieurs agents ensemble, retour à une version | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Outils | 6 outils de lecture (documents, rapports, projets, notifications) et 2 propositions (tâche, commentaire), avec les droits de la personne | Outils des autres modules | API : réussi | PARTIALLY_IMPLEMENTED |
+| Accord humain | Toute écriture attend l'accord de la personne, puis revérifie ses droits | Accord par une autre personne selon le risque | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Données confidentielles | Refusées, sauf accord de l'entreprise et du Pilote pour ce fournisseur, suite de l'échange comprise | Masquage des données personnelles | API : réussi | PARTIALLY_IMPLEMENTED |
+| Échanges | Privés, suite d'un échange, annulation, effacement, durée de conservation réglable | Mémoire longue, recherche sémantique (RAG) | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Planification | Chaque jour, lundi ou premier du mois, pause, notification avec lien | Déclenchement par événement, heures libres, tableau de bord du Pilote, reprise après échec | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Suivi du Pilote | Coûts par entreprise et 50 dernières demandes, sans leur contenu | Évaluation de la qualité, alertes | Navigateur : réussi | PARTIALLY_IMPLEMENTED |
+
 ## Modules où seules les tables existent
 
 Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de l'offre, l'audit et les tests. Aucun de ces schémas n'est exposé par l'API.
@@ -288,7 +307,6 @@ Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de 
 | Module | Tables existantes | Défauts à corriger avant de les ouvrir |
 |---|---|---|
 | Workflows | `workflow.*` | Aucun moteur d'exécution |
-| Agents IA | `ai.*` | Aucun fournisseur, aucun outil, budget non appliqué |
 
 ## Défauts corrigés dans ce cycle
 
@@ -299,5 +317,6 @@ Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de 
 
 ## Priorités
 
-1. Agents IA et planificateur.
-2. Durcissement.
+1. Durcissement.
+2. Workflows.
+3. Agents IA : essai avec un vrai fournisseur.

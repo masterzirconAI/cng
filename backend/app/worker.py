@@ -7,11 +7,14 @@ import time
 
 from . import mail, platform_settings
 from .config import get_settings
+from .modules.ai.runner import run_next
 from .modules.documents.reading import Unreadable, read
 from .modules.documents.service import fetch
 
 log = logging.getLogger("cng.worker")
 REMINDERS = 3600  # seconds between two looks at the dates
+SCHEDULES = 60
+AGENTS_PAUSE = 2
 PAUSE = 5  # seconds between two looks at an empty queue
 
 
@@ -53,6 +56,23 @@ def send_next(sb, settings: dict) -> bool:
     return True
 
 
+def run_agents(url: str, key: str, stop: threading.Event) -> None:
+    """In its own thread and with its own connection: an answer can take minutes, and documents must not wait."""
+    from supabase import create_client
+    sb, next_schedules = create_client(url, key), 0.0
+    while not stop.is_set():
+        try:
+            if time.monotonic() >= next_schedules:
+                next_schedules = time.monotonic() + SCHEDULES
+                sb.schema("ai").rpc("run_schedules", {}).execute()
+            busy = run_next(sb)
+        except Exception:
+            log.exception("Agents error")
+            busy = False
+        if not busy:
+            stop.wait(AGENTS_PAUSE)
+
+
 def main() -> None:
     from supabase import create_client
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -64,6 +84,8 @@ def main() -> None:
     stop = threading.Event()
     for name in (signal.SIGTERM, signal.SIGINT):
         signal.signal(name, lambda *_: stop.set())  # the current document is finished first
+    agents = threading.Thread(target=run_agents, args=(settings.supabase_url, settings.supabase_service_role_key, stop))
+    agents.start()
     log.info("Worker started")
     next_reminders = 0.0
     while not stop.is_set():

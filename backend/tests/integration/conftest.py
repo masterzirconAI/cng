@@ -3,12 +3,16 @@
 Needs SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY and TEST_DATABASE_URL (same project).
 """
 import os
+import time
 from uuid import uuid4
 
-import psycopg
-import pytest
-from fastapi.testclient import TestClient
-from supabase import create_client
+os.environ["TZ"] = "Europe/Paris"  # the day of the application, set before the libraries read the clock
+time.tzset()
+
+import psycopg  # noqa: E402
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from supabase import create_client  # noqa: E402
 
 URL, ANON, SERVICE = (os.getenv(f"SUPABASE_{k}") for k in ("URL", "ANON_KEY", "SERVICE_ROLE_KEY"))
 DATABASE = os.getenv("TEST_DATABASE_URL")

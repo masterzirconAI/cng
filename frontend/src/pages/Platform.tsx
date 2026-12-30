@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { AgentsAdmin } from "../agents/AgentsAdmin";
 import { percent } from "../billing/types";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
 import { SettingsForm } from "../lib/SettingsForm";
@@ -12,7 +13,7 @@ type Package = { id: string; code: string; name: string; max_users: number | nul
 
 const emptyTenant = { legal_name: "", slug: "", package_code: "STARTER", country_code: "FR" };
 
-const TABS = { companies: "Entreprises", packages: "Offres", settings: "Réglages", activity: "Activité" };
+const TABS = { companies: "Entreprises", packages: "Offres", settings: "Réglages", agents: "Agents IA", activity: "Activité" };
 
 export function Platform() {
   const [tab, setTab] = useState<keyof typeof TABS>("companies");
@@ -24,6 +25,7 @@ export function Platform() {
       {tab === "companies" && <Companies />}
       {tab === "packages" && <Packages />}
       {tab === "settings" && <><h1>Réglages</h1><p className="muted">Ce que CNG applique à toutes les entreprises.</p><SettingsForm path="/api/v1/settings" platform /><MailTest /></>}
+      {tab === "agents" && <AgentsAdmin />}
       {tab === "activity" && <><h1>Activité</h1><DocumentReading /><Usage path="/api/v1/api-usage" /></>}
     </>
   );

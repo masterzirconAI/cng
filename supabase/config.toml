@@ -3,7 +3,7 @@ project_id = "confluence-newai-governance"
 [api]
 enabled = true
 port = 54321
-schemas = ["public", "graphql_public", "platform", "iam", "licensing", "audit", "billing", "core", "documents", "hr", "procurement", "inventory", "finance", "crm", "projects", "reports", "payroll"]
+schemas = ["public", "graphql_public", "platform", "iam", "licensing", "audit", "billing", "core", "documents", "hr", "procurement", "inventory", "finance", "crm", "projects", "reports", "payroll", "ai"]
 extra_search_path = ["public", "extensions"]
 max_rows = 1000
 

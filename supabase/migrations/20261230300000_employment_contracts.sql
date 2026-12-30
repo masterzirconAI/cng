@@ -77,7 +77,7 @@ begin
       'salaries', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'employee_id', s.employee_id, 'effective_from', s.effective_from,
           'monthly_gross', s.base_salary, 'reason', s.reason) order by s.effective_from desc), '[]')
         from hr.compensation_history s join seen e on e.id = s.employee_id
-        where e.is_hr or e.can_manage or (e.id = v_me and s.effective_from <= current_date))));
+        where e.is_hr or e.can_manage or (e.id = v_me and s.effective_from <= billing.today()))));
 end $$;
 
 create function hr.save_contract(p_tenant uuid, p_actor uuid, p_id uuid, p_data jsonb) returns uuid

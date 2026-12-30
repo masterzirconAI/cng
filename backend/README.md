@@ -8,6 +8,7 @@ Une seule application FastAPI, découpée en modules dans `app/modules/`. Chaque
 - `notifications` : notifications de chacun
 - `integrations` : clés d'API et suivi de la consommation
 - `settings` : réglages de la plateforme et des entreprises, offres et licences
+- `ai` : agents IA, avec les fournisseurs (`providers.py`), les outils (`tools.py`) et l'exécution (`runner.py`)
 - `documents` : stockage central des fichiers, lecture automatique (`reading.py`) et partage (`sharing.py`)
 - `accounting` : comptabilité générale, clôture et export FEC
 - `procurement` : fournisseurs, commandes, réceptions et factures fournisseurs
@@ -26,4 +27,4 @@ En facturation, les lectures utilisent la session de l'utilisateur (`UserDb`, RL
 
 ## Travail en arrière-plan
 
-`python -m app.worker` lit les documents ajoutés, crée les rappels chaque heure et envoie les e-mails si le Pilote les a activés dans Administration, Réglages. Le mot de passe SMTP se place dans `SMTP_PASSWORD`. C'est un programme séparé de l'API, avec les mêmes variables d'environnement. Il faut Tesseract et ses langues sur la machine. Sans lui, les documents restent en attente et le reste de l'application fonctionne.
+`python -m app.worker` lit les documents ajoutés, crée les rappels chaque heure et envoie les e-mails si le Pilote les a activés dans Administration, Réglages. Le mot de passe SMTP se place dans `SMTP_PASSWORD`. Il fait aussi répondre les agents IA, avec les clés de `AI_KEYS`. C'est un programme séparé de l'API, avec les mêmes variables d'environnement. Il faut Tesseract et ses langues sur la machine. Sans lui, les documents restent en attente et le reste de l'application fonctionne.

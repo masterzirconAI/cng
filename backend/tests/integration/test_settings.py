@@ -110,6 +110,6 @@ def test_licences_are_limited_by_the_seats(platform, staff):
     boss("PUT", f"{path}/{bob.user}", {"assigned": True}, 422)
     ana("PUT", f"{path}/{bob.user}", {"assigned": True}, 403)
     platform("PUT", f"/tenant-licences/{tenant}/document_collaboration", {"seats": 0}, 422)
-    assert boss("GET", "/licences")["items"][0]["user_ids"] == [ana.user]
+    assert next(a for a in boss("GET", "/licences")["items"] if a["code"] == "document_collaboration")["user_ids"] == [ana.user]
     execute("update iam.tenant_memberships set status = 'suspended' where user_id = %s", ana.user)
     boss("PUT", f"{path}/{bob.user}", {"assigned": True}, 204)  # the licence came back

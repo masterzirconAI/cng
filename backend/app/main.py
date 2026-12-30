@@ -6,6 +6,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import contract, http, usage
 from .config import get_settings
+from .modules.ai.router import mine as agents_router
+from .modules.ai.router import router as ai_router
 from .modules.accounting.router import router as accounting_router
 from .modules.accounts.router import router as accounts_router
 from .modules.billing.router import router as billing_router
@@ -34,7 +36,7 @@ async def lifespan(_: FastAPI):
     usage.flush()
 
 
-app = FastAPI(title="CNG API", version="0.17.0", lifespan=lifespan)
+app = FastAPI(title="CNG API", version="0.18.0", lifespan=lifespan)
 http.install(app)
 app.add_middleware(
     CORSMiddleware,
@@ -51,6 +53,8 @@ app.include_router(members_router)
 app.include_router(notifications_router)
 app.include_router(integrations_router)
 app.include_router(billing_router)
+app.include_router(ai_router)
+app.include_router(agents_router)
 app.include_router(documents_router)
 app.include_router(sharing_router)
 app.include_router(guests_router)

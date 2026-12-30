@@ -142,3 +142,8 @@ label.link-button{color:#34569c;font-weight:700}.file-button{cursor:pointer;marg
 .shared .page{min-height:320px;margin-top:18px;background:#fff;border:1px solid #e6ebf3}.shared .page img{display:block;width:100%}
 @media(max-width:650px){.settings li{flex-direction:column;align-items:stretch;gap:8px}.settings form{flex-wrap:wrap}}
 @media(min-width:651px){.groups{flex-wrap:wrap}}
+
+.exchange>div+div{margin-top:18px}.exchange .question{font-weight:700;background:#f6f8fc;border-radius:10px;padding:10px 12px;margin:0 0 10px}
+td.row-actions{display:table-cell}.row-actions .link-button+.link-button{margin-left:14px}
+.panel td .sub{font-size:12px}
+.exchange{font-size:14px;line-height:1.55}
