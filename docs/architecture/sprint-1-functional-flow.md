@@ -17,4 +17,4 @@
 - Configure the API server environment and Vite public environment values.
 
 ## Explicit limitations
-The invitation acceptance callback, tenant-side login, JWT tenant-context issuance and tenant portal data APIs are not part of this milestone. They are Sprint 2 work. No production deployment is part of this PR.
+The invitation acceptance callback is handled by Supabase Auth email confirmation. The Tenant Portal now supports sign-in and displays the authenticated user's active tenant membership. Multi-company tenant switching, tenant portal business APIs and role-specific feature permissions remain follow-up work. No production deployment is part of this PR.
