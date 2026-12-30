@@ -49,6 +49,8 @@ const LAYERS = [
 ];
 
 const CHANGELOG = [
+  ["0.15.0", "Notifications of the caller, with e-mail for what stays unread."],
+  ["0.14.0", "Employment contracts, with the signed file, and salary history."],
   ["0.13.0", "API keys for integrations, exchanged for a one hour token. Limit of requests per minute and usage figures."],
   ["0.12.0", "Automatic reading of documents: text search, invoice fields, human review, and supplier invoices filled in from their file."],
   ["0.11.0", "Reports on every module, on screen and as CSV."],

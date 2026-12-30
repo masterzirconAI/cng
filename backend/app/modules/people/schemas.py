@@ -86,3 +86,28 @@ class Expense(Input):
     description: Required
     amount: Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=2)]  # euros, taxes included
     submit: bool = False
+
+
+class Contract(Input):
+    employee_id: UUID
+    contract_type: Literal["permanent", "fixed_term", "apprenticeship", "professionalization", "internship", "other"]
+    start_date: date
+    end_date: date | None = None  # required, except for a permanent contract
+    trial_end_date: date | None = None
+    job_title: Required
+    weekly_hours: Annotated[Decimal, Field(gt=0, le=60, decimal_places=2)] = Decimal(35)
+    fixed_term_reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
+    collective_agreement: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+    notes: Text = ""  # for HR only
+
+
+class ContractEnd(Input):
+    date: date
+    reason: Literal["resignation", "dismissal", "mutual_agreement", "end_of_term", "trial_period", "retirement", "other"]
+
+
+class Salary(Input):
+    employee_id: UUID
+    effective_from: date
+    monthly_gross: Annotated[Decimal, Field(ge=0, lt=1_000_000, decimal_places=2)]
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""

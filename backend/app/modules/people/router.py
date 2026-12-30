@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, File, Response, UploadFile
 from ...auth import Supabase
 from ...tenants import Access, call, require, require_feature, tenant_access
 from ..documents.service import send, store
-from .schemas import Decision, Department, Employee, Expense, LeaveCredit, LeaveRequest, LeaveType, Timesheet
+from .schemas import Contract, ContractEnd, Decision, Department, Employee, Expense, LeaveCredit, LeaveRequest, LeaveType, Salary, Timesheet
 
 router = APIRouter(prefix="/api/v1/tenants/{tenant_id}")
 
@@ -17,6 +17,7 @@ HrMember = Annotated[Access, Depends(require_feature("hr"))]
 TimeMember = Annotated[Access, Depends(require_feature("time_tracking"))]
 ExpenseMember = Annotated[Access, Depends(require_feature("finance"))]
 HrManager = Annotated[Access, Depends(require("hr.employee.manage", "hr"))]
+ContractManager = Annotated[Access, Depends(require("hr.contract.manage", "hr"))]
 HrAdmin = Annotated[Access, Depends(require("hr.employee.manage", "hr", everywhere=True))]
 
 
@@ -46,6 +47,58 @@ def create_department(tenant_id: UUID, payload: Department, hr: HrAdmin, sb: Sup
 @router.put("/departments/{department_id}", status_code=204, tags=["employees"])
 def update_department(tenant_id: UUID, department_id: UUID, payload: Department, hr: HrAdmin, sb: Supabase):
     call(sb, "hr", "save_department", tenant_id, hr.user, id=str(department_id), **payload.model_dump())
+
+
+# Contracts and salaries
+
+@router.get("/contracts", tags=["contracts"])
+def contract_overview(tenant_id: UUID, member: Member, sb: Supabase):
+    """Contracts and salaries the caller may see: every one for HR, only their own for an employee."""
+    return call(sb, "hr", "contract_overview", tenant_id, member.user)
+
+
+@router.post("/contracts", status_code=201, tags=["contracts"])
+def create_contract(tenant_id: UUID, payload: Contract, hr: ContractManager, sb: Supabase):
+    return {"id": call(sb, "hr", "save_contract", tenant_id, hr.user, id=None, data=payload.model_dump(mode="json"))}
+
+
+@router.put("/contracts/{contract_id}", status_code=204, tags=["contracts"])
+def update_contract(tenant_id: UUID, contract_id: UUID, payload: Contract, hr: ContractManager, sb: Supabase):
+    call(sb, "hr", "save_contract", tenant_id, hr.user, id=str(contract_id), data=payload.model_dump(mode="json"))
+
+
+@router.delete("/contracts/{contract_id}", status_code=204, tags=["contracts"])
+def delete_contract(tenant_id: UUID, contract_id: UUID, hr: ContractManager, sb: Supabase):
+    """Only a draft can be deleted."""
+    call(sb, "hr", "delete_contract", tenant_id, hr.user, id=str(contract_id))
+
+
+@router.post("/contracts/{contract_id}/sign", status_code=204, tags=["contracts"])
+def sign_contract(tenant_id: UUID, contract_id: UUID, hr: ContractManager, sb: Supabase):
+    """Records that both parties signed. This is not an electronic signature."""
+    call(sb, "hr", "sign_contract", tenant_id, hr.user, id=str(contract_id))
+
+
+@router.post("/contracts/{contract_id}/end", status_code=204, tags=["contracts"])
+def end_contract(tenant_id: UUID, contract_id: UUID, payload: ContractEnd, hr: ContractManager, sb: Supabase):
+    call(sb, "hr", "end_contract", tenant_id, hr.user, id=str(contract_id), **payload.model_dump(mode="json"))
+
+
+@router.put("/contracts/{contract_id}/file", tags=["contracts"])
+def upload_contract(tenant_id: UUID, contract_id: UUID, hr: ContractManager, sb: Supabase, file: Annotated[UploadFile, File()]):
+    return store(sb, tenant_id, hr.user, file, "hr", "begin_contract_file", id=str(contract_id))
+
+
+@router.get("/contracts/{contract_id}/file", response_class=Response, tags=["contracts"])
+def download_contract(tenant_id: UUID, contract_id: UUID, member: Member, sb: Supabase):
+    return send(sb, call(sb, "hr", "open_contract_file", tenant_id, member.user, id=str(contract_id)))
+
+
+@router.post("/salaries", status_code=201, tags=["contracts"])
+def save_salary(tenant_id: UUID, payload: Salary, hr: ContractManager, sb: Supabase):
+    """A new line of the salary history, or the correction of the one with the same date."""
+    data = payload.model_dump(mode="json")
+    return {"id": call(sb, "hr", "save_salary", tenant_id, hr.user, employee=data.pop("employee_id"), **data)}
 
 
 # Leave

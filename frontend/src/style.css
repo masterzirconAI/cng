@@ -124,3 +124,10 @@ tfoot th{text-align:left}tfoot th.num{text-align:right}
 /* Automatic reading */
 .read-text{white-space:pre-wrap;max-height:380px;overflow:auto;background:#f6f8fc;border-radius:10px;padding:12px;font-size:13px}
 .panel details{margin-top:14px}.panel summary{cursor:pointer;font-weight:600}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+label.link-button{color:#34569c;font-weight:700}.file-button{cursor:pointer;margin-left:8px;position:relative}.file-button:focus-within{outline:2px solid #3f5f9f;outline-offset:2px}
+.status.warn{background:#fff1d6;color:#7a5200}
+.count{display:inline-block;margin-left:7px;min-width:19px;padding:1px 6px;border-radius:10px;background:#b3261e;color:#fff;font-size:11px;text-align:center}
+.inbox{list-style:none;margin:0 0 16px;padding:0}.inbox li{display:grid;grid-template-columns:1fr auto;gap:2px 16px;padding:12px 0 12px 14px;border-bottom:1px solid #e8ecf4;border-left:3px solid transparent;font-size:13px}
+.inbox li.unread{border-left-color:#3f5f9f}.inbox li button{justify-self:start;text-align:left;padding:0}.inbox li:not(.unread) button{font-weight:500}.inbox li span{color:#5d6b84}.inbox li time{grid-column:2;grid-row:1;color:#5d6b84;font-size:12px}
+.groups button:last-child{position:sticky;right:0;margin-left:auto;box-shadow:-10px 0 8px #f4f6fb}

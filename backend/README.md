@@ -4,6 +4,7 @@ Une seule application FastAPI, découpée en modules dans `app/modules/`. Chaque
 
 - `accounts` : utilisateur connecté et ses entreprises
 - `billing` : clients, produits, devis, factures, avoirs, paiements, PDF et tableau de bord
+- `notifications` : notifications de chacun
 - `integrations` : clés d'API et suivi de la consommation
 - `documents` : stockage central des fichiers et lecture automatique (`reading.py`)
 - `accounting` : comptabilité générale, clôture et export FEC
@@ -23,4 +24,4 @@ En facturation, les lectures utilisent la session de l'utilisateur (`UserDb`, RL
 
 ## Travail en arrière-plan
 
-`python -m app.worker` lit les documents ajoutés. C'est un programme séparé de l'API, avec les mêmes variables d'environnement. Il faut Tesseract et ses langues sur la machine. Sans lui, les documents restent en attente et le reste de l'application fonctionne.
+`python -m app.worker` lit les documents ajoutés, crée les rappels chaque heure et envoie les e-mails si `SMTP_HOST` est renseigné. C'est un programme séparé de l'API, avec les mêmes variables d'environnement. Il faut Tesseract et ses langues sur la machine. Sans lui, les documents restent en attente et le reste de l'application fonctionne.

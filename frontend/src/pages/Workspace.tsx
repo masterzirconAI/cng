@@ -8,6 +8,7 @@ import { Settings } from "../billing/Settings";
 import { ApiKeys } from "../company/ApiKeys";
 import { AuditLog } from "../company/AuditLog";
 import { Entities } from "../company/Entities";
+import { Notifications, useInbox } from "../company/Notifications";
 import { Roles } from "../company/Roles";
 import { Team } from "../company/Team";
 import { Activities } from "../crm/Activities";
@@ -15,6 +16,7 @@ import { CustomerCards } from "../crm/CustomerCards";
 import { Leads } from "../crm/Leads";
 import { Opportunities } from "../crm/Opportunities";
 import { Files } from "../documents/Files";
+import { Contracts } from "../people/Contracts";
 import { Employees } from "../people/Employees";
 import { Expenses } from "../people/Expenses";
 import { Leave } from "../people/Leave";
@@ -30,7 +32,7 @@ import type { Access, Membership } from "../lib/api";
 const BILLING = { dashboard: "Tableau de bord", invoices: "Factures", quotes: "Devis", customers: "Clients", products: "Produits", accounting: "Comptabilité", settings: "Paramètres" };
 const CRM = { opportunities: "Opportunités", leads: "Prospects", activities: "Activités", relations: "Relation client" };
 const PROJECTS = { projects: "Projets" };
-const PEOPLE = { employees: "Salariés", leave: "Congés", time: "Temps", expenses: "Notes de frais" };
+const PEOPLE = { employees: "Salariés", contracts: "Contrats", leave: "Congés", time: "Temps", expenses: "Notes de frais" };
 const PURCHASING = { orders: "Commandes", supplier_invoices: "Factures fournisseurs", suppliers: "Fournisseurs" };
 const STOCK = { stock: "Stock" };
 const REPORTS = { reports: "Rapports" };
@@ -54,6 +56,7 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
   // Every member can ask for leave, enter their hours and their expenses. Existing data stays readable without the module.
   const people = {
     ...(hasRight(["hr.employee.read", "hr.employee.manage"]) && { employees: PEOPLE.employees }),
+    ...((features.includes("hr") || hasRight(["hr.contract.read"])) && { contracts: PEOPLE.contracts }),
     ...((features.includes("hr") || hasRight(["hr.leave.approve"])) && { leave: PEOPLE.leave }),
     ...((features.includes("time_tracking") || hasRight(["hr.time.approve"])) && { time: PEOPLE.time }),
     ...((licensed || hasRight(["finance.manage"])) && { expenses: PEOPLE.expenses }),
@@ -73,9 +76,11 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
   ].filter((g) => Object.keys(g.tabs).length);
   const [tab, setTab] = useState<Tab>(() => Object.keys((!licensed && groups.find((g) => g.name !== "Finance") || groups[0])?.tabs ?? {})[0] as Tab);
   const group = groups.find((g) => tab in g.tabs);
+  const { inbox, reload: reloadInbox } = useInbox(`/api/v1/tenants/${tenant.id}`);
+  const [showInbox, setShowInbox] = useState(false);
   const [visit, setVisit] = useState(0); // clicking a tab again returns to its list
   const [entity, setEntity] = useState(""); // empty: all of them
-  const open = (t: Tab) => { setTab(t); setVisit(visit + 1); };
+  const open = (t: Tab) => { setShowInbox(false); setTab(t); setVisit(visit + 1); };
   const root = `/api/v1/tenants/${tenant.id}`, base = `${root}/billing`;
   const canWrite = writable.length > 0;
   const chosen = readable.find((e) => e.id === entity) ?? readable[0];
@@ -87,8 +92,10 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
   return (
     <>
       <nav className="groups" aria-label="Modules">
-        {groups.map((g) => <button key={g.name} className={g === group ? "active" : ""} aria-current={g === group || undefined} onClick={() => open(Object.keys(g.tabs)[0] as Tab)}>{g.name}</button>)}
+        {groups.map((g) => <button key={g.name} className={g === group && !showInbox ? "active" : ""} aria-current={(g === group && !showInbox) || undefined} onClick={() => open(Object.keys(g.tabs)[0] as Tab)}>{g.name}</button>)}
+        <button className={showInbox ? "active" : ""} aria-current={showInbox || undefined} onClick={() => { setShowInbox(true); reloadInbox(); }}>Notifications{!!inbox?.unread && <b className="count" aria-label={`${inbox.unread} non lues`}>{inbox.unread}</b>}</button>
       </nav>
+      {showInbox ? <Notifications base={root} inbox={inbox} onChange={reloadInbox} onOpen={(t) => { if (groups.some((g) => t in g.tabs)) open(t as Tab); }} /> : <>
       {Object.keys(group.tabs).length > 1 && <nav className="tabs" aria-label={group.name}>
         {(Object.keys(group.tabs) as Tab[]).map((t) => <button key={t} className={t === tab ? "active" : ""} aria-current={t === tab ? "page" : undefined} onClick={() => open(t)}>{group.tabs[t]}</button>)}
       </nav>}
@@ -115,6 +122,7 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
         {tab === "relations" && <CustomerCards base={root} writable={sellers} userId={userId} />}
         {tab === "projects" && <Projects base={root} entities={access.entities} writable={leads} crm={sells.length > 0} />}
         {tab === "employees" && <Employees base={root} entities={access.entities} licensed={features.includes("hr")} />}
+        {tab === "contracts" && <Contracts base={root} licensed={features.includes("hr")} />}
         {tab === "leave" && <Leave base={root} />}
         {tab === "time" && <Time base={root} />}
         {tab === "expenses" && <Expenses base={root} />}
@@ -129,7 +137,7 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
         {tab === "entities" && <Entities tenantId={tenant.id} onChange={onAccessChange} />}
         {tab === "api" && <ApiKeys tenantId={tenant.id} canManage={access.permissions.includes("users.manage")} canAudit={access.permissions.includes("audit.read")} />}
         {tab === "audit" && <AuditLog tenantId={tenant.id} />}
-      </div>
+      </div></>}
     </>
   );
 }

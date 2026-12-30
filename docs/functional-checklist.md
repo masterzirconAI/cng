@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000` et `20261230290000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000` et `20261230310000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -20,7 +20,7 @@ Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEM
 | Comptabilité | `finance` | PARTIALLY_IMPLEMENTED |
 | Organisation (services, centres de coût) | `hr` | PARTIALLY_IMPLEMENTED (services seulement) |
 | Salariés et congés | `hr` | PARTIALLY_IMPLEMENTED |
-| Contrats de travail | `hr` | NOT_IMPLEMENTED (tables seules) |
+| Contrats de travail et salaires | `hr` | PARTIALLY_IMPLEMENTED |
 | Temps | `time_tracking` | PARTIALLY_IMPLEMENTED |
 | Paie | `payroll` | NOT_IMPLEMENTED (tables seules) |
 | Achats | `procurement` | PARTIALLY_IMPLEMENTED |
@@ -32,7 +32,7 @@ Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEM
 | OCR et recherche | `documents` | PARTIALLY_IMPLEMENTED |
 | Workflows | `workflows` | NOT_IMPLEMENTED (tables seules) |
 | Agents IA | `ai` | NOT_IMPLEMENTED (tables seules), clé de fournisseur à prévoir |
-| Notifications | à définir | NOT_IMPLEMENTED |
+| Notifications | toutes | PARTIALLY_IMPLEMENTED |
 
 Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les projets. L'offre STARTER ne comprend pas la facturation. L'offre STARTER active `ai_basic`, un code qui n'est relié à aucune fonction.
 
@@ -56,7 +56,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 154 points d'accès, dont 152 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 166 points d'accès, dont 164 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -171,9 +171,11 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| Fiches salariés, services, hiérarchie, lien avec un compte | Fait, avec droits par société | Contrats, pièces jointes, import, organigramme | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Fiches salariés, services, hiérarchie, lien avec un compte | Fait, avec droits par société | Pièces jointes, import, organigramme | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Chacun ne voit que ce qui le concerne | Fait. Les tables ne sont plus lisibles depuis le navigateur | | API : réussi | VERIFIED_OPERATIONAL |
-| Demande, validation, refus motivé, annulation d'un congé | Fait, demi-journées et 11 jours fériés de métropole | Notifications, calendrier d'équipe, temps partiel, Alsace-Moselle | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Demande, validation, refus motivé, annulation d'un congé | Fait, demi-journées et 11 jours fériés de métropole | Calendrier d'équipe, temps partiel, Alsace-Moselle | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Contrats : CDI, CDD, alternance, stage | Brouillon, signature constatée, fin motivée, fichier. Un seul contrat signé à la fois, motif et date de fin exigés pour un CDD | Signature électronique, modèles, avenants, calcul de la durée maximale | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Salaires | Historique du brut mensuel, vu des RH et du salarié seulement | Primes, grilles | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Soldes de congés | Crédit manuel, individuel ou collectif, par type | Acquisition automatique et report annuel | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Feuilles de temps par semaine | Fait, avec validation et temps par projet | Centres de coût, heures supplémentaires, export | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Notes de frais avec justificatif | Fait, avec validation et suivi du remboursement | TVA récupérable, barème kilométrique, écritures comptables, OCR | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
@@ -241,13 +243,23 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Export | CSV au format français | Excel natif, PDF, envoi planifié | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Rapports personnalisés | | Tout | Aucun | NOT_IMPLEMENTED |
 
+## Notifications
+
+- Fichiers : `backend/app/modules/notifications/`, `backend/app/mail.py`, `backend/app/worker.py`, `frontend/src/company/Notifications.tsx`. Base : `core.notifications`. API : `/notifications`
+- Droits : chacun lit seulement les siennes
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Demandes à valider et réponses | Fait pour les congés, le temps, les frais, les commandes, les factures fournisseurs, les tâches et les activités | Workflows configurables, délégation pendant une absence | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Rappels de dates | Fait : factures en retard, factures à payer, fins de contrat et d'essai, tâches, activités | Délais réglables, stock bas | API : réussi | PARTIALLY_IMPLEMENTED |
+| E-mail pour ce qui n'est pas lu | Fait, un seul message par personne, cinq essais, chacun peut le couper | Modèles, plusieurs fournisseurs, suivi des rejets, webhooks | Vrai envoi vers une boîte de test locale : réussi. Aucun fournisseur réel branché | IMPLEMENTED_NEEDS_TESTING |
+
 ## Modules où seules les tables existent
 
 Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de l'offre, l'audit et les tests. Aucun de ces schémas n'est exposé par l'API.
 
 | Module | Tables existantes | Défauts à corriger avant de les ouvrir |
 |---|---|---|
-| Contrats de travail | `hr.*` | Lecture fermée au navigateur, aucune règle métier |
 | Paie | `payroll.*` | Un responsable ou un comptable peut écrire dans les bulletins. Les règles légales de paie sont un projet à part |
 | Workflows | `workflow.*` | Aucun moteur d'exécution |
 | Agents IA | `ai.*` | Aucun fournisseur, aucun outil, budget non appliqué |
