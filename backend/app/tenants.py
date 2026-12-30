@@ -50,6 +50,7 @@ def require(permission: str, feature: str | None = None, everywhere: bool = Fals
         if feature and feature not in (tenant_license(sb, access.tenant_id) or {"features": []})["features"]:
             raise HTTPException(403, "L'offre de votre entreprise ne comprend pas ce module, ou son abonnement n'est plus actif.")
         return access
+    check.permission, check.feature = permission, feature  # published in the OpenAPI contract
     return check
 
 

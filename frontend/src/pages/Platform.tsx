@@ -17,7 +17,7 @@ export function Platform() {
   const [notice, setNotice] = useState("");
 
   async function refresh() {
-    const [t, p] = await Promise.all([api<{ items: TenantRow[] }>("/v1/tenants"), api<{ items: Package[] }>("/v1/packages")]);
+    const [t, p] = await Promise.all([api<{ items: TenantRow[] }>("/api/v1/tenants"), api<{ items: Package[] }>("/api/v1/packages")]);
     setTenants(t.items);
     setPackages(p.items);
   }
@@ -42,7 +42,7 @@ export function Platform() {
   function createTenant(event: FormEvent) {
     event.preventDefault();
     run(async () => {
-      await api("/v1/tenants", form);
+      await api("/api/v1/tenants", form);
       setForm(emptyTenant);
       await refresh();
       return "Entreprise créée.";
@@ -50,7 +50,7 @@ export function Platform() {
   }
 
   const update = (tenant: TenantRow, status: string, package_code: string) => run(async () => {
-    await api(`/v1/tenants/${tenant.id}`, { status, package_code }, "PUT");
+    await api(`/api/v1/tenants/${tenant.id}`, { status, package_code }, "PUT");
     await refresh();
     return `${tenant.legal_name} mise à jour.`;
   });
@@ -58,7 +58,7 @@ export function Platform() {
   function sendInvite(event: FormEvent) {
     event.preventDefault();
     run(async () => {
-      await api(`/v1/tenants/${invite.tenant}/invite-admin`, { email: invite.email });
+      await api(`/api/v1/tenants/${invite.tenant}/invite-admin`, { email: invite.email });
       setInvite({ ...invite, email: "" });
       return `Invitation envoyée à ${invite.email}.`;
     });

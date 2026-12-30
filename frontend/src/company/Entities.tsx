@@ -7,7 +7,7 @@ type Entity = EntityInput & { id: string };
 const empty: EntityInput = { code: "", name: "", country_code: "FR", currency_code: "EUR", is_active: true };
 
 export function Entities({ tenantId, onChange }: { tenantId: string; onChange: () => void }) {
-  const path = `/v1/tenants/${tenantId}/entities`;
+  const path = `/api/v1/tenants/${tenantId}/entities`;
   const { data, error, reload } = useLoad<{ items: Entity[] }>(path);
   const [form, setForm] = useState<EntityInput & { id?: string }>(empty);
   const { busy, error: actionError, run } = useAction();

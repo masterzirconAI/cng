@@ -13,7 +13,7 @@ from .schemas import (
     CompanyProfile, Customer, DocumentCreate, DocumentUpdate, Payment, Product, QuoteAnswer,
 )
 
-router = APIRouter(prefix="/v1/tenants/{tenant_id}/billing", tags=["billing"])
+router = APIRouter(prefix="/api/v1/tenants/{tenant_id}/billing", tags=["billing"])
 
 
 # Reads use the caller's own rights (RLS) and stay open without the finance feature: invoices must remain available.

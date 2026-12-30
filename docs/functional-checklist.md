@@ -35,7 +35,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 ## Connexion et comptes
 
 - Fichiers : `backend/app/auth.py`, `backend/app/modules/accounts/`, `frontend/src/pages/Auth.tsx`
-- Base : `auth.users`, `iam.profiles`. API : `GET /v1/me`
+- Base : `auth.users`, `iam.profiles`. API : `GET /api/v1/me`
 - Droits : session Supabase valide, vérifiée à chaque appel
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
@@ -46,11 +46,24 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Profil (nom, téléphone, langue) | Table `iam.profiles` | API et écran | Aucun | NOT_IMPLEMENTED |
 | Double authentification | | Tout | Aucun | NOT_IMPLEMENTED |
 
+## API
+
+- Fichiers : `backend/app/http.py`, `backend/app/contract.py`, `frontend/src/pages/AboutApi.tsx`. Page : `/about-api`
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| API REST versionnée | 40 points d'accès, dont 38 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
+| Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
+| Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré, suivi de consommation | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
+| Clés d'API et droits par clé | | Tout | Aucun | NOT_IMPLEMENTED |
+| Passerelle : débit, délais, adresses IP | | Tout, dépend de l'hébergement | Aucun | BLOCKED_BY_DEPENDENCY |
+
 ## Entreprises et offres
 
 - Fichiers : `backend/app/modules/platform/`, `backend/app/tenants.py`, `frontend/src/pages/Platform.tsx`
 - Base : `platform.*`, `licensing.*`, fonctions `platform.create_tenant`, `platform.update_tenant`, `licensing.tenant_license`
-- API : `/v1/tenants`, `/v1/packages`. Droits : opérateur inscrit dans `platform.pilot_operators`
+- API : `/api/v1/tenants`, `/api/v1/packages`. Droits : opérateur inscrit dans `platform.pilot_operators`
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
@@ -66,7 +79,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 - Fichiers : `backend/app/modules/members/`, `frontend/src/company/Team.tsx`
 - Base : `iam.tenant_memberships`, fonctions `iam.add_member`, `iam.update_member`, `iam.list_members`
-- API : `/v1/tenants/{id}/members`. Droits : `users.read`, `users.manage`, `roles.manage`
+- API : `/api/v1/tenants/{id}/members`. Droits : `users.read`, `users.manage`, `roles.manage`
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
@@ -80,7 +93,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 ## Sociétés
 
-- Fichiers : `backend/app/modules/entities/`, `frontend/src/company/Entities.tsx`. Base : `core.entities`. API : `/v1/tenants/{id}/entities`
+- Fichiers : `backend/app/modules/entities/`, `frontend/src/company/Entities.tsx`. Base : `core.entities`. API : `/api/v1/tenants/{id}/entities`
 - Droits : `entities.manage`
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
@@ -92,7 +105,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 ## Journal d'audit
 
-- Fichiers : `frontend/src/company/AuditLog.tsx`. Base : `audit.events`, `audit.list_events`. API : `/v1/tenants/{id}/audit`
+- Fichiers : `frontend/src/company/AuditLog.tsx`. Base : `audit.events`, `audit.list_events`. API : `/api/v1/tenants/{id}/audit`
 - Droits : `audit.read`. Ajout seul, même pour le backend
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
@@ -102,7 +115,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 ## Facturation
 
-- Fichiers : `backend/app/modules/billing/`, `frontend/src/billing/`. Base : schéma `billing`. API : `/v1/tenants/{id}/billing`
+- Fichiers : `backend/app/modules/billing/`, `frontend/src/billing/`. Base : schéma `billing`. API : `/api/v1/tenants/{id}/billing`
 - Droits : `finance.read` et `finance.manage`, par société
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
@@ -142,9 +155,8 @@ Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de 
 
 ## Priorités
 
-1. Conventions d'API (`/api/v1`, erreurs, corrélation) et page About API.
-2. Stockage central des documents.
-3. RH, congés, temps et notes de frais, puis achats, stock et comptabilité.
-4. CRM, projets et rapports.
-5. OCR, puis agents IA et planificateur.
-6. Paie, puis durcissement.
+1. Stockage central des documents.
+2. RH, congés, temps et notes de frais, puis achats, stock et comptabilité.
+3. CRM, projets et rapports.
+4. OCR, puis agents IA et planificateur.
+5. Paie, puis durcissement.

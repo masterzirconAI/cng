@@ -11,7 +11,7 @@ from .test_company import email, members
 @pytest.fixture
 def manage(company):
     api = company("tenant_admin")
-    api.base = f"/v1/tenants/{company.tenant}"
+    api.base = f"/api/v1/tenants/{company.tenant}"
     return api
 
 
@@ -99,7 +99,7 @@ def test_a_member_can_have_several_roles(manage, company, sign_up, second, custo
     api.document(customer)
     assert len(member("GET", "/documents?kind=invoice")["items"]) == 2  # manager: reads everything
     member("POST", "/documents", {"entity_id": company.entity, "kind": "invoice", "customer_id": customer, "lines": []}, status=403)
-    access = member.http.get("/v1/me").json()["memberships"][0]["access"]
+    access = member.http.get("/api/v1/me").json()["memberships"][0]["access"]
     rights = {e["id"]: "finance.manage" in e["permissions"] for e in access["entities"]}
     assert rights == {second: True, company.entity: False}
 
@@ -150,7 +150,7 @@ def test_a_custom_role_stays_in_its_company(manage, platform, sign_up):
     user, token = sign_up()
     add_membership(other, user, "tenant_admin")
     stranger = Api(token)
-    stranger.base = f"/v1/tenants/{other}"
+    stranger.base = f"/api/v1/tenants/{other}"
     assert code not in [r["code"] for r in stranger("GET", "/roles")["items"]]
     stranger("POST", "/members", {"email": email(), "roles": [{"role": code}]}, status=422)
     stranger("PUT", f"/roles/{role_id}", {"name": "Pirate", "permissions": ["tenant.read"]}, status=404)

@@ -3,7 +3,7 @@ from fastapi import APIRouter
 from ...auth import Supabase, User, is_operator
 from ...tenants import load_access, tenant_license
 
-router = APIRouter(prefix="/v1", tags=["accounts"])
+router = APIRouter(prefix="/api/v1", tags=["accounts"])
 
 
 @router.get("/me")

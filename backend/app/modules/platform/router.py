@@ -7,7 +7,7 @@ from ...auth import Operator, Supabase
 from ..members.service import invite_member
 from .schemas import AdminInvite, TenantCreate, TenantUpdate
 
-router = APIRouter(prefix="/v1", tags=["platform"])
+router = APIRouter(prefix="/api/v1", tags=["platform"])
 
 
 @router.get("/packages")

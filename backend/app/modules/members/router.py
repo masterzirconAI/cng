@@ -8,7 +8,7 @@ from ...auth import Supabase
 from ...tenants import Access, call, require
 from .service import invite_member
 
-router = APIRouter(prefix="/v1/tenants/{tenant_id}", tags=["members"])
+router = APIRouter(prefix="/api/v1/tenants/{tenant_id}", tags=["members"])
 Reader = Annotated[Access, Depends(require("users.read", everywhere=True))]
 Admin = Annotated[Access, Depends(require("users.manage", everywhere=True))]
 RoleAdmin = Annotated[Access, Depends(require("roles.manage", everywhere=True))]

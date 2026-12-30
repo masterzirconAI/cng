@@ -36,7 +36,7 @@ function RoleEditor({ data, value, onChange }: { data: TeamData; value: Assignme
 }
 
 export function Team({ tenantId, userId, canManage }: { tenantId: string; userId: string; canManage: boolean }) {
-  const path = `/v1/tenants/${tenantId}/members`;
+  const path = `/api/v1/tenants/${tenantId}/members`;
   const { data, error, reload } = useLoad<TeamData>(path);
   const [email, setEmail] = useState("");
   const [roles, setRoles] = useState([NEW]);

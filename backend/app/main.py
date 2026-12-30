@@ -1,8 +1,8 @@
-from fastapi import FastAPI, Request, Response
+import yaml
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from supabase import PostgrestAPIError
 
+from . import contract, http
 from .config import get_settings
 from .modules.accounts.router import router as accounts_router
 from .modules.billing.router import router as billing_router
@@ -10,12 +10,14 @@ from .modules.entities.router import router as entities_router
 from .modules.members.router import router as members_router
 from .modules.platform.router import router as platform_router
 
-app = FastAPI(title="CNG Mini ERP", version="0.4.0")
+app = FastAPI(title="CNG API", version="0.5.0")
+http.install(app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in get_settings().cors_origins.split(",") if o.strip()],
     allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    expose_headers=["X-Request-ID"],
 )
 app.include_router(accounts_router)
 app.include_router(platform_router)
@@ -23,28 +25,20 @@ app.include_router(entities_router)
 app.include_router(members_router)
 app.include_router(billing_router)
 
-DATABASE_ERRORS = {
-    "42501": (403, "Accès refusé."),
-    "P0002": (404, None),
-    "P0001": (422, None),  # business rule: the database message is written for the user
-    "23514": (422, "Une valeur n'est pas autorisée."),
-}
+contract.install(app)
 
 
-@app.exception_handler(PostgrestAPIError)
-def database_error(_: Request, exc: PostgrestAPIError):
-    if exc.code not in DATABASE_ERRORS:
-        raise exc
-    status, detail = DATABASE_ERRORS[exc.code]
-    return JSONResponse({"detail": detail or exc.message}, status)
+@app.get("/openapi.yaml", include_in_schema=False)
+def openapi_yaml():
+    return Response(yaml.safe_dump(app.openapi(), sort_keys=False, allow_unicode=True), media_type="application/yaml")
 
 
-@app.get("/health")
+@app.get("/health", tags=["health"])
 def health():
     return {"status": "ok"}
 
 
-@app.get("/ready")
+@app.get("/ready", tags=["health"])
 def ready(response: Response):
     if get_settings().configured:
         return {"status": "ready"}

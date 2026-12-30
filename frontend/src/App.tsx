@@ -1,7 +1,8 @@
-import type { Session } from "@supabase/supabase-js";
+import type { Session as AuthSession } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { api, message, type Me } from "./lib/api";
 import { mustSetPassword, supabase } from "./lib/supabase";
+import { AboutApi } from "./pages/AboutApi";
 import { Login, SetPassword } from "./pages/Auth";
 import { Platform } from "./pages/Platform";
 import { Workspace } from "./pages/Workspace";
@@ -9,7 +10,11 @@ import { Workspace } from "./pages/Workspace";
 const PLATFORM = "platform";
 
 export default function App() {
-  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  return window.location.pathname === "/about-api" ? <AboutApi /> : <Session />;
+}
+
+function Session() {
+  const [session, setSession] = useState<AuthSession | null | undefined>(undefined);
   const [needsPassword, setNeedsPassword] = useState(mustSetPassword);
 
   useEffect(() => {
@@ -33,7 +38,7 @@ function Shell() {
   const [error, setError] = useState("");
   const [chosen, setChosen] = useState("");
 
-  const reload = () => { api<Me>("/v1/me").then(setMe).catch((e) => setError(message(e))); };
+  const reload = () => { api<Me>("/api/v1/me").then(setMe).catch((e) => setError(message(e))); };
   useEffect(reload, []);
 
   const companies = me?.memberships.filter((m) => m.access) ?? [];
@@ -56,6 +61,7 @@ function Shell() {
         </nav>
         <div className="sidebar-bottom">
           <span>{me?.user.email}</span>
+          <a className="nav" href="/about-api">About API</a>
           <button className="nav" onClick={() => supabase!.auth.signOut()}>Se déconnecter</button>
         </div>
       </aside>

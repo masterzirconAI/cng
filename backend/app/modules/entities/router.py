@@ -7,7 +7,7 @@ from pydantic import BaseModel, StringConstraints
 from ...auth import Supabase
 from ...tenants import Access, call, require
 
-router = APIRouter(prefix="/v1/tenants/{tenant_id}/entities", tags=["entities"])
+router = APIRouter(prefix="/api/v1/tenants/{tenant_id}/entities", tags=["entities"])
 Admin = Annotated[Access, Depends(require("entities.manage", everywhere=True))]
 
 

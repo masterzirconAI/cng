@@ -139,7 +139,7 @@ def test_companies_are_isolated(api, customer, sign_up, platform):
     stranger("POST", f"/documents/{doc}/payments", {"amount": 1, "paid_on": "2026-01-01"}, status=404)
     stranger("PUT", f"/customers/{customer}", CUSTOMER, status=404)
     stranger("POST", "/documents", {"entity_id": stranger.entity, "kind": "invoice", "customer_id": customer}, status=404)
-    intruder = Api(token, api.base.split("/")[3])
+    intruder = Api(token, api.base.split("/")[4])
     intruder("GET", f"/documents/{doc}", status=403)
     intruder("POST", f"/documents/{doc}/credit-note", status=403)
 

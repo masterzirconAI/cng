@@ -21,7 +21,7 @@ def package(tenant, users, features="{}"):
 @pytest.fixture
 def admin_api(company):
     api = company("tenant_admin")
-    api.base = f"/v1/tenants/{company.tenant}"
+    api.base = f"/api/v1/tenants/{company.tenant}"
     return api
 
 
@@ -43,6 +43,7 @@ def test_member_lifecycle(admin_api, sign_up, admin):
         admin_api("PUT", path, {"roles": [{"role": role}], "status": status}, status=204)
         after = members(admin_api)[address]
         assert (after["roles"], after["status"]) == ([{"role": role, "entity_id": None}], status)
+    assert all(e["request_id"] for e in admin_api("GET", "/audit")["items"])
     actions = [e["action"] for e in admin_api("GET", "/audit")["items"]]
     assert actions[:5] == ["member.updated"] * 4 + ["member.invited"]
 
@@ -75,7 +76,7 @@ def test_forbidden_changes(admin_api, company, platform, sign_up):
     user, token = sign_up()
     other = platform("POST", "/tenants", {"legal_name": "Autre", "slug": f"t-{uuid4().hex}", "package_code": "STARTER"})["id"]
     add_membership(other, user, "tenant_admin")
-    foreign = next(iter(Api(token).http.get(f"/v1/tenants/{other}/members").json()["items"]))
+    foreign = next(iter(Api(token).http.get(f"/api/v1/tenants/{other}/members").json()["items"]))
     admin_api("PUT", f"/members/{foreign['id']}", {"roles": [{"role": "employee"}], "status": "active"}, status=404)
     admin_api("PUT", f"/members/{uuid4()}", {"roles": [{"role": "employee"}], "status": "active"}, status=404)
 
@@ -102,7 +103,7 @@ def test_package_controls_billing(company):
     api.save_profile(COMPANY)
     customer = api("POST", "/customers", CUSTOMER)["id"]
     invoice = api.issued(customer)
-    me = lambda: api.http.get("/v1/me").json()["memberships"][0]["features"]  # noqa: E731
+    me = lambda: api.http.get("/api/v1/me").json()["memberships"][0]["features"]  # noqa: E731
     assert "finance" in me() and "inventory" not in me()
 
     package(company.tenant, 10, '{"hr": true}')
@@ -121,7 +122,7 @@ def test_package_controls_billing(company):
 def test_operator_manages_companies(company, platform):
     api = company("tenant_admin")
     path = f"/tenants/{company.tenant}"
-    assert api.http.put(f"/v1{path}", json={"status": "active", "package_code": "ENTERPRISE"}).status_code == 403
+    assert api.http.put(f"/api/v1{path}", json={"status": "active", "package_code": "ENTERPRISE"}).status_code == 403
     platform("PUT", path, {"status": "active", "package_code": "ENTERPRISE"}, status=204)
     row = next(t for t in platform("GET", "/tenants")["items"] if t["id"] == company.tenant)
     assert (row["status"], row["package_code"]) == ("active", "ENTERPRISE")

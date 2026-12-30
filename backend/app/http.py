@@ -1,0 +1,79 @@
+"""Conventions shared by every endpoint: request id, access log and error format.
+
+Errors are always {"detail": ..., "code": "...", "request_id": "..."}.
+"""
+import json
+import logging
+import re
+import time
+from uuid import uuid4
+
+from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
+from supabase import PostgrestAPIError
+
+log = logging.getLogger("cng.access")
+REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
+
+CODES = {400: "bad_request", 401: "unauthenticated", 403: "forbidden", 404: "not_found", 405: "method_not_allowed", 409: "conflict",
+         422: "invalid_request", 500: "internal_error", 502: "upstream_error", 503: "unavailable"}
+
+DATABASE_ERRORS = {
+    "42501": (403, "Accès refusé."),
+    "P0002": (404, None),
+    "P0001": (422, None),  # business rule: the database message is written for the user
+    "23514": (422, "Une valeur n'est pas autorisée."),
+}
+
+
+def error(request: Request, status: int, detail, headers=None) -> JSONResponse:
+    code = CODES.get(status, "error")
+    return JSONResponse({"detail": detail, "code": code, "request_id": request.state.request_id}, status, headers)
+
+
+def http_error(request: Request, exc: HTTPException):
+    return error(request, exc.status_code, exc.detail, exc.headers)
+
+
+def validation_error(request: Request, exc: RequestValidationError):
+    # "input" is left out: it would send the submitted values back, and into logs.
+    return error(request, 422, jsonable_encoder([{k: e[k] for k in ("loc", "msg", "type")} for e in exc.errors()]))
+
+
+def database_error(request: Request, exc: PostgrestAPIError):
+    if exc.code not in DATABASE_ERRORS:
+        raise exc
+    status, detail = DATABASE_ERRORS[exc.code]
+    return error(request, status, detail or exc.message)
+
+
+async def request_context(request: Request, call_next):
+    given = request.headers.get("x-request-id", "")
+    request.state.request_id = given if REQUEST_ID.fullmatch(given) else str(uuid4())
+    start = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        log.exception("Unhandled error, request %s", request.state.request_id)
+        response = error(request, 500, "Une erreur inattendue est survenue.")
+    response.headers["X-Request-ID"] = request.state.request_id
+    route = request.scope.get("route")
+    log.info(json.dumps({  # the route template, not the URL: no identifier or query in the logs
+        "request_id": request.state.request_id, "method": request.method, "route": getattr(route, "path", None),
+        "status": response.status_code, "ms": round((time.perf_counter() - start) * 1000, 1),
+    }))
+    return response
+
+
+def install(app: FastAPI) -> None:
+    # uvicorn only configures its own loggers.
+    if not log.handlers:
+        log.addHandler(logging.StreamHandler())
+    log.setLevel(logging.INFO)
+    app.middleware("http")(request_context)
+    app.add_exception_handler(HTTPException, http_error)
+    app.add_exception_handler(RequestValidationError, validation_error)
+    app.add_exception_handler(PostgrestAPIError, database_error)

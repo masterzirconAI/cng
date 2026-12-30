@@ -16,6 +16,11 @@ drop policy tenant_select on audit.events;
 create policy tenant_admin_select on audit.events for select to authenticated
   using (private.has_tenant_role(tenant_id, array['tenant_admin', 'platform_admin']));
 
+-- The API sends its request id with each database call: an audit event can be matched with the API logs.
+create function private.request_id() returns text language sql stable set search_path = '' as
+  $$ select left(nullif(current_setting('request.headers', true), '')::jsonb ->> 'x-request-id', 64) $$;
+alter table audit.events add column request_id text default private.request_id();
+
 -- Invoicing lives in the billing schema. These four empty tables let users edit issued invoices.
 revoke all on finance.customers, finance.invoices, finance.invoice_lines, finance.payments from authenticated;
 
@@ -58,6 +63,8 @@ begin
   end if;
   return new;
 end $$;
+revoke all on function private.request_id() from public;
+grant execute on function private.request_id() to service_role;
 revoke all on function private.activate_invited_memberships() from public;
 create trigger cng_activate_invited_memberships after update of email_confirmed_at on auth.users
   for each row execute function private.activate_invited_memberships();

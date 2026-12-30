@@ -136,7 +136,7 @@ language plpgsql security definer set search_path = '' as $$
 begin
   perform private.lock_tenant(p_tenant, p_actor, 'audit.read');
   return (select coalesce(jsonb_agg(to_jsonb(x) order by x.id desc), '[]') from (
-    select e.id, e.action, e.resource_type, e.resource_id, e.metadata, e.occurred_at, u.email as actor_email
+    select e.id, e.action, e.resource_type, e.resource_id, e.metadata, e.occurred_at, e.request_id, u.email as actor_email
     from audit.events e left join auth.users u on u.id = e.actor_user_id
     where e.tenant_id = p_tenant order by e.id desc offset p_offset limit p_limit) x);
 end $$;

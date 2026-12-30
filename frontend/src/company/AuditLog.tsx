@@ -22,7 +22,7 @@ function details({ metadata: m, action }: Event) {
 }
 
 export function AuditLog({ tenantId }: { tenantId: string }) {
-  const path = `/v1/tenants/${tenantId}/audit`;
+  const path = `/api/v1/tenants/${tenantId}/audit`;
   const { data, error } = useLoad<Page>(path);
   const [more, setMore] = useState<Page | null>(null);
   const { busy, error: moreError, run } = useAction();

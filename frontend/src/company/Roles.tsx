@@ -9,7 +9,7 @@ type Form = { id?: string; name: string; permissions: string[] };
 const empty: Form = { name: "", permissions: [] };
 
 export function Roles({ tenantId, canManage }: { tenantId: string; canManage: boolean }) {
-  const path = `/v1/tenants/${tenantId}/roles`;
+  const path = `/api/v1/tenants/${tenantId}/roles`;
   const { data, error, reload } = useLoad<RolesData>(path);
   const [form, setForm] = useState<Form | null>(null);
   const { busy, error: actionError, run } = useAction();

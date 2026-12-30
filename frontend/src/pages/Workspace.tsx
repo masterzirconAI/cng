@@ -26,7 +26,7 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
   const [tab, setTab] = useState<Tab>((readable.length && (licensed || !Object.keys(admin).length) ? "dashboard" : Object.keys(admin)[0] ?? "dashboard") as Tab);
   const [visit, setVisit] = useState(0); // clicking a tab again returns to its list
   const [entity, setEntity] = useState(""); // empty: all of them
-  const base = `/v1/tenants/${tenant.id}/billing`;
+  const base = `/api/v1/tenants/${tenant.id}/billing`;
   const canWrite = writable.length > 0;
   const chosen = readable.find((e) => e.id === entity) ?? readable[0];
   const documents = { base, entity, entities: readable, writable };

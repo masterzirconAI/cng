@@ -1,6 +1,8 @@
+import json
 from types import SimpleNamespace
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 from supabase import AuthApiError, PostgrestAPIError
 
@@ -86,7 +88,7 @@ def test_health():
     assert TestClient(app).get("/health").status_code == 200
 
 
-@pytest.mark.parametrize("path", ["/v1/me", "/v1/tenants", "/v1/packages"])
+@pytest.mark.parametrize("path", ["/api/v1/me", "/api/v1/tenants", "/api/v1/packages"])
 @pytest.mark.parametrize("header", [{}, {"Authorization": "Bearer "}, {"Authorization": "Bearer bad"}])
 def test_routes_require_a_valid_session(sb, path, header):
     assert TestClient(app).get(path, headers=header).status_code == 401
@@ -94,7 +96,7 @@ def test_routes_require_a_valid_session(sb, path, header):
 
 def test_auth_outage_is_not_reported_as_invalid_session(sb, client):
     sb.auth_error = AuthApiError("down", 500, "unexpected_failure")
-    assert client.get("/v1/me").status_code == 503
+    assert client.get("/api/v1/me").status_code == 503
 
 
 def test_me_lists_companies_and_platform_role(sb, client):
@@ -103,7 +105,7 @@ def test_me_lists_companies_and_platform_role(sb, client):
         {"user_id": "someone-else", "tenant_id": "other", "status": "active"},
     ]
     sb.tables["platform.tenants"] = [{"id": TENANT, "legal_name": "A"}, {"id": "other", "legal_name": "B"}]
-    body = client.get("/v1/me").json()
+    body = client.get("/api/v1/me").json()
     assert body["is_operator"] is False
     assert [m["tenant"]["legal_name"] for m in body["memberships"]] == ["A"]
     assert body["memberships"][0]["features"] == ["finance"]
@@ -113,18 +115,62 @@ def test_me_lists_companies_and_platform_role(sb, client):
 def test_platform_permissions(sb, client, active, read, write):
     if active is not None:
         operator(sb, active)
-    assert client.get("/v1/tenants").status_code == read
-    assert client.post("/v1/tenants", json=NEW_TENANT).status_code == write
+    assert client.get("/api/v1/tenants").status_code == read
+    assert client.post("/api/v1/tenants", json=NEW_TENANT).status_code == write
 
 
 @pytest.mark.parametrize("code,status", [("23505", 409), ("42501", 403), ("22023", 422)])
 def test_create_tenant_maps_database_errors(sb, client, code, status):
     operator(sb)
     sb.rpc_error = code
-    assert client.post("/v1/tenants", json=NEW_TENANT).status_code == status
+    assert client.post("/api/v1/tenants", json=NEW_TENANT).status_code == status
 
 
 @pytest.mark.parametrize("change", [{"slug": "Pas Valide"}, {"country_code": "12"}, {"package_code": ""}])
 def test_create_tenant_rejects_invalid_input(sb, client, change):
     operator(sb)
-    assert client.post("/v1/tenants", json=NEW_TENANT | change).status_code == 422
+    assert client.post("/api/v1/tenants", json=NEW_TENANT | change).status_code == 422
+
+
+def test_errors_share_one_format_and_a_request_id(sb, client):
+    refused = client.get("/api/v1/tenants", headers={"X-Request-ID": "my-request-1"})
+    assert refused.headers["X-Request-ID"] == "my-request-1"
+    assert refused.json() == {"detail": "Pilot operator access required", "code": "forbidden", "request_id": "my-request-1"}
+    operator(sb)
+    invalid = client.post("/api/v1/tenants", json={"slug": "secret value"}, headers={"X-Request-ID": "not valid!"})
+    body = invalid.json()
+    assert invalid.status_code == 422 and body["code"] == "invalid_request" and "secret value" not in invalid.text
+    assert body["request_id"] == invalid.headers["X-Request-ID"] != "not valid!"
+    assert client.get("/nowhere").json()["code"] == "not_found"
+
+
+def test_access_log_has_the_route_but_no_identifier(sb, client, caplog):
+    caplog.set_level("INFO", "cng.access")
+    client.put(f"/api/v1/tenants/{TENANT}", json={})
+    line = json.loads(caplog.messages[-1])
+    assert (line["route"], line["method"], line["status"]) == ("/api/v1/tenants/{tenant_id}", "PUT", 403)
+    assert TENANT not in caplog.text
+
+
+def test_unexpected_errors_do_not_leak_details(sb, client, caplog):
+    operator(sb)
+    sb.rpc_error = "XX000"
+    response = client.post("/api/v1/tenants", json=NEW_TENANT, headers={"Origin": "http://localhost:5173"})
+    assert response.status_code == 500 and response.json()["code"] == "internal_error"
+    assert response.headers["access-control-allow-origin"] and response.json()["request_id"] in caplog.text
+
+
+def test_contract_describes_every_endpoint():
+    http = TestClient(app)
+    schema = http.get("/openapi.json").json()
+    assert yaml.safe_load(http.get("/openapi.yaml").text) == schema
+    for path, operations in schema["paths"].items():
+        for method, operation in operations.items():
+            if path in ("/health", "/ready"):
+                assert "security" not in operation
+            else:
+                assert path.startswith("/api/v1/") and operation["security"] and operation["tags"]
+                assert operation.get("x-permission") or path == "/api/v1/me", (method, path)
+                assert operation["responses"]["403"]["content"]["application/json"]["schema"]["$ref"].endswith("/Error")
+    issue = schema["paths"]["/api/v1/tenants/{tenant_id}/billing/documents/{document_id}/issue"]["post"]
+    assert (issue["x-permission"], issue["x-feature"]) == ("finance.manage", "finance")

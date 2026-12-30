@@ -30,7 +30,7 @@ HT, TTC = 1226.97, 1468.45  # 1200.00 + 26.97; VAT 240.00 + 1.48
 class Api:
     def __init__(self, token, tenant=None, entity=None):
         self.http = TestClient(app, headers={"Authorization": f"Bearer {token}"})
-        self.base = f"/v1/tenants/{tenant}/billing" if tenant else "/v1"
+        self.base = f"/api/v1/tenants/{tenant}/billing" if tenant else "/api/v1"
         self.entity = entity
 
     def __call__(self, method, path, body=None, status=None):

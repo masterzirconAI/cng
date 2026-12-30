@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 
-const baseUrl = (import.meta.env.VITE_API_URL as string | undefined) || "http://localhost:8000";
+export const baseUrl = (import.meta.env.VITE_API_URL as string | undefined) || "http://localhost:8000";
 
 export type Tenant = { id: string; legal_name: string; slug: string; status: string; country_code: string };
 export type EntityAccess = { id: string; code: string; name: string; is_active: boolean; permissions: string[] };

@@ -6,8 +6,9 @@ check the caller through one of the dependencies below.
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends, Header, HTTPException
-from supabase import AuthApiError, Client, create_client
+from fastapi import Depends, HTTPException, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from supabase import AuthApiError, Client, ClientOptions, create_client
 
 from .config import get_settings
 
@@ -18,22 +19,26 @@ class CurrentUser:
     email: str | None
 
 
-def get_supabase() -> Client:
+def get_supabase(request: Request) -> Client:
     settings = get_settings()
     if not settings.configured:
         raise HTTPException(503, "Supabase server configuration is missing")
     # One client per request: the client holds mutable auth state.
-    return create_client(settings.supabase_url, settings.supabase_service_role_key)
+    # The request id reaches the database, which records it in the audit log.
+    options = ClientOptions(headers={"X-Request-ID": request.state.request_id})
+    return create_client(settings.supabase_url, settings.supabase_service_role_key, options)
 
 
 Supabase = Annotated[Client, Depends(get_supabase)]
 
 
-def bearer_token(authorization: Annotated[str | None, Header()] = None) -> str:
-    scheme, _, token = (authorization or "").partition(" ")
-    if scheme.lower() != "bearer" or not token.strip():
+session_token = HTTPBearer(auto_error=False, bearerFormat="JWT", description="Access token of a Supabase Auth session")
+
+
+def bearer_token(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(session_token)]) -> str:
+    if not credentials or not credentials.credentials.strip():
         raise HTTPException(401, "Bearer token required")
-    return token.strip()
+    return credentials.credentials.strip()
 
 
 # The token is checked before the Supabase client is built.
