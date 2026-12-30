@@ -181,7 +181,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| Plan comptable français et journaux | 55 comptes de base, ajout libre | Import d'un plan existant | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Plan comptable français et journaux | 57 comptes de base, ajout libre | Import d'un plan existant | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Écritures équilibrées, validation définitive, annulation par écriture inverse | Fait. Une écriture validée est bloquée aussi dans la base | | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | Reprise des factures, avoirs, règlements, achats et frais | Fait, en brouillons à relire | TVA sur les encaissements, TVA des notes de frais, stocks, amortissements, paie | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Balance, grand livre, résultat | Fait | Bilan et compte de résultat officiels, export Excel, déclaration de TVA | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
