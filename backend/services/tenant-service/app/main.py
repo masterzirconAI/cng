@@ -45,6 +45,30 @@ def ready():
     configured = bool(os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"))
     return {"status":"ready" if configured else "not_configured","service":"tenant-service"}
 
+
+@app.get("/v1/me")
+async def current_user(authorization: Annotated[str | None, Header()] = None):
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Bearer token required")
+    token = authorization.removeprefix("Bearer ").strip()
+    try:
+        sb = get_supabase()
+        response = sb.auth.get_user(token)
+        user = response.user
+        if not user:
+            raise HTTPException(status_code=401, detail="Invalid session")
+        memberships = sb.schema("iam").table("tenant_memberships").select("tenant_id,role,status,created_at").eq("user_id", user.id).execute().data or []
+        items = []
+        for membership in memberships:
+            tenant = sb.schema("pilot").table("tenants").select("id,legal_name,slug,status,country_code").eq("id", membership["tenant_id"]).maybe_single().execute().data
+            if tenant:
+                items.append({"tenant": tenant, "role": membership["role"], "membership_status": membership["status"]})
+        return {"user": {"id": user.id, "email": user.email}, "memberships": items}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=401, detail="Session validation failed") from exc
+
 @app.get("/v1/packages")
 def list_packages(pilot: Pilot):
     result = pilot["supabase"].schema("licensing").table("packages").select("id,code,name,max_users,feature_flags,is_active").eq("is_active", True).order("code").execute()
