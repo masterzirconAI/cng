@@ -31,9 +31,13 @@ Créer ensuite le [premier administrateur](docs/runbooks/bootstrap-pilot-operato
 ## Tests
 
 ```bash
-cd backend && pytest                                                      # API
-TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:54322/postgres pytest   # API + isolation des données
-cd frontend && npm run build
+cd backend
+pytest                    # API seule
+
+# avec `supabase start` : isolation des données et scénarios de facturation
+export TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:54322/postgres
+export SUPABASE_URL=http://localhost:54321 SUPABASE_ANON_KEY=... SUPABASE_SERVICE_ROLE_KEY=...
+pytest
 ```
 
-Les tests de base créent puis suppriment une base temporaire. Ne pas les lancer sur un serveur de production.
+Ces tests créent des données. Ne jamais les lancer sur un projet de production.

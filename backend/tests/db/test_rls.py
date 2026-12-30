@@ -105,7 +105,7 @@ def test_browser_users_cannot_write(conn, user, statement):
 def test_every_table_has_rls(conn):
     rows = conn.execute("""select c.oid::regclass::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where c.relkind = 'r' and not c.relrowsecurity
-        and n.nspname in ('public', 'pilot', 'iam', 'licensing', 'configuration', 'audit')""").fetchall()
+        and n.nspname in ('public', 'pilot', 'iam', 'licensing', 'configuration', 'audit', 'billing')""").fetchall()
     assert rows == []
 
 
@@ -132,3 +132,23 @@ def test_email_confirmation_activates_the_invitation(conn):
         assert visible(conn, "nobody", "pilot.tenants", "id") == set()
         conn.execute("update auth.users set email_confirmed_at = now() where id = %s", [USERS["nobody"]])
         assert visible(conn, "nobody", "pilot.tenants", "id") == {A}
+
+
+def test_even_the_database_owner_cannot_change_an_issued_invoice(conn):
+    with conn.transaction(force_rollback=True):
+        customer, doc = conn.execute("""with c as (insert into billing.customers (tenant_id, name, siren, address, postal_code, city)
+            values (%s, 'C', '552100554', 'a', '1', 'b') returning id)
+            select id, gen_random_uuid() from c""", [A]).fetchone()
+        conn.execute("""insert into billing.company_profiles (tenant_id, legal_name, siren, address, postal_code, city, vat_number)
+            values (%s, 'AA', '732829320', 'a', '1', 'b', 'FR1')""", [A])
+        line = {"description": "x", "item_kind": "service", "quantity": 1, "unit": "u", "unit_price": 10, "vat_rate": 20}
+        data = json.dumps({"kind": "invoice", "customer_id": str(customer), "lines": [line]})
+        doc = conn.execute("select billing.save_document(%s, %s, null, %s)", [A, USERS["admin_a"], data]).fetchone()[0]
+        conn.execute("select billing.issue_document(%s, %s, %s)", [A, USERS["admin_a"], doc])
+        for statement in (
+            "update billing.documents set total_ttc = 1 where id = %s", "update billing.documents set status = 'draft', number = null where id = %s",
+            "delete from billing.documents where id = %s", "update billing.document_lines set quantity = 2 where document_id = %s",
+            "delete from billing.document_lines where document_id = %s",
+        ):
+            with pytest.raises(errors.RaiseException), conn.transaction():
+                conn.execute(statement, [doc])

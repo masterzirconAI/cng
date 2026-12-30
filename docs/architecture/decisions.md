@@ -6,3 +6,5 @@
 4. **Écritures par le backend.** Le navigateur n'a aucun droit d'écriture sur la base.
 5. **Journal d'audit en ajout seul.** Même le backend ne peut ni modifier ni supprimer un événement.
 6. **Secrets.** La clé `service_role` reste dans l'environnement du backend, jamais dans le navigateur ni dans Git.
+7. **Règles de facturation dans la base.** Numérotation sans trou, documents émis figés, plafond des avoirs et des paiements sont garantis par PostgreSQL, y compris en cas d'accès simultanés.
+8. **Copies figées.** Une facture émise garde sa propre copie des informations du vendeur et du client. Le PDF est produit uniquement à partir d'elle.

@@ -75,3 +75,17 @@ def require_platform_admin(user: User, sb: Supabase) -> CurrentUser:
 
 Operator = Annotated[CurrentUser, Depends(require_operator)]
 PlatformAdmin = Annotated[CurrentUser, Depends(require_platform_admin)]
+
+
+def get_user_db(
+    token: Annotated[str, Depends(bearer_token)],
+    _: User,
+    # A separate client: the service-role one must not be switched to the user's token.
+    client: Annotated[Client, Depends(get_supabase, use_cache=False)],
+) -> Client:
+    """Database access with the caller's own rights: Row Level Security applies."""
+    client.postgrest.auth(token)
+    return client
+
+
+UserDb = Annotated[Client, Depends(get_user_db)]

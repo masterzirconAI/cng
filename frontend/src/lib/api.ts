@@ -11,16 +11,37 @@ export type Me = {
   memberships: Membership[];
 };
 
-export async function api<T>(path: string, body?: unknown): Promise<T> {
+async function send(path: string, method: string, body?: unknown): Promise<Response> {
   const token = (await supabase?.auth.getSession())?.data.session?.access_token;
   const response = await fetch(baseUrl + path, {
-    method: body === undefined ? "GET" : "POST",
+    method,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token ?? ""}` },
     body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch(() => {
+    throw new Error("Le serveur ne répond pas. Vérifiez votre connexion.");
   });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : `Erreur du serveur (${response.status})`);
-  return data as T;
+  if (response.ok) return response;
+  const { detail } = await response.json().catch(() => ({ detail: null }));
+  if (typeof detail === "string") throw new Error(detail);
+  // Validation errors: [{ loc: ["body", "siren"], msg: "Value error, …" }]
+  if (Array.isArray(detail)) throw new Error(detail.map((d) => `${d.loc.slice(1).join(" > ")} : ${d.msg.replace("Value error, ", "")}`).join("\n"));
+  throw new Error(`Erreur du serveur (${response.status})`);
+}
+
+type Method = "GET" | "POST" | "PUT" | "DELETE";
+
+export async function api<T = void>(path: string, body?: unknown, method: Method = body === undefined ? "GET" : "POST"): Promise<T> {
+  const response = await send(path, method, body);
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+export async function download(path: string, filename: string) {
+  const url = URL.createObjectURL(await (await send(path, "GET")).blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 export const message = (error: unknown) => (error instanceof Error ? error.message : "Une erreur est survenue");
