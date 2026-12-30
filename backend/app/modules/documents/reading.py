@@ -18,6 +18,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from ..billing.schemas import _siren
 from ..procurement.schemas import _iban
+from .viewing import PDFIUM
 
 MAX_TEXT = 200_000  # what the search index can hold
 MAX_PIXELS = 40_000_000
@@ -88,19 +89,24 @@ def read_office(content: bytes, parts: str) -> str:
 
 def read_pdf(content: bytes, languages: str, max_pages: int, timeout: int) -> Reading:
     try:
-        pdf = pypdfium2.PdfDocument(content)
+        with PDFIUM:
+            pdf = pypdfium2.PdfDocument(content)
     except pypdfium2.PdfiumError as exc:
         raise Unreadable("Ce PDF est endommagé ou protégé par un mot de passe.") from exc
     texts, scores, scanned = [], [], False
     try:
         for number in range(min(len(pdf), max_pages)):
-            page = pdf[number]
-            text = page.get_textpage().get_text_range()
+            picture = None
+            with PDFIUM:
+                page = pdf[number]
+                text = page.get_textpage().get_text_range()
+                if len(re.sub(r"\W", "", text)) < 20:  # a scan, or an empty page
+                    width, height = page.get_size()
+                    scale = min(300 / 72, (MAX_PIXELS / max(width * height, 1)) ** 0.5)
+                    picture = page.render(scale=scale, grayscale=True).to_pil()
             score = 1.0
-            if len(re.sub(r"\W", "", text)) < 20:  # a scan, or an empty page
-                width, height = page.get_size()
-                scale = min(300 / 72, (MAX_PIXELS / max(width * height, 1)) ** 0.5)
-                text, score = recognize(page.render(scale=scale, grayscale=True).to_pil(), languages, timeout)
+            if picture:
+                text, score = recognize(picture, languages, timeout)
                 scanned = True
             if text.strip():
                 texts.append(text)

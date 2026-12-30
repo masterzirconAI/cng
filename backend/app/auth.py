@@ -10,7 +10,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from supabase import AuthApiError, Client, ClientOptions, create_client
 
-from . import limits
+from . import limits, platform_settings
 from .config import get_settings
 
 
@@ -54,7 +54,7 @@ def current_user(request: Request, token: Annotated[str, Depends(bearer_token)],
     if not response or not response.user:
         raise HTTPException(401, "Invalid session")
     request.state.user_id = response.user.id  # for the usage figures
-    limits.check(response.user.id, get_settings().requests_per_minute)
+    limits.check(response.user.id, platform_settings.load(sb).get("api.requests_per_minute", 600))
     return CurrentUser(id=response.user.id, email=response.user.email)
 
 

@@ -10,6 +10,8 @@ type Entity = { id: string; name: string };
 export type RoleChoices = { roles: Role[]; entities: Entity[] };
 type TeamData = RoleChoices & { items: Member[]; license: { package_name: string; used_users: number; max_users: number } | null };
 
+type Addon = { code: string; name: string; seats: number; user_ids: string[] };
+
 const tone = (status: string) => ({ active: "good", invited: "info", suspended: "bad" })[status] ?? "neutral";
 const NEW: Assignment = { role: "employee", entity_id: null };
 
@@ -44,6 +46,8 @@ export function RoleEditor({ data, value, onChange }: { data: RoleChoices; value
 export function Team({ tenantId, userId, canManage }: { tenantId: string; userId: string; canManage: boolean }) {
   const path = `/api/v1/tenants/${tenantId}/members`;
   const { data, error, reload } = useLoad<TeamData>(path);
+  const licences = useLoad<{ items: Addon[] }>(`/api/v1/tenants/${tenantId}/licences`);
+  const offered = licences.data?.items.filter((a) => a.seats > 0) ?? [];
   const [email, setEmail] = useState("");
   const [roles, setRoles] = useState([NEW]);
   const [editing, setEditing] = useState<Member | null>(null);
@@ -62,7 +66,8 @@ export function Team({ tenantId, userId, canManage }: { tenantId: string; userId
     <>
       <h1>Équipe</h1>
       {data?.license && <p className="muted">Offre {data.license.package_name} : {data.license.used_users} utilisateur{data.license.used_users > 1 ? "s" : ""} sur {data.license.max_users}.</p>}
-      <Alert>{error || actionError}</Alert>
+      {offered.map((a) => <p className="muted" key={a.code}>Licence « {a.name} » : {a.user_ids.length} attribuée{a.user_ids.length > 1 ? "s" : ""} sur {a.seats}.</p>)}
+      <Alert>{error || licences.error || actionError}</Alert>
       {notice && <div className="success banner" role="status">{notice}</div>}
       {canManage && data && (
         <form className="panel" onSubmit={submit}>
@@ -75,7 +80,7 @@ export function Team({ tenantId, userId, canManage }: { tenantId: string; userId
       <section className="panel">
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Email</th><th>Rôles</th><th>Statut</th><th /></tr></thead>
+            <thead><tr><th>Email</th><th>Rôles</th><th>Statut</th>{offered.map((a) => <th key={a.code} className="text">{a.name}</th>)}<th /></tr></thead>
             <tbody>
               {data?.items.map((m) => {
                 const self = m.user_id === userId;
@@ -85,7 +90,7 @@ export function Team({ tenantId, userId, canManage }: { tenantId: string; userId
                   return (
                     <tr key={m.id}>
                       <td>{m.email}</td>
-                      <td colSpan={2}><RoleEditor data={data} value={editing.roles} onChange={(value) => setEditing({ ...editing, roles: value })} /></td>
+                      <td colSpan={2 + offered.length}><RoleEditor data={data} value={editing.roles} onChange={(value) => setEditing({ ...editing, roles: value })} /></td>
                       <td><span className="row-actions">
                         <button className="link-button" disabled={busy} onClick={() => change(editing, current)}>Enregistrer</button>
                         <button className="link-button" onClick={() => setEditing(null)}>Annuler</button>
@@ -98,6 +103,8 @@ export function Team({ tenantId, userId, canManage }: { tenantId: string; userId
                     <td>{m.email}{self && " (vous)"}</td>
                     <td>{m.roles.map((r) => describeRole(data, r)).join(", ")}</td>
                     <td><span className={`status ${tone(m.status)}`}>{STATUSES[m.status]}</span></td>
+                    {offered.map((a) => <td key={a.code}><input type="checkbox" aria-label={`${a.name} pour ${m.email}`} disabled={!canManage || busy || (m.status !== "active" && m.status !== "invited")} checked={a.user_ids.includes(m.user_id)}
+                      onChange={(e) => { const assigned = e.target.checked; act("Licence enregistrée.", async () => { await api(`/api/v1/tenants/${tenantId}/licences/${a.code}/${m.user_id}`, { assigned }, "PUT"); licences.reload(); }); }} /></td>)}
                     <td>{manageable && <span className="row-actions">
                       <button className="link-button" disabled={busy} aria-label={`Modifier les rôles de ${m.email}`} onClick={() => setEditing(m)}>Modifier</button>
                       {m.status === "active" && <button className="link-button" disabled={busy} onClick={() => change(m, "suspended")}>Suspendre</button>}

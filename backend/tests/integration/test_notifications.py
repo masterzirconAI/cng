@@ -7,7 +7,6 @@ from urllib.request import ProxyHandler, build_opener
 import pytest
 
 from app import mail, worker
-from app.config import Settings
 
 from .conftest import execute
 from .test_people import ask, leave_type, people, team  # noqa: F401
@@ -79,12 +78,12 @@ def smtp():
     def inbox(address):
         return json.load(opener.open(f"{MAILPIT}/api/v1/search?query=to:{address}"))["messages"]
     execute("update core.notifications set email_status = 'off'")  # those of other tests
-    return Settings(smtp_host="127.0.0.1", smtp_port=int(SMTP_PORT), smtp_security="none", smtp_from="CNG <cng@example.fr>"), inbox
+    return {"mail.host": "127.0.0.1", "mail.port": int(SMTP_PORT), "mail.security": "none", "mail.user": "", "mail.from": "CNG <cng@example.fr>", "mail.delay_minutes": 5}, inbox
 
 
 def drain(sb, settings):
     count = 0
-    while worker.send_next(sb, settings, 0):
+    while worker.send_next(sb, settings | {"mail.delay_minutes": 0}):
         count += 1
     return count
 
@@ -106,7 +105,7 @@ def test_unread_notifications_leave_in_one_email(team, admin, smtp):
 def test_an_email_that_fails_is_tried_later(team, admin, smtp):
     settings, _ = smtp
     execute("select private.notify(%s, %s, 'leave', 'Un', '')", team.company.tenant, team.boss.user)
-    broken = settings.model_copy(update={"smtp_port": 1})
+    broken = settings | {"mail.port": 1}
     state = "select email_status || email_attempts from core.notifications where user_id = %s"
     assert drain(admin, broken) == 1 and execute(state, team.boss.user) == "pending1"
     execute("update core.notifications set email_next_at = now(), email_attempts = 4 where user_id = %s", team.boss.user)

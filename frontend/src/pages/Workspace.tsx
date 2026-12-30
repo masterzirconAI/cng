@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Accounting } from "../accounting/Accounting";
 import { Customers } from "../billing/Customers";
 import { Dashboard } from "../billing/Dashboard";
@@ -28,6 +28,8 @@ import { SupplierInvoices } from "../purchasing/SupplierInvoices";
 import { Suppliers } from "../purchasing/Suppliers";
 import { Reports } from "../reports/Reports";
 import { Stock } from "../stock/Stock";
+import { followed, link } from "../lib/link";
+import { SettingsForm } from "../lib/SettingsForm";
 import type { Access, Membership } from "../lib/api";
 
 const BILLING = { dashboard: "Tableau de bord", invoices: "Factures", quotes: "Devis", customers: "Clients", products: "Produits", accounting: "Comptabilité", settings: "Paramètres" };
@@ -39,8 +41,8 @@ const STOCK = { stock: "Stock" };
 const REPORTS = { reports: "Rapports" };
 const REPORT_RIGHTS = ["finance.read", "procurement.read", "inventory.read", "hr.employee.manage", "crm.read", "projects.read"];
 const OTHER = { documents: "Documents" };
-const ADMIN = { team: "Équipe", roles: "Rôles", entities: "Sociétés", api: "API", audit: "Journal d'audit" };
-const ADMIN_RIGHTS: Record<keyof typeof ADMIN, string> = { team: "users.read", roles: "users.read", entities: "entities.manage", api: "users.manage", audit: "audit.read" };
+const ADMIN = { team: "Équipe", roles: "Rôles", entities: "Sociétés", rules: "Réglages", api: "API", audit: "Journal d'audit" };
+const ADMIN_RIGHTS: Record<keyof typeof ADMIN, string> = { team: "users.read", roles: "users.read", entities: "entities.manage", rules: "tenant.manage", api: "users.manage", audit: "audit.read" };
 // Each module's documents follow the rights of that module. The API gives the exact list.
 const FILE_RIGHTS = ["documents.read", "documents.manage", "hr.contract.read", "payroll.read", "finance.read", "procurement.read", "workflow.read", "crm.read", "inventory.manage", "projects.read"];
 const PER_ENTITY: string[] = ["dashboard", "invoices", "quotes", "settings"];
@@ -74,15 +76,18 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
     // Everyone sees the projects they work on.
     { name: "Projets", tabs: features.includes("projects") || hasRight(["projects.read"]) ? PROJECTS : {} },
     { name: "Achats", tabs: buys.length ? PURCHASING : {} }, { name: "Stock", tabs: hasRight(["inventory.read"]) && (features.includes("inventory") || hasRight(["inventory.manage"])) ? STOCK : {} },
-    { name: "Documents", tabs: hasRight(FILE_RIGHTS) ? OTHER : {} }, { name: "Rapports", tabs: hasRight(REPORT_RIGHTS) ? REPORTS : {} }, { name: "Administration", tabs: admin },
+    // A colleague can share a document with any member.
+    { name: "Documents", tabs: features.includes("documents") || hasRight(FILE_RIGHTS) ? OTHER : {} }, { name: "Rapports", tabs: hasRight(REPORT_RIGHTS) ? REPORTS : {} }, { name: "Administration", tabs: admin },
   ].filter((g) => Object.keys(g.tabs).length);
-  const [tab, setTab] = useState<Tab>(() => Object.keys((!licensed && groups.find((g) => g.name !== "Finance") || groups[0])?.tabs ?? {})[0] as Tab);
+  const [tab, setTab] = useState<Tab>(() => groups.some((g) => link.tab in g.tabs) && link.company === tenant.id ? link.tab as Tab : Object.keys((!licensed && groups.find((g) => g.name !== "Finance") || groups[0])?.tabs ?? {})[0] as Tab);
   const group = groups.find((g) => tab in g.tabs);
   const { inbox, reload: reloadInbox } = useInbox(`/api/v1/tenants/${tenant.id}`);
+  const [target, setTarget] = useState(link.company === tenant.id ? link.open : null); // a document to open at once
+  useEffect(followed, []);
   const [showInbox, setShowInbox] = useState(false);
   const [visit, setVisit] = useState(0); // clicking a tab again returns to its list
   const [entity, setEntity] = useState(""); // empty: all of them
-  const open = (t: Tab) => { setShowInbox(false); setTab(t); setVisit(visit + 1); };
+  const open = (t: Tab, id: string | null = null) => { setShowInbox(false); setTab(t); setTarget(id); setVisit(visit + 1); };
   const root = `/api/v1/tenants/${tenant.id}`, base = `${root}/billing`;
   const canWrite = writable.length > 0;
   const chosen = readable.find((e) => e.id === entity) ?? readable[0];
@@ -97,7 +102,7 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
         {groups.map((g) => <button key={g.name} className={g === group && !showInbox ? "active" : ""} aria-current={(g === group && !showInbox) || undefined} onClick={() => open(Object.keys(g.tabs)[0] as Tab)}>{g.name}</button>)}
         <button className={showInbox ? "active" : ""} aria-current={showInbox || undefined} onClick={() => { setShowInbox(true); reloadInbox(); }}>Notifications{!!inbox?.unread && <b className="count" aria-label={`${inbox.unread} non lues`}>{inbox.unread}</b>}</button>
       </nav>
-      {showInbox ? <Notifications base={root} inbox={inbox} onChange={reloadInbox} onOpen={(t) => { if (groups.some((g) => t in g.tabs)) open(t as Tab); }} /> : <>
+      {showInbox ? <Notifications base={root} inbox={inbox} onChange={reloadInbox} onOpen={(t, id) => { if (groups.some((g) => t in g.tabs)) open(t as Tab, id); }} /> : <>
       {Object.keys(group.tabs).length > 1 && <nav className="tabs" aria-label={group.name}>
         {(Object.keys(group.tabs) as Tab[]).map((t) => <button key={t} className={t === tab ? "active" : ""} aria-current={t === tab ? "page" : undefined} onClick={() => open(t)}>{group.tabs[t]}</button>)}
       </nav>}
@@ -133,11 +138,12 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
         {tab === "supplier_invoices" && <SupplierInvoices base={root} entities={buys} writable={buyers} />}
         {tab === "suppliers" && <Suppliers base={root} canWrite={buyers.length > 0} />}
         {tab === "stock" && <Stock base={root} entities={access.entities.filter((e) => e.permissions.includes("inventory.read"))} licensed={features.includes("inventory")} />}
-        {tab === "documents" && <Files tenantId={tenant.id} entities={access.entities} licensed={features.includes("documents")} />}
+        {tab === "documents" && <Files tenantId={tenant.id} entities={access.entities} licensed={features.includes("documents")} target={target} />}
         {tab === "reports" && <Reports base={root} entities={access.entities} />}
         {tab === "team" && <Team tenantId={tenant.id} userId={userId} canManage={access.permissions.includes("users.manage")} />}
         {tab === "roles" && <Roles tenantId={tenant.id} canManage={access.permissions.includes("roles.manage")} />}
         {tab === "entities" && <Entities tenantId={tenant.id} onChange={onAccessChange} />}
+        {tab === "rules" && <><h1>Réglages</h1><p className="muted">Les règles de votre entreprise. Tant que vous ne changez rien, celles de CNG s'appliquent.</p><SettingsForm path={`${root}/settings`} /></>}
         {tab === "api" && <ApiKeys tenantId={tenant.id} canManage={access.permissions.includes("users.manage")} canAudit={access.permissions.includes("audit.read")} />}
         {tab === "audit" && <AuditLog tenantId={tenant.id} />}
       </div></>}

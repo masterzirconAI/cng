@@ -132,3 +132,13 @@ label.link-button{color:#34569c;font-weight:700}.file-button{cursor:pointer;marg
 .inbox li.unread{border-left-color:#3f5f9f}.inbox li button{justify-self:start;text-align:left;padding:0}.inbox li:not(.unread) button{font-weight:500}.inbox li span{color:#5d6b84}.inbox li time{grid-column:2;grid-row:1;color:#5d6b84;font-size:12px}
 .groups button:last-child{position:sticky;right:0;margin-left:auto;box-shadow:-10px 0 8px #f4f6fb}
 .sub{display:block;margin-top:2px}
+
+/* Settings, sharing and guests */
+.settings{list-style:none;margin:8px 0 0;padding:0}.settings li{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:12px 0;border-top:1px solid #edf0f5}.settings li:first-child{border:0}
+.panel .settings label{margin:0;font-size:13px}.settings p{margin:3px 0 0;font-size:12px;color:#5d6b84}.settings form{display:flex;gap:8px;align-items:center;flex-shrink:0}.panel .settings input{width:190px}.panel .settings input[type=checkbox]{width:20px;height:20px;flex-shrink:0}
+.choices{margin-top:14px}.choices legend{font-weight:700;font-size:12px;padding:0}
+.talk{list-style:none;margin:10px 0 0;padding:0;font-size:13px}.talk li{padding:12px 0;border-top:1px solid #edf0f5}.talk li:first-child{border:0}.talk header{justify-content:flex-start;flex-wrap:wrap;gap:4px 10px}.talk header span:not(.status){color:#5d6b84}.talk p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.notice code{overflow-wrap:anywhere}.notice p+p,.notice p+button{margin-top:8px}
+.shared .page{min-height:320px;margin-top:18px;background:#fff;border:1px solid #e6ebf3}.shared .page img{display:block;width:100%}
+@media(max-width:650px){.settings li{flex-direction:column;align-items:stretch;gap:8px}.settings form{flex-wrap:wrap}}
+@media(min-width:651px){.groups{flex-wrap:wrap}}

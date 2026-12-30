@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import HTTPException, Response, UploadFile
 from supabase import Client
 
+from ... import platform_settings
 from ...auth import CurrentUser
 from ...config import get_settings
 from ...tenants import call
@@ -16,9 +17,18 @@ from .storage import MissingFile, open_storage
 log = logging.getLogger("cng.documents")
 
 
+def read_upload(sb: Client, file: UploadFile) -> bytes:
+    """The content of a file, within the size chosen for the platform. `identify` refuses the rest."""
+    limit = min(MAX_SIZE, int(platform_settings.load(sb).get("documents.max_mb", 25)) * 1024 * 1024)
+    content = file.file.read(limit + 1)
+    if len(content) > limit:
+        raise HTTPException(413, f"Le fichier dépasse {limit // 1024 // 1024} Mo.")
+    return content
+
+
 def store(sb: Client, tenant_id: UUID, user: CurrentUser, file: UploadFile, schema: str, function: str, **target) -> dict:
     """Reserve a version with a database function, write the file, then confirm: an interrupted upload never shows as a document."""
-    content = file.file.read(MAX_SIZE + 1)
+    content = read_upload(sb, file)
     name = (file.filename or "").replace("\\", "/").rpartition("/")[2][-200:]
     extension, mime_type = identify(name, content)
     provider = get_settings().storage_provider

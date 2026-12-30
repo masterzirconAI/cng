@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { percent } from "../billing/types";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
+import { SettingsForm } from "../lib/SettingsForm";
 import { Usage } from "../lib/Usage";
 import { api, message, type Tenant } from "../lib/api";
+import { Packages, Seats } from "./Packages";
 
 type TenantRow = Tenant & { created_at: string; package_code: string | null };
 const STATUSES = { trial: "Essai", active: "Active", suspended: "Suspendue", closed: "Fermée" };
@@ -10,7 +12,39 @@ type Package = { id: string; code: string; name: string; max_users: number | nul
 
 const emptyTenant = { legal_name: "", slug: "", package_code: "STARTER", country_code: "FR" };
 
+const TABS = { companies: "Entreprises", packages: "Offres", settings: "Réglages", activity: "Activité" };
+
 export function Platform() {
+  const [tab, setTab] = useState<keyof typeof TABS>("companies");
+  return (
+    <>
+      <nav className="tabs" aria-label="Administration">
+        {(Object.keys(TABS) as (keyof typeof TABS)[]).map((t) => <button key={t} className={t === tab ? "active" : ""} aria-current={t === tab ? "page" : undefined} onClick={() => setTab(t)}>{TABS[t]}</button>)}
+      </nav>
+      {tab === "companies" && <Companies />}
+      {tab === "packages" && <Packages />}
+      {tab === "settings" && <><h1>Réglages</h1><p className="muted">Ce que CNG applique à toutes les entreprises.</p><SettingsForm path="/api/v1/settings" platform /><MailTest /></>}
+      {tab === "activity" && <><h1>Activité</h1><DocumentReading /><Usage path="/api/v1/api-usage" /></>}
+    </>
+  );
+}
+
+function MailTest() {
+  const [sent, setSent] = useState("");
+  const { busy, error, run } = useAction();
+  return (
+    <form className="panel" onSubmit={(e) => { e.preventDefault(); const to = String(new FormData(e.currentTarget).get("to")); run(async () => { setSent(""); await api("/api/v1/settings/mail-test", { to }); setSent(to); }); }}>
+      <h2>Essayer l'envoi d'e-mails</h2>
+      <Alert>{error}</Alert>
+      {sent && <div className="success banner" role="status">Message envoyé à {sent}.</div>}
+      <Field label="Adresse qui reçoit l'essai"><input type="email" name="to" required /></Field>
+      <div className="actions"><button className="secondary" disabled={busy}>Envoyer un essai</button></div>
+    </form>
+  );
+}
+
+function Companies() {
+  const [seats, setSeats] = useState<TenantRow | null>(null);
   const [tenants, setTenants] = useState<TenantRow[]>([]);
   const [packages, setPackages] = useState<Package[]>([]);
   const [form, setForm] = useState(emptyTenant);
@@ -102,7 +136,7 @@ export function Platform() {
         <h2>Entreprises enregistrées</h2>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Entreprise</th><th>Identifiant</th><th>Pays</th><th>Offre</th><th>Statut</th><th>Création</th></tr></thead>
+            <thead><tr><th>Entreprise</th><th>Identifiant</th><th>Pays</th><th>Offre</th><th>Statut</th><th>Création</th><th /></tr></thead>
             <tbody>
               {tenants.map((t) => (
                 <tr key={t.id}>
@@ -110,15 +144,15 @@ export function Platform() {
                   <td><select aria-label={`Offre de ${t.legal_name}`} disabled={busy} value={t.package_code ?? ""} onChange={(e) => update(t, t.status, e.target.value)}>{!t.package_code && <option value="">Aucune</option>}{packages.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</select></td>
                   <td><select aria-label={`Statut de ${t.legal_name}`} disabled={busy || !t.package_code} value={t.status} onChange={(e) => update(t, e.target.value, t.package_code!)}>{Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td>
                   <td>{new Date(t.created_at).toLocaleDateString("fr-FR")}</td>
+                  <td><button className="link-button" aria-label={`Licences de ${t.legal_name}`} onClick={() => setSeats(t)}>Licences</button></td>
                 </tr>
               ))}
-              {!tenants.length && <tr><td colSpan={6}>Aucune entreprise pour le moment.</td></tr>}
+              {!tenants.length && <tr><td colSpan={7}>Aucune entreprise pour le moment.</td></tr>}
             </tbody>
           </table>
         </div>
       </section>
-      <DocumentReading />
-      <Usage path="/api/v1/api-usage" />
+      {seats && <Seats key={seats.id} tenant={seats} onClose={() => setSeats(null)} />}
     </>
   );
 }

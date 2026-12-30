@@ -3,7 +3,7 @@ import smtplib
 import ssl
 from email.message import EmailMessage
 
-from .config import Settings
+from .config import get_settings
 
 
 def notification(items: list[dict], app_url: str) -> tuple[str, str]:
@@ -15,23 +15,29 @@ def notification(items: list[dict], app_url: str) -> tuple[str, str]:
             company = item["company"]
             lines += [company]
         lines += [f"- {item['title']}" + (f" ({item['detail']})" if item["detail"] else "")]
+        if item.get("target_id"):
+            lines += [f"  {app_url}/?company={item['tenant_id']}&tab={item['tab']}&open={item['target_id']}"]
     lines += ["", f"Ouvrir CNG : {app_url}", "", "Pour ne plus recevoir ces messages, ouvrez Notifications dans CNG et décochez l'envoi par e-mail."]
     return " ".join(subject.split())[:150], "\n".join(lines)
 
 
-def send(settings: Settings, to: str, subject: str, text: str) -> None:
+def send(settings: dict, to: str, subject: str, text: str) -> None:
+    """`settings` are those of the platform. Only the password comes from the environment."""
+    host, port, user = settings["mail.host"], int(settings["mail.port"]), settings["mail.user"]
+    if not host or not settings["mail.from"]:
+        raise ValueError("The mail server or the sender is missing")
     message = EmailMessage()
-    message["From"], message["To"], message["Subject"] = settings.smtp_from, to, subject
+    message["From"], message["To"], message["Subject"] = settings["mail.from"], to, subject
     message["Auto-Submitted"] = "auto-generated"
     message.set_content(text)
     context = ssl.create_default_context()
-    if settings.smtp_security == "tls":
-        server = smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=20, context=context)
+    if settings["mail.security"] == "tls":
+        server = smtplib.SMTP_SSL(host, port, timeout=20, context=context)
     else:
-        server = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=20)
+        server = smtplib.SMTP(host, port, timeout=20)
     with server:
-        if settings.smtp_security == "starttls":
+        if settings["mail.security"] == "starttls":
             server.starttls(context=context)
-        if settings.smtp_user:
-            server.login(settings.smtp_user, settings.smtp_password.get_secret_value())
+        if user:
+            server.login(user, get_settings().smtp_password.get_secret_value())
         server.send_message(message)

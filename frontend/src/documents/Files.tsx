@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { api, download, type EntityAccess } from "../lib/api";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
+import { Collaboration } from "./Collaboration";
 import { Reading } from "./Reading";
 
 type Classification = "internal" | "confidential";
 type Row = {
   id: string; entity_id: string; module: string; title: string; file_name: string; file_size: number; classification: Classification;
-  current_version: number; updated_at: string; archived: boolean; can_manage: boolean; review_status: string | null;
+  current_version: number; updated_at: string; archived: boolean; can_manage: boolean; can_edit: boolean; review_status: string | null;
 };
 type Page = { items: Row[]; has_more: boolean };
 type Place = { entity_id: string; module: string; can_manage: boolean };
@@ -23,11 +24,11 @@ const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024
 const date = (value: string) => new Date(value).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
 const unique = (values: string[]) => [...new Set(values)];
 
-export function Files({ tenantId, entities, licensed }: { tenantId: string; entities: EntityAccess[]; licensed: boolean }) {
+export function Files({ tenantId, entities, licensed, target }: { tenantId: string; entities: EntityAccess[]; licensed: boolean; target: string | null }) {
   const path = `/api/v1/tenants/${tenantId}/documents`;
   const places = useLoad<{ items: Place[] }>(`${path}/modules`);
   const [filter, setFilter] = useState({ search: "", module: "", entity_id: "", archived: false, to_review: false });
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(target);
   const [adding, setAdding] = useState(false);
   if (open) return <FileDetails path={path} id={open} entities={entities} licensed={licensed} onClose={() => setOpen(null)} />;
 
@@ -110,13 +111,13 @@ function Upload({ path, places, entities, onDone, onCancel }: { path: string; pl
       <h2>Ajouter un document</h2>
       <Alert>{error}</Alert>
       <div className="fields">
-        <Field label="Fichier (25 Mo au maximum)"><input type="file" name="file" required accept={ACCEPTED} /></Field>
+        <Field label="Fichier"><input type="file" name="file" required accept={ACCEPTED} /></Field>
         <Field label="Titre (facultatif)"><input name="title" maxLength={200} /></Field>
         {choices.length > 1 && <Field label="Société"><select value={entity} onChange={(e) => setEntity(e.target.value)}>{choices.map((id) => <option key={id} value={id}>{entities.find((e) => e.id === id)?.name}</option>)}</select></Field>}
         <Field label="Module"><select key={entity} name="module" defaultValue={modules.includes("GED") ? "GED" : modules[0]}>{modules.map((m) => <option key={m} value={m}>{MODULES[m]}</option>)}</select></Field>
         <Field label="Confidentialité"><select name="classification">{Object.entries(CLASSIFICATIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
       </div>
-      <p className="muted">Un document confidentiel n'est visible que par les personnes qui gèrent ce module et par la personne qui l'a ajouté.</p>
+      <p className="muted">Un document confidentiel n'est visible que par les personnes qui gèrent ce module, par celle qui l'a ajouté et par celles à qui il est partagé.</p>
       <div className="actions"><button disabled={busy}>{busy ? "Envoi…" : "Ajouter"}</button><button type="button" className="secondary" onClick={onCancel}>Annuler</button></div>
     </form>
   );
@@ -126,7 +127,7 @@ function FileDetails({ path, id, entities, licensed, onClose }: { path: string; 
   const { data: doc, error, reload } = useLoad<Details>(`${path}/${id}`);
   const [editing, setEditing] = useState(false);
   const { busy, error: actionError, run } = useAction();
-  if (!doc) return error ? <Alert>{error}</Alert> : <p>Chargement…</p>;
+  if (!doc) return error ? <><button className="link-button back" onClick={onClose}>← Retour à la liste</button><Alert>{error}</Alert></> : <p>Chargement…</p>;
   const canManage = licensed && doc.can_manage;
   const save = (change: Partial<Details>) => run(async () => {
     const { title, classification, archived } = { ...doc, ...change };
@@ -168,13 +169,14 @@ function FileDetails({ path, id, entities, licensed, onClose }: { path: string; 
             ))}</tbody>
           </table>
         </div>
-        {canManage && !doc.archived && (
+        {doc.can_edit && !doc.archived && (
           <form key={doc.current_version} onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); run(async () => { await api(`${path}/${id}/versions`, form); reload(); }); }}>
             <Field label="Nouvelle version"><input type="file" name="file" required accept={ACCEPTED} /></Field>
             <div className="actions"><button disabled={busy}>Ajouter la version</button></div>
           </form>
         )}
       </section>
+      <Collaboration key={`${doc.current_version} ${doc.archived}`} path={`${path}/${id}`} archived={doc.archived} />
       <Reading key={doc.current_version} path={`${path}/${id}/reading`} canManage={canManage && !doc.archived} />
     </>
   );

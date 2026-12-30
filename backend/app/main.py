@@ -11,6 +11,8 @@ from .modules.accounts.router import router as accounts_router
 from .modules.billing.router import router as billing_router
 from .modules.crm.router import router as crm_router
 from .modules.documents.router import router as documents_router
+from .modules.documents.sharing import guests as guests_router
+from .modules.documents.sharing import router as sharing_router
 from .modules.entities.router import router as entities_router
 from .modules.integrations.router import router as integrations_router
 from .modules.inventory.router import router as inventory_router
@@ -23,6 +25,8 @@ from .modules.procurement.router import router as procurement_router
 from .modules.projects.router import router as projects_router
 from .modules.reports.router import router as reports_router
 
+from .modules.settings.router import router as settings_router
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -30,7 +34,7 @@ async def lifespan(_: FastAPI):
     usage.flush()
 
 
-app = FastAPI(title="CNG API", version="0.16.0", lifespan=lifespan)
+app = FastAPI(title="CNG API", version="0.17.0", lifespan=lifespan)
 http.install(app)
 app.add_middleware(
     CORSMiddleware,
@@ -42,11 +46,14 @@ app.add_middleware(
 app.include_router(accounts_router)
 app.include_router(platform_router)
 app.include_router(entities_router)
+app.include_router(settings_router)
 app.include_router(members_router)
 app.include_router(notifications_router)
 app.include_router(integrations_router)
 app.include_router(billing_router)
 app.include_router(documents_router)
+app.include_router(sharing_router)
+app.include_router(guests_router)
 app.include_router(people_router)
 app.include_router(payroll_router)
 app.include_router(procurement_router)

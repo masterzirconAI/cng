@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000` et `20261230320000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000` et `20261230340000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -56,13 +56,13 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 178 points d'accès, dont 176 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 202 points d'accès, dont 200 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
 | Clés d'API et droits par clé | Rôles par société, date de fin, révocation immédiate, affichage unique. Une clé ne gère jamais les accès | OAuth pour des applications tierces | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Suivi de la consommation | Par entreprise, par compte et par clé, 90 jours, avec les erreurs et les durées | Alertes, coûts, facturation à l'usage | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Limite de requêtes par minute | Par compte et par clé, dans chaque programme d'API | Compteur commun à plusieurs programmes, limite par offre | API : réussi | PARTIALLY_IMPLEMENTED |
+| Limite de requêtes par minute | Réglable, par compte et par clé, dans chaque programme d'API | Compteur commun à plusieurs programmes, limite par offre | API : réussi | PARTIALLY_IMPLEMENTED |
 | Passerelle : délais, adresses IP, répartition de charge | | Tout, dépend de l'hébergement | Aucun | BLOCKED_BY_DEPENDENCY |
 
 ## Entreprises et offres
@@ -78,8 +78,19 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Changer d'offre | Fait, refusé s'il y a trop d'utilisateurs | | API : réussi | VERIFIED_OPERATIONAL |
 | Bloquer un module hors de l'offre | Fait pour la facturation, dans l'API et la base | À appliquer à chaque nouveau module | API : réussi | VERIFIED_OPERATIONAL |
 | Limiter le nombre d'utilisateurs | Fait, y compris en accès simultanés | | API : réussi | VERIFIED_OPERATIONAL |
-| Créer ou modifier une offre | Table `licensing.packages` | API et écran | Aucun | NOT_IMPLEMENTED |
+| Créer ou modifier une offre | Nom, modules, nombre d'utilisateurs, retrait de la vente | Prix, suppression | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Licences par personne | Nombre fixé par le Pilote, attribution par l'administrateur, licence rendue au départ | Autres licences que celle des documents, facturation | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Dates et paiement de l'abonnement CNG | La date de fin est respectée | Écran, prestataire de paiement | Date de fin : réussi | BLOCKED_BY_DEPENDENCY |
+
+## Réglages
+
+- Fichiers : `backend/app/modules/settings/`, `backend/app/platform_settings.py`, `frontend/src/lib/SettingsForm.tsx`. Base : `core.setting_*`. API : `/settings` pour le Pilote, `/tenants/{id}/settings`
+- Droits : opérateur CNG, ou `tenant.manage` pour l'entreprise
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Réglages de la plateforme | Limites de l'API, taille des fichiers, serveur d'e-mails avec un essai d'envoi. Le mot de passe reste sur le serveur | Stockage, conservation des données | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Réglages de chaque entreprise | Partage, validation des commandes, justificatifs, délais des rappels, durée des clés. Sans choix, la valeur de CNG s'applique | Modèles d'e-mail, étapes de validation, étapes du CRM | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 
 ## Membres et rôles
 
@@ -142,12 +153,15 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
 | Identifiant unique et immuable, rangement par entreprise, société et module | Fait | | API : réussi | VERIFIED_OPERATIONAL |
-| Ajout, versions, téléchargement, archivage, restauration | Fait, 25 Mo au maximum | Aperçu, suppression définitive | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Ajout, versions, téléchargement, archivage, restauration | Fait, taille réglable jusqu'à 25 Mo | Aperçu, suppression définitive | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | Isolation, droits par module, confidentialité | Fait | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrôle du type réel et de l'empreinte du fichier | Fait à l'envoi et à la lecture | Antivirus | API : réussi | PARTIALLY_IMPLEMENTED |
 | Contrôle d'intégrité (absent, altéré, envoi inachevé) | API | Écran, exécution planifiée | API : réussi | PARTIALLY_IMPLEMENTED |
+| Partage avec un collègue, en consultation ou en modification | Fait, même sans droit sur le module. La personne reçoit une notification et un e-mail avec le lien. Modifier veut dire ajouter une version | Partage avec un service entier, modification du fichier à l'écran | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Commentaires et validation | Fait, avec une licence par personne. La validation porte sur une version | Étapes successives, commentaires placés sur la page, signature électronique | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Partage en lecture avec un invité sans compte | Lien personnel par e-mail ou à copier, durée limitée, code facultatif, pages marquées au nom de l'invité, téléchargement au choix, retrait immédiat | Affichage de Word et Excel à l'écran | Navigateur et API : réussi. Aucun fournisseur d'e-mails réel branché | PARTIALLY_IMPLEMENTED |
 | Fournisseurs de stockage | Supabase Storage, dossier ou partage réseau monté | S3, Azure Blob, réglage par le Pilote | Les deux premiers : réussi | PARTIALLY_IMPLEMENTED |
-| Types, durées de conservation, liens temporaires, sauvegarde | Table des types | Tout le reste | Aucun | NOT_IMPLEMENTED |
+| Types, durées de conservation, sauvegarde | Table des types | Tout le reste | Aucun | NOT_IMPLEMENTED |
 
 ## Lecture automatique (OCR)
 
@@ -188,7 +202,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
 | Fournisseurs, IBAN contrôlé, changement d'IBAN tracé | Fait | Évaluation, contacts multiples | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Commande, validation par une autre personne, envoi, annulation, clôture | Fait | Seuils de validation, PDF et e-mail au fournisseur, demandes d'achat | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Commande, validation par une autre personne à partir d'un montant réglable, envoi, annulation, clôture | Fait | Plusieurs niveaux de validation, PDF et e-mail au fournisseur, demandes d'achat | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Réception partielle ou totale, entrée en stock automatique | Fait | Retours fournisseur | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Factures fournisseurs, fichier, écart entre facturé et reçu, validation, paiement constaté | Fait | Avoirs, paiements partiels, écritures comptables | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Stock par entrepôt, coût moyen pondéré, seuils, inventaire, transferts | Fait. Le stock ne peut pas devenir négatif, même avec des sorties simultanées | Lots, numéros de série, réservations, sortie automatique à la vente | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
@@ -264,7 +278,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
 | Demandes à valider et réponses | Fait pour les congés, le temps, les frais, les commandes, les factures fournisseurs, les tâches et les activités | Workflows configurables, délégation pendant une absence | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Rappels de dates | Fait : factures en retard, factures à payer, fins de contrat et d'essai, tâches, activités | Délais réglables, stock bas | API : réussi | PARTIALLY_IMPLEMENTED |
+| Rappels de dates | Fait : factures en retard, factures à payer, fins de contrat et d'essai, tâches, activités. Délais réglables | Stock bas | API : réussi | PARTIALLY_IMPLEMENTED |
 | E-mail pour ce qui n'est pas lu | Fait, un seul message par personne, cinq essais, chacun peut le couper | Modèles, plusieurs fournisseurs, suivi des rejets, webhooks | Vrai envoi vers une boîte de test locale : réussi. Aucun fournisseur réel branché | IMPLEMENTED_NEEDS_TESTING |
 
 ## Modules où seules les tables existent

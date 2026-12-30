@@ -2,8 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app import limits, usage
-from app.config import get_settings
+from app import limits, platform_settings, usage
 
 from .conftest import CUSTOMER, Api, add_membership, execute
 
@@ -129,7 +128,7 @@ def test_usage_is_counted_by_company_without_identifiers(boss, company, platform
 
 
 def test_too_many_requests_are_refused(boss, monkeypatch):
-    monkeypatch.setattr(get_settings(), "requests_per_minute", 2)
+    monkeypatch.setattr(platform_settings, "load", lambda sb: {"api.requests_per_minute": 2})
     limits._counts.clear()
     answers = [boss.http.get("/api/v1/me") for _ in range(6)]  # the minute can change once on the way
     refused = [a for a in answers if a.status_code == 429]

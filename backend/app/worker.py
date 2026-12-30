@@ -5,7 +5,7 @@ import subprocess
 import threading
 import time
 
-from . import mail
+from . import mail, platform_settings
 from .config import get_settings
 from .modules.documents.reading import Unreadable, read
 from .modules.documents.service import fetch
@@ -37,14 +37,14 @@ def read_next(sb) -> bool:
     return True
 
 
-def send_next(sb, settings, delay_minutes: int = 5) -> bool:
+def send_next(sb, settings: dict) -> bool:
     """Sends one person what they have not read. False when there is nothing to send."""
     db = sb.schema("core")
-    found = db.rpc("claim_email", {"p_delay_minutes": delay_minutes}).execute().data
+    found = db.rpc("claim_email", {"p_delay_minutes": settings["mail.delay_minutes"]}).execute().data
     if not found:
         return False
     try:
-        mail.send(settings, found["email"], *mail.notification(found["items"], settings.app_url))
+        mail.send(settings, found["email"], *mail.notification(found["items"], get_settings().app_url))
         sent = True
     except Exception:  # tried again later, five times
         log.exception("An e-mail was not sent")
@@ -60,20 +60,19 @@ def main() -> None:
     settings = get_settings()
     if not settings.configured:
         raise SystemExit("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.")
-    if settings.smtp_host and not settings.smtp_from:
-        raise SystemExit("SMTP_FROM is required with SMTP_HOST.")
     sb = create_client(settings.supabase_url, settings.supabase_service_role_key)
     stop = threading.Event()
     for name in (signal.SIGTERM, signal.SIGINT):
         signal.signal(name, lambda *_: stop.set())  # the current document is finished first
-    log.info("Worker started%s", "" if settings.smtp_host else ", without e-mail: SMTP_HOST is empty")
+    log.info("Worker started")
     next_reminders = 0.0
     while not stop.is_set():
         try:
             if time.monotonic() >= next_reminders:
                 next_reminders = time.monotonic() + REMINDERS
                 sb.schema("core").rpc("run_reminders", {}).execute()
-            busy = bool(settings.smtp_host) and send_next(sb, settings)
+            chosen = platform_settings.load(sb)
+            busy = chosen["mail.enabled"] and send_next(sb, chosen)
             busy = read_next(sb) or busy
         except Exception:  # database unreachable: the job will be taken again
             log.exception("Worker error")

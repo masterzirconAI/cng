@@ -1,15 +1,18 @@
 import type { Session as AuthSession } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { api, message, type Me } from "./lib/api";
+import { link } from "./lib/link";
 import { mustSetPassword, supabase } from "./lib/supabase";
 import { AboutApi } from "./pages/AboutApi";
 import { Login, SetPassword } from "./pages/Auth";
 import { Platform } from "./pages/Platform";
+import { Shared } from "./pages/Shared";
 import { Workspace } from "./pages/Workspace";
 
 const PLATFORM = "platform";
 
 export default function App() {
+  if (window.location.pathname === "/shared") return <Shared />;
   return window.location.pathname === "/about-api" ? <AboutApi /> : <Session />;
 }
 
@@ -36,7 +39,7 @@ function Session() {
 function Shell() {
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState("");
-  const [chosen, setChosen] = useState("");
+  const [chosen, setChosen] = useState(link.company);
 
   const reload = () => { api<Me>("/api/v1/me").then(setMe).catch((e) => setError(message(e))); };
   useEffect(reload, []);
@@ -46,7 +49,8 @@ function Shell() {
     ...(me?.is_operator ? [{ id: PLATFORM, name: "Administration" }] : []),
     ...companies.map((m) => ({ id: m.tenant.id, name: m.tenant.legal_name })),
   ];
-  const current = chosen || spaces[0]?.id;
+  const lost = !!me && !!chosen && !spaces.some((s) => s.id === chosen); // a link for another account
+  const current = (!lost && chosen) || spaces[0]?.id;
   const membership = companies.find((m) => m.tenant.id === current);
 
   return (
@@ -67,6 +71,7 @@ function Shell() {
       </aside>
       <section className="content">
         {error && <div className="error banner" role="alert">{error}</div>}
+        {lost && <div className="notice banner">Ce lien concerne une entreprise à laquelle ce compte n'a pas accès.</div>}
         {!me && !error && <p>Chargement…</p>}
         {me && !spaces.length && <p>Aucune entreprise active n'est associée à ce compte. Contactez votre administrateur.</p>}
         {current === PLATFORM && me && <Platform />}

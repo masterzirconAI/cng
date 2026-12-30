@@ -8,9 +8,9 @@ from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFil
 
 from ...auth import Supabase
 from ...tenants import Access, call, require, require_feature
-from ..documents.files import MAX_SIZE, identify
+from ..documents.files import identify
 from ..documents.reading import Unreadable, ibans, read, sirens
-from ..documents.service import send, store
+from ..documents.service import read_upload, send, store
 from ..people.schemas import Decision
 from .schemas import Order, OrderAction, Receipt, Supplier, SupplierInvoice, SupplierPayment
 
@@ -103,7 +103,7 @@ def create_invoice(tenant_id: UUID, payload: SupplierInvoice, buyer: Buyer, sb: 
 @router.post("/supplier-invoices/read")
 def read_invoice(tenant_id: UUID, buyer: Buyer, sb: Supabase, file: Annotated[UploadFile, File()]):
     """Reads an invoice to fill in the form: nothing is recorded. The supplier is recognised by its SIREN or IBAN."""
-    content = file.file.read(MAX_SIZE + 1)
+    content = read_upload(sb, file)
     _, mime_type = identify((file.filename or "")[-200:], content)
     try:
         found = read(content, mime_type, max_pages=3, timeout=30)
