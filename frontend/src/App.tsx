@@ -37,9 +37,9 @@ function Shell() {
     api<Me>("/v1/me").then(setMe).catch((e) => setError(message(e)));
   }, []);
 
-  const companies = me?.memberships.filter((m) => m.membership_status === "active" && m.tenant.status === "active") ?? [];
+  const companies = me?.memberships.filter((m) => m.membership_status === "active" && ["trial", "active"].includes(m.tenant.status)) ?? [];
   const spaces = [
-    ...(me?.platform_role ? [{ id: PLATFORM, name: "Administration" }] : []),
+    ...(me?.is_operator ? [{ id: PLATFORM, name: "Administration" }] : []),
     ...companies.map((m) => ({ id: m.tenant.id, name: m.tenant.legal_name })),
   ];
   const current = chosen || spaces[0]?.id;
@@ -64,7 +64,7 @@ function Shell() {
         {error && <div className="error banner" role="alert">{error}</div>}
         {!me && !error && <p>Chargement…</p>}
         {me && !spaces.length && <p>Aucune entreprise active n'est associée à ce compte. Contactez votre administrateur.</p>}
-        {current === PLATFORM && me && <Platform canWrite={me.platform_role === "pilot_admin"} />}
+        {current === PLATFORM && me && <Platform />}
         {membership && <Workspace key={membership.tenant.id} membership={membership} />}
       </section>
     </main>

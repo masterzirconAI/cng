@@ -3,11 +3,11 @@ import { supabase } from "./supabase";
 const baseUrl = (import.meta.env.VITE_API_URL as string | undefined) || "http://localhost:8000";
 
 export type Tenant = { id: string; legal_name: string; slug: string; status: string; country_code: string };
-export type Role = "tenant_admin" | "manager" | "employee" | "finance" | "hr";
-export type Membership = { tenant: Tenant; role: Role; membership_status: "invited" | "active" | "suspended" };
+export type Role = "platform_admin" | "tenant_admin" | "manager" | "accountant" | "hr_manager" | "employee" | "tenant_user";
+export type Membership = { tenant: Tenant; role: Role; membership_status: "invited" | "active" | "suspended" | "revoked" };
 export type Me = {
   user: { id: string; email: string | null };
-  platform_role: "pilot_admin" | "pilot_support" | "pilot_auditor" | null;
+  is_operator: boolean;
   memberships: Membership[];
 };
 

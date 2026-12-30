@@ -2,9 +2,12 @@
 
 1. **Un backend modulaire.** Une application FastAPI avec des modules, au lieu de cinq microservices. Un module ne sera séparé que si un besoin réel apparaît.
 2. **Une application React.** Les rôles décident de ce qui est affiché. Le backend et la base décident de ce qui est autorisé.
-3. **Multi-entreprise.** Une base Supabase, un `tenant_id` sur chaque table métier, et la RLS basée sur `public.has_tenant_role(tenant_id, rôles)`. Un utilisateur peut appartenir à plusieurs entreprises.
+3. **Multi-entreprise.** Une base Supabase, un `tenant_id` sur chaque table métier, et la RLS basée sur `private.has_tenant_role(tenant_id, rôles)`. Un utilisateur peut appartenir à plusieurs entreprises.
 4. **Écritures par le backend.** Le navigateur n'a aucun droit d'écriture sur la base.
 5. **Journal d'audit en ajout seul.** Même le backend ne peut ni modifier ni supprimer un événement.
 6. **Secrets.** La clé `service_role` reste dans l'environnement du backend, jamais dans le navigateur ni dans Git.
 7. **Règles de facturation dans la base.** Numérotation sans trou, documents émis figés, plafond des avoirs et des paiements sont garantis par PostgreSQL, y compris en cas d'accès simultanés.
 8. **Copies figées.** Une facture émise garde sa propre copie des informations du vendeur et du client. Le PDF est produit uniquement à partir d'elle.
+9. **Base existante conservée.** Les six premières migrations sont la copie exacte de celles du projet Supabase « Confluence NEWAI Governance ». Les suivantes s'y ajoutent.
+10. **Une seule facturation.** Elle vit dans `billing`. Les tables vides `finance.customers`, `finance.invoices`, `finance.invoice_lines` et `finance.payments` sont fermées au navigateur, car elles permettaient de modifier une facture émise.
+11. **Un module à la fois.** Un schéma (`hr`, `inventory`, etc.) n'est exposé par l'API qu'une fois ses droits revus et testés.

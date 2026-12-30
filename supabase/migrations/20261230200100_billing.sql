@@ -4,7 +4,7 @@
 create schema if not exists billing;
 
 create table billing.company_profiles (
-  tenant_id uuid primary key references pilot.tenants(id) on delete restrict,
+  tenant_id uuid primary key references platform.tenants(id) on delete restrict,
   legal_name text not null check (length(trim(legal_name)) >= 2),
   legal_form text not null default '',
   share_capital text not null default '',
@@ -29,7 +29,7 @@ create table billing.company_profiles (
 
 create table billing.customers (
   id uuid primary key default gen_random_uuid(),
-  tenant_id uuid not null references pilot.tenants(id) on delete restrict,
+  tenant_id uuid not null references platform.tenants(id) on delete restrict,
   kind text not null default 'company' check (kind in ('company', 'individual')),
   name text not null check (trim(name) <> ''),
   email text not null default '',
@@ -50,7 +50,7 @@ create table billing.customers (
 
 create table billing.products (
   id uuid primary key default gen_random_uuid(),
-  tenant_id uuid not null references pilot.tenants(id) on delete restrict,
+  tenant_id uuid not null references platform.tenants(id) on delete restrict,
   name text not null check (trim(name) <> ''),
   item_kind text not null default 'service' check (item_kind in ('goods', 'service')),
   unit text not null default 'unité',
@@ -63,7 +63,7 @@ create table billing.products (
 create index on billing.products (tenant_id);
 
 create table billing.counters (
-  tenant_id uuid not null references pilot.tenants(id) on delete restrict,
+  tenant_id uuid not null references platform.tenants(id) on delete restrict,
   kind text not null,
   year integer not null,
   last_number integer not null,
@@ -72,7 +72,7 @@ create table billing.counters (
 
 create table billing.documents (
   id uuid primary key default gen_random_uuid(),
-  tenant_id uuid not null references pilot.tenants(id) on delete restrict,
+  tenant_id uuid not null references platform.tenants(id) on delete restrict,
   kind text not null check (kind in ('quote', 'invoice', 'credit_note')),
   status text not null default 'draft' check (status in ('draft', 'issued', 'accepted', 'refused')),
   number text,
@@ -231,9 +231,9 @@ $$;
 create function billing.check_writer(p_tenant uuid, p_actor uuid) returns void
 language plpgsql stable set search_path = '' as $$
 begin
-  if not exists (select 1 from iam.tenant_memberships m join pilot.tenants t on t.id = m.tenant_id
-      where m.tenant_id = p_tenant and m.user_id = p_actor and m.status = 'active' and t.status = 'active'
-        and m.role in ('tenant_admin', 'finance')) then
+  if not exists (select 1 from iam.tenant_memberships m join platform.tenants t on t.id = m.tenant_id
+      where m.tenant_id = p_tenant and m.user_id = p_actor and m.status = 'active' and t.status in ('trial', 'active')
+        and m.role_code in ('tenant_admin', 'platform_admin', 'accountant')) then
     raise exception 'not_authorized' using errcode = '42501';
   end if;
 end $$;
@@ -474,7 +474,7 @@ do $$ declare t text; begin
   foreach t in array array['company_profiles', 'customers', 'products', 'documents', 'document_lines', 'payments'] loop
     execute format('alter table billing.%I enable row level security', t);
     execute format($p$create policy billing_read on billing.%I for select to authenticated
-      using (public.has_tenant_role(tenant_id, array['tenant_admin', 'finance', 'manager']))$p$, t);
+      using (private.has_tenant_role(tenant_id, array['tenant_admin', 'platform_admin', 'accountant', 'manager']))$p$, t);
   end loop;
 end $$;
 alter table billing.counters enable row level security;

@@ -1,18 +1,20 @@
 """Billing scenarios against a running Supabase (`supabase start`), never a production project.
 
-Needs SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY.
+Needs SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY and TEST_DATABASE_URL (same project).
 """
 import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from uuid import uuid4
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from supabase import create_client
 
 URL, ANON, SERVICE = (os.getenv(f"SUPABASE_{k}") for k in ("URL", "ANON_KEY", "SERVICE_ROLE_KEY"))
-pytestmark = pytest.mark.skipif(not (URL and ANON and SERVICE), reason="Supabase is not configured")
+DATABASE = os.getenv("TEST_DATABASE_URL")
+pytestmark = pytest.mark.skipif(not (DATABASE and URL and ANON and SERVICE), reason="Supabase is not configured")
 
 from app.main import app  # noqa: E402
 
@@ -61,21 +63,22 @@ def sign_up(admin):
 
 
 @pytest.fixture(scope="module")
-def platform(admin, sign_up):
+def platform(sign_up):
     user, token = sign_up()
-    admin.schema("pilot").table("platform_operators").insert({"user_id": user, "role": "pilot_admin"}).execute()
+    with psycopg.connect(DATABASE) as db:
+        db.execute("insert into platform.pilot_operators (user_id) values (%s)", [user])
     return Api(token)
 
 
 @pytest.fixture
 def company(admin, sign_up, platform):
     """A new company; returns a function giving API access with a role."""
-    tenant = platform("POST", "/tenants", {"legal_name": "Exemple SAS", "slug": f"t-{uuid4().hex}", "package_code": "starter"})["id"]
+    tenant = platform("POST", "/tenants", {"legal_name": "Exemple SAS", "slug": f"t-{uuid4().hex}", "package_code": "STARTER"})["id"]
 
     def member(role):
         user, token = sign_up()
         admin.schema("iam").table("tenant_memberships").insert(
-            {"tenant_id": tenant, "user_id": user, "role": role, "status": "active"}).execute()
+            {"tenant_id": tenant, "user_id": user, "role_code": role, "status": "active"}).execute()
         return Api(token, tenant)
     member.tenant = tenant
     return member
@@ -205,7 +208,7 @@ def test_concurrent_payments_cannot_exceed_the_balance(api, customer):
 
 def test_roles(company, api, customer):
     doc = api.document(customer)
-    for role, read, write in (("finance", 200, 201), ("manager", 200, 403), ("employee", 403, 403), ("hr", 403, 403)):
+    for role, read, write in (("accountant", 200, 201), ("manager", 200, 403), ("employee", 403, 403), ("hr_manager", 403, 403)):
         member = company(role)
         for path in ("/profile", "/customers", "/products", "/dashboard", f"/documents/{doc}", "/documents?kind=invoice"):
             member("GET", path, status=read)
@@ -217,8 +220,8 @@ def test_roles(company, api, customer):
 def test_companies_are_isolated(api, customer, admin, sign_up, platform):
     doc = api.issued(customer)
     user, token = sign_up()
-    other = platform("POST", "/tenants", {"legal_name": "Autre", "slug": f"t-{uuid4().hex}", "package_code": "starter"})["id"]
-    admin.schema("iam").table("tenant_memberships").insert({"tenant_id": other, "user_id": user, "role": "tenant_admin", "status": "active"}).execute()
+    other = platform("POST", "/tenants", {"legal_name": "Autre", "slug": f"t-{uuid4().hex}", "package_code": "STARTER"})["id"]
+    admin.schema("iam").table("tenant_memberships").insert({"tenant_id": other, "user_id": user, "role_code": "tenant_admin", "status": "active"}).execute()
     stranger = Api(token, other)
     stranger("GET", f"/documents/{doc}", status=404)
     stranger("POST", f"/documents/{doc}/payments", {"amount": 1, "paid_on": "2026-01-01"}, status=404)

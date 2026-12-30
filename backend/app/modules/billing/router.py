@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
-from ...auth import CurrentUser, Supabase, User, UserDb
+from ...auth import OPEN_TENANT, CurrentUser, Supabase, User, UserDb
 from .pdf import render_document
 from .schemas import (
     CompanyProfile, Customer, DocumentCreate, DocumentUpdate, Payment, Product, QuoteAnswer,
@@ -17,20 +17,20 @@ router = APIRouter(prefix="/v1/tenants/{tenant_id}/billing", tags=["billing"])
 # Reads use the caller's own rights (RLS). Writes use the service role, after these checks.
 def _role(tenant_id: UUID, user: User, sb: Supabase) -> str | None:
     rows = (
-        sb.schema("iam").table("tenant_memberships").select("role")
+        sb.schema("iam").table("tenant_memberships").select("role_code")
         .eq("tenant_id", str(tenant_id)).eq("user_id", user.id).eq("status", "active").limit(1).execute().data
     )
-    active = sb.schema("pilot").table("tenants").select("id").eq("id", str(tenant_id)).eq("status", "active").execute().data
-    return rows[0]["role"] if rows and active else None
+    active = sb.schema("platform").table("tenants").select("id").eq("id", str(tenant_id)).in_("status", OPEN_TENANT).execute().data
+    return rows[0]["role_code"] if rows and active else None
 
 
 def require_reader(role: Annotated[str | None, Depends(_role)]) -> None:
-    if role not in ("tenant_admin", "finance", "manager"):
+    if role not in ("tenant_admin", "platform_admin", "accountant", "manager"):
         raise HTTPException(403, "Accès refusé.")
 
 
 def require_writer(role: Annotated[str | None, Depends(_role)], user: User) -> CurrentUser:
-    if role not in ("tenant_admin", "finance"):
+    if role not in ("tenant_admin", "platform_admin", "accountant"):
         raise HTTPException(403, "Accès refusé.")
     return user
 

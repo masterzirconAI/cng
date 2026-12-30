@@ -14,7 +14,7 @@ export function Workspace({ membership }: { membership: Membership }) {
   const [visit, setVisit] = useState(0); // clicking a tab again returns to its list
   const { tenant, role } = membership;
   const base = `/v1/tenants/${tenant.id}/billing`;
-  const canWrite = role === "tenant_admin" || role === "finance";
+  const canWrite = ["tenant_admin", "platform_admin", "accountant"].includes(role);
 
   if (!canWrite && role !== "manager") {
     return <><h1>{tenant.legal_name}</h1><p>Votre rôle ne donne pas accès à la facturation.</p></>;

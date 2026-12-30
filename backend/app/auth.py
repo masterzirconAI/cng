@@ -12,6 +12,10 @@ from supabase import AuthApiError, Client, create_client
 from .config import get_settings
 
 
+# Company statuses that give access to the application (same rule as in the database).
+OPEN_TENANT = ("trial", "active")
+
+
 @dataclass(frozen=True)
 class CurrentUser:
     id: str
@@ -53,28 +57,20 @@ def current_user(token: Annotated[str, Depends(bearer_token)], sb: Supabase) -> 
 User = Annotated[CurrentUser, Depends(current_user)]
 
 
-def platform_role(sb: Client, user_id: str) -> str | None:
-    rows = (
-        sb.schema("pilot").table("platform_operators").select("role")
+def is_operator(sb: Client, user_id: str) -> bool:
+    return bool(
+        sb.schema("platform").table("pilot_operators").select("user_id")
         .eq("user_id", user_id).eq("is_active", True).limit(1).execute().data
     )
-    return rows[0]["role"] if rows else None
 
 
 def require_operator(user: User, sb: Supabase) -> CurrentUser:
-    if platform_role(sb, user.id) is None:
+    if not is_operator(sb, user.id):
         raise HTTPException(403, "Pilot operator access required")
     return user
 
 
-def require_platform_admin(user: User, sb: Supabase) -> CurrentUser:
-    if platform_role(sb, user.id) != "pilot_admin":
-        raise HTTPException(403, "Pilot administrator access required")
-    return user
-
-
 Operator = Annotated[CurrentUser, Depends(require_operator)]
-PlatformAdmin = Annotated[CurrentUser, Depends(require_platform_admin)]
 
 
 def get_user_db(

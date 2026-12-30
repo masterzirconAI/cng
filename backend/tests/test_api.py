@@ -8,7 +8,7 @@ from app.auth import get_supabase
 from app.main import app
 
 TENANT = "00000000-0000-0000-0000-000000000001"
-NEW_TENANT = {"legal_name": "Exemple SAS", "slug": "exemple-sas", "package_code": "starter"}
+NEW_TENANT = {"legal_name": "Exemple SAS", "slug": "exemple-sas", "package_code": "STARTER"}
 
 
 class Query:
@@ -53,7 +53,7 @@ class FakeSupabase:
             raise AuthApiError("bad token", 403, "bad_jwt")
         return SimpleNamespace(user=SimpleNamespace(id="u1", email="u1@example.fr"))
 
-    def schema(self, name): return SimpleNamespace(table=lambda t: Query(self, f"{name}.{t}"))
+    def schema(self, name): return SimpleNamespace(table=lambda t: Query(self, f"{name}.{t}"), rpc=self.rpc)
 
     def rpc(self, *_):
         def execute():
@@ -76,8 +76,8 @@ def client(sb):
     return TestClient(app, headers={"Authorization": "Bearer good"})
 
 
-def operator(sb, role, active=True):
-    sb.tables["pilot.platform_operators"] = [{"user_id": "u1", "role": role, "is_active": active}]
+def operator(sb, active=True):
+    sb.tables["platform.pilot_operators"] = [{"user_id": "u1", "is_active": active}]
 
 
 def test_health():
@@ -97,47 +97,41 @@ def test_auth_outage_is_not_reported_as_invalid_session(sb, client):
 
 def test_me_lists_companies_and_platform_role(sb, client):
     sb.tables["iam.tenant_memberships"] = [
-        {"user_id": "u1", "tenant_id": TENANT, "role": "finance", "status": "active"},
-        {"user_id": "someone-else", "tenant_id": "other", "role": "finance", "status": "active"},
+        {"user_id": "u1", "tenant_id": TENANT, "role_code": "accountant", "status": "active"},
+        {"user_id": "someone-else", "tenant_id": "other", "role_code": "accountant", "status": "active"},
     ]
-    sb.tables["pilot.tenants"] = [{"id": TENANT, "legal_name": "A"}, {"id": "other", "legal_name": "B"}]
+    sb.tables["platform.tenants"] = [{"id": TENANT, "legal_name": "A"}, {"id": "other", "legal_name": "B"}]
     body = client.get("/v1/me").json()
-    assert body["platform_role"] is None
-    assert [(m["tenant"]["legal_name"], m["role"]) for m in body["memberships"]] == [("A", "finance")]
+    assert body["is_operator"] is False
+    assert [(m["tenant"]["legal_name"], m["role"]) for m in body["memberships"]] == [("A", "accountant")]
 
 
-@pytest.mark.parametrize("role,active,read,write", [
-    (None, True, 403, 403),
-    ("pilot_admin", False, 403, 403),
-    ("pilot_support", True, 200, 403),
-    ("pilot_auditor", True, 200, 403),
-    ("pilot_admin", True, 200, 201),
-])
-def test_platform_permissions(sb, client, role, active, read, write):
-    if role:
-        operator(sb, role, active)
+@pytest.mark.parametrize("active,read,write", [(None, 403, 403), (False, 403, 403), (True, 200, 201)])
+def test_platform_permissions(sb, client, active, read, write):
+    if active is not None:
+        operator(sb, active)
     assert client.get("/v1/tenants").status_code == read
     assert client.post("/v1/tenants", json=NEW_TENANT).status_code == write
 
 
 @pytest.mark.parametrize("code,status", [("23505", 409), ("42501", 403), ("22023", 422)])
 def test_create_tenant_maps_database_errors(sb, client, code, status):
-    operator(sb, "pilot_admin")
+    operator(sb)
     sb.rpc_error = code
     assert client.post("/v1/tenants", json=NEW_TENANT).status_code == status
 
 
 @pytest.mark.parametrize("change", [{"slug": "Pas Valide"}, {"country_code": "12"}, {"package_code": "gold"}])
 def test_create_tenant_rejects_invalid_input(sb, client, change):
-    operator(sb, "pilot_admin")
+    operator(sb)
     assert client.post("/v1/tenants", json=NEW_TENANT | change).status_code == 422
 
 
 def test_invite_admin_records_membership_and_audit(sb, client):
-    operator(sb, "pilot_admin")
+    operator(sb)
     url = f"/v1/tenants/{TENANT}/invite-admin"
     assert client.post(url, json={"email": "a@example.fr"}).status_code == 404
-    sb.tables["pilot.tenants"] = [{"id": TENANT, "status": "active"}]
+    sb.tables["platform.tenants"] = [{"id": TENANT, "status": "active"}]
     assert client.post(url, json={"email": "pas-un-email"}).status_code == 422
     assert client.post(url, json={"email": "a@example.fr"}).status_code == 202
     assert [name for name, _ in sb.written] == ["iam.tenant_memberships", "audit.events"]

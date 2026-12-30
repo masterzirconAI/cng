@@ -17,7 +17,7 @@ pytestmark = pytest.mark.skipif(not URL, reason="TEST_DATABASE_URL is not set")
 
 MIGRATIONS = Path(__file__).parents[3] / "supabase" / "migrations"
 A, B = str(uuid4()), str(uuid4())
-USERS = {n: str(uuid4()) for n in ("admin_a", "employee_a", "suspended_a", "admin_b", "both", "operator", "support", "nobody")}
+USERS = {n: str(uuid4()) for n in ("admin_a", "employee_a", "suspended_a", "admin_b", "both", "operator", "nobody")}
 
 
 @pytest.fixture(scope="module")
@@ -40,17 +40,17 @@ def seed(db):
     for user in USERS.values():
         db.execute("insert into auth.users values (%s)", [user])
     for tenant, slug in ((A, "a"), (B, "b")):
-        db.execute("insert into pilot.tenants (id, legal_name, slug, status) values (%s, %s, %s, 'active')", [tenant, slug, slug])
-        db.execute("insert into configuration.tenant_settings (tenant_id) values (%s)", [tenant])
+        db.execute("insert into platform.tenants (id, legal_name, display_name, slug, status) values (%s, %s, %s, %s, 'active')", [tenant, slug, slug, slug])
+        db.execute("insert into platform.tenant_settings (tenant_id) values (%s)", [tenant])
         db.execute("insert into audit.events (tenant_id, action, resource_type) values (%s, 'x', 'y')", [tenant])
-        db.execute("insert into licensing.tenant_subscriptions (tenant_id, package_id) select %s, id from licensing.packages where code = 'starter'", [tenant])
+        db.execute("insert into licensing.subscriptions (tenant_id, package_id) select %s, id from licensing.packages where code = 'STARTER'", [tenant])
     for user, tenant, role, status in (
         ("admin_a", A, "tenant_admin", "active"), ("employee_a", A, "employee", "active"),
         ("suspended_a", A, "tenant_admin", "suspended"), ("admin_b", B, "tenant_admin", "active"),
-        ("both", A, "finance", "active"), ("both", B, "finance", "active"),
+        ("both", A, "accountant", "active"), ("both", B, "accountant", "active"),
     ):
-        db.execute("insert into iam.tenant_memberships (tenant_id, user_id, role, status) values (%s, %s, %s, %s)", [tenant, USERS[user], role, status])
-    db.execute("insert into pilot.platform_operators values (%s, 'pilot_admin'), (%s, 'pilot_support')", [USERS["operator"], USERS["support"]])
+        db.execute("insert into iam.tenant_memberships (tenant_id, user_id, role_code, status) values (%s, %s, %s, %s)", [tenant, USERS[user], role, status])
+    db.execute("insert into platform.pilot_operators (user_id) values (%s)", [USERS["operator"]])
 
 
 def as_user(db, user, query, params=None, role="authenticated"):
@@ -69,34 +69,37 @@ def visible(db, user, table, column="tenant_id"):
     ("admin_b", {B}, {B}), ("both", {A, B}, set()), ("nobody", set(), set()),
 ])
 def test_members_only_see_their_companies(conn, user, tenants, admin_of):
-    assert visible(conn, user, "pilot.tenants", "id") == tenants
-    assert visible(conn, user, "configuration.tenant_settings") == tenants
-    assert visible(conn, user, "licensing.tenant_subscriptions") == admin_of
+    assert visible(conn, user, "platform.tenants", "id") == tenants
+    assert visible(conn, user, "platform.tenant_settings") == tenants
+    assert visible(conn, user, "licensing.subscriptions") == tenants
     assert visible(conn, user, "audit.events") == admin_of
 
 
-def test_only_admins_see_colleagues(conn):
-    assert len(visible(conn, "admin_a", "iam.tenant_memberships", "user_id")) == 4
-    assert visible(conn, "employee_a", "iam.tenant_memberships", "user_id") == {USERS["employee_a"]}
+def test_members_only_see_their_own_membership(conn):
+    assert visible(conn, "admin_a", "iam.tenant_memberships", "user_id") == {USERS["admin_a"]}
 
 
-def test_operator_sees_all_tenants(conn):
-    assert visible(conn, "operator", "pilot.tenants", "id") == {A, B}
+def test_old_invoice_tables_are_closed_to_the_browser(conn):
+    for table in ("customers", "invoices", "invoice_lines", "payments"):
+        with pytest.raises(errors.InsufficientPrivilege):
+            as_user(conn, "admin_a", f"select id from finance.{table}")
 
 
 def test_suspended_tenant_loses_access(conn):
     with conn.transaction(force_rollback=True):
-        conn.execute("update pilot.tenants set status = 'suspended' where id = %s", [B])
+        conn.execute("update platform.tenants set status = 'suspended' where id = %s", [B])
         assert visible(conn, "admin_b", "audit.events") == set()
 
 
 @pytest.mark.parametrize("statement", [
-    "update iam.tenant_memberships set role = 'tenant_admin' returning id",
-    "insert into iam.tenant_memberships (tenant_id, user_id, role) select tenant_id, user_id, role from iam.tenant_memberships returning id",
+    "update iam.tenant_memberships set role_code = 'tenant_admin' returning id",
+    "insert into iam.tenant_memberships (tenant_id, user_id, role_code) select tenant_id, user_id, role_code from iam.tenant_memberships returning id",
     "delete from audit.events returning id",
+    "update platform.tenants set status = 'active' returning id",
+    "insert into platform.pilot_operators (user_id) select auth.uid() returning user_id",
     "update licensing.packages set max_users = 1 returning id",
 ])
-@pytest.mark.parametrize("user", ["employee_a", "admin_a", "support", "operator"])
+@pytest.mark.parametrize("user", ["employee_a", "admin_a", "operator"])
 def test_browser_users_cannot_write(conn, user, statement):
     with pytest.raises(errors.InsufficientPrivilege):
         as_user(conn, user, statement)
@@ -105,7 +108,7 @@ def test_browser_users_cannot_write(conn, user, statement):
 def test_every_table_has_rls(conn):
     rows = conn.execute("""select c.oid::regclass::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where c.relkind = 'r' and not c.relrowsecurity
-        and n.nspname in ('public', 'pilot', 'iam', 'licensing', 'configuration', 'audit', 'billing')""").fetchall()
+        and n.nspname in ('public', 'platform', 'iam', 'licensing', 'finance', 'audit', 'billing')""").fetchall()
     assert rows == []
 
 
@@ -116,22 +119,22 @@ def test_backend_can_write_but_not_rewrite_the_audit_log(conn):
             as_user(conn, "nobody", statement, role="service_role")
 
 
-CREATE = "select public.pilot_create_tenant(%s, 'Exemple SAS', 'exemple', 'starter')"
+CREATE = "select platform.create_tenant(%s, 'Exemple SAS', 'exemple', 'STARTER')"
 
 
 def test_only_the_backend_with_an_admin_creates_tenants(conn):
     assert as_user(conn, "nobody", CREATE, [USERS["operator"]], role="service_role")
-    for actor, role in (("operator", "authenticated"), ("support", "service_role"), ("admin_a", "service_role")):
+    for actor, role in (("operator", "authenticated"), ("admin_a", "service_role")):
         with pytest.raises(errors.InsufficientPrivilege):
             as_user(conn, actor, CREATE, [USERS[actor]], role=role)
 
 
 def test_email_confirmation_activates_the_invitation(conn):
     with conn.transaction(force_rollback=True):
-        conn.execute("insert into iam.tenant_memberships (tenant_id, user_id, role) values (%s, %s, 'tenant_admin')", [A, USERS["nobody"]])
-        assert visible(conn, "nobody", "pilot.tenants", "id") == set()
+        conn.execute("insert into iam.tenant_memberships (tenant_id, user_id, role_code, status) values (%s, %s, 'tenant_admin', 'invited')", [A, USERS["nobody"]])
+        assert visible(conn, "nobody", "platform.tenants", "id") == set()
         conn.execute("update auth.users set email_confirmed_at = now() where id = %s", [USERS["nobody"]])
-        assert visible(conn, "nobody", "pilot.tenants", "id") == {A}
+        assert visible(conn, "nobody", "platform.tenants", "id") == {A}
 
 
 def test_even_the_database_owner_cannot_change_an_issued_invoice(conn):

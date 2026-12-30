@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from ...auth import Supabase, User, platform_role
+from ...auth import Supabase, User, is_operator
 
 router = APIRouter(prefix="/v1", tags=["accounts"])
 
@@ -8,21 +8,21 @@ router = APIRouter(prefix="/v1", tags=["accounts"])
 @router.get("/me")
 def me(user: User, sb: Supabase):
     memberships = (
-        sb.schema("iam").table("tenant_memberships").select("tenant_id,role,status")
+        sb.schema("iam").table("tenant_memberships").select("tenant_id,role_code,status")
         .eq("user_id", user.id).order("created_at").execute().data
     )
     tenants = {}
     if memberships:
         rows = (
-            sb.schema("pilot").table("tenants").select("id,legal_name,slug,status,country_code")
+            sb.schema("platform").table("tenants").select("id,legal_name,slug,status,country_code")
             .in_("id", [m["tenant_id"] for m in memberships]).execute().data
         )
         tenants = {row["id"]: row for row in rows}
     return {
         "user": {"id": user.id, "email": user.email},
-        "platform_role": platform_role(sb, user.id),
+        "is_operator": is_operator(sb, user.id),
         "memberships": [
-            {"tenant": tenants[m["tenant_id"]], "role": m["role"], "membership_status": m["status"]}
+            {"tenant": tenants[m["tenant_id"]], "role": m["role_code"], "membership_status": m["status"]}
             for m in memberships if m["tenant_id"] in tenants
         ],
     }
