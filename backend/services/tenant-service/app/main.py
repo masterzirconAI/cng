@@ -59,7 +59,7 @@ def list_tenants(pilot: Pilot):
 def create_tenant(payload: TenantProvisionRequest, pilot: Pilot):
     try:
         result = pilot["supabase"].rpc("pilot_create_tenant", {
-            "p_legal_name": payload.legal_name.strip(), "p_slug": payload.slug,
+            "p_actor_id": pilot["id"], "p_legal_name": payload.legal_name.strip(), "p_slug": payload.slug,
             "p_package_code": payload.package_code, "p_country_code": payload.country_code.upper()
         }).execute()
         return {"id": result.data, "status": "active", "message": "Tenant created and package assigned"}
