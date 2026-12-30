@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000` et `20261230260000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000` et `20261230270000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -27,6 +27,7 @@ Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEM
 | Stock | `inventory` | PARTIALLY_IMPLEMENTED |
 | CRM | `crm` | PARTIALLY_IMPLEMENTED |
 | Projets | `projects` | PARTIALLY_IMPLEMENTED |
+| Rapports | celle du module lu | PARTIALLY_IMPLEMENTED |
 | Documents | `documents` | PARTIALLY_IMPLEMENTED |
 | OCR et recherche | `documents` | NOT_IMPLEMENTED (tables seules) |
 | Workflows | `workflows` | NOT_IMPLEMENTED (tables seules) |
@@ -55,7 +56,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 139 points d'accès, dont 137 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 142 points d'accès, dont 140 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré, suivi de consommation | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -212,6 +213,17 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Tâches et jalons, retards | Fait. Le responsable d'une tâche la fait avancer | Dépendances, diagramme de Gantt, notifications | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Temps passé, comparé au temps prévu | Fait, depuis les feuilles de temps validées | Coût du temps, achats et factures du projet, marge | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 
+## Rapports
+
+- Fichiers : `backend/app/modules/reports/`, `frontend/src/reports/`. Base : `reports.run`. API : `/reports`
+- Droits : ceux des données lues, par société
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Rapports finance, achats, stock, RH, CRM et projets | 11 rapports, par période et par société | Graphiques, rapports sur l'IA | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Export | CSV au format français | Excel natif, PDF, envoi planifié | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Rapports personnalisés | | Tout | Aucun | NOT_IMPLEMENTED |
+
 ## Modules où seules les tables existent
 
 Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de l'offre, l'audit et les tests. Aucun de ces schémas n'est exposé par l'API.
@@ -233,6 +245,5 @@ Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de 
 
 ## Priorités
 
-1. Rapports.
-2. OCR, puis agents IA et planificateur.
-3. Paie, puis durcissement.
+1. OCR, puis agents IA et planificateur.
+2. Paie, puis durcissement.
