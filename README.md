@@ -1,27 +1,39 @@
-# Confluence NEWAI Governance (CNG)
+# CNG
 
-Intelligent Enterprise Governance Platform — multi-tenant ERP foundation.
+Mini ERP multi-entreprise : Python (FastAPI), React et Supabase. En développement, pas prêt pour la production.
 
-## Sprint 0 scaffold
+- `backend/` : API FastAPI
+- `frontend/` : application React
+- `supabase/` : configuration et migrations SQL
+- `docs/` : décisions, feuille de route, premier administrateur
 
-This repository contains the initial monorepo foundation: three React/Vite portals (Pilot, Tenant, Employee), FastAPI service skeletons, Supabase configuration and core governance migration, Docker Compose, and GitHub Actions CI.
+## Démarrer en local
 
-## Repository structure
+Il faut Docker, la [CLI Supabase](https://supabase.com/docs/guides/local-development), Python 3.12+ et Node 22.12+.
 
-- `frontend/` — Pilot, Tenant and Employee React portals
-- `backend/services/` — FastAPI microservice starters
-- `database/supabase/` — Supabase config and SQL migrations
-- `docs/architecture/` — architecture decisions and roadmap
-- `infrastructure/` — infrastructure placeholder
+```bash
+supabase start            # base locale, applique les migrations et affiche les clés
 
-## Local development
+cd backend
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env      # y mettre la clé service_role
+uvicorn app.main:app --reload --port 8000
 
-See each frontend package and backend service for component-specific commands. Copy `.env.example` to `.env` and supply local development values. Never commit secrets.
+cd frontend               # dans un autre terminal
+npm ci
+cp .env.example .env.local  # y mettre la clé anon
+npm run dev
+```
 
-## Security status
+Créer ensuite le [premier administrateur](docs/runbooks/bootstrap-pilot-operator.md).
 
-This is a development scaffold, not production-ready. Tenant provisioning, full JWT verification, complete RBAC, production-grade RLS policies, integration tests and sensitive-action approval flows must be implemented and reviewed before production use.
+## Tests
 
-## Environment
+```bash
+cd backend && pytest                                                      # API
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:54322/postgres pytest   # API + isolation des données
+cd frontend && npm run build
+```
 
-No production deployment is configured or performed by this repository scaffold.
+Les tests de base créent puis suppriment une base temporaire. Ne pas les lancer sur un serveur de production.

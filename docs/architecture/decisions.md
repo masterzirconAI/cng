@@ -1,8 +1,8 @@
-# Architecture decisions
+# Décisions d'architecture
 
-1. **Multi-tenant:** one Supabase/PostgreSQL project initially, with tenant-scoped records and Row Level Security.
-2. **Service ownership:** each backend service owns its data and migrations; cross-domain interactions use APIs/events rather than direct table writes.
-3. **Portals:** Pilot administration, Tenant administration and Employee self-service are distinct React applications.
-4. **Security:** deny by default, verified identity, explicit tenant context, audit trails and human approval for sensitive actions.
-5. **Secrets:** environment variables locally and managed secret stores in hosted environments; never commit credentials.
-6. **Delivery:** CI validation first; no production deployment in Sprint 0.
+1. **Un backend modulaire.** Une application FastAPI avec des modules, au lieu de cinq microservices. Un module ne sera séparé que si un besoin réel apparaît.
+2. **Une application React.** Les rôles décident de ce qui est affiché. Le backend et la base décident de ce qui est autorisé.
+3. **Multi-entreprise.** Une base Supabase, un `tenant_id` sur chaque table métier, et la RLS basée sur `public.has_tenant_role(tenant_id, rôles)`. Un utilisateur peut appartenir à plusieurs entreprises.
+4. **Écritures par le backend.** Le navigateur n'a aucun droit d'écriture sur la base.
+5. **Journal d'audit en ajout seul.** Même le backend ne peut ni modifier ni supprimer un événement.
+6. **Secrets.** La clé `service_role` reste dans l'environnement du backend, jamais dans le navigateur ni dans Git.

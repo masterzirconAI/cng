@@ -1,15 +1,6 @@
-# Product roadmap
+# Feuille de route
 
-## Sprint 0 — foundation
-- Monorepo structure, three React portals, FastAPI service skeletons.
-- Supabase baseline schema, initial RLS policies and CI scaffold.
-
-## Sprint 1 — platform governance
-- Pilot identity and RBAC, tenant lifecycle, subscription/package configuration.
-- Secure tenant provisioning and audit events.
-
-## Sprint 2 — tenant administration
-- Tenant admin, invitations, membership lifecycle and access policies.
-
-## Subsequent sprints
-- HR/time/leave; finance/P2P; document intelligence and workflows; governed agent orchestration; observability, security verification and release hardening.
+1. **Fait :** base réparée, backend et frontend regroupés, connexion, entreprises, invitation, isolation testée.
+2. **Facturation v1 (France) :** clients, produits, TVA, devis, factures, avoirs, PDF, paiements, tableau de bord.
+3. **Facturation électronique :** raccordement à une plateforme agréée. Émission obligatoire pour les PME et micro-entreprises au 1er septembre 2027.
+4. **Ensuite :** relances, fournisseurs et dépenses, stock.

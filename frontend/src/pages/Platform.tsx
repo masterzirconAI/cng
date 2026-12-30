@@ -1,0 +1,113 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { api, message, type Tenant } from "../lib/api";
+
+type TenantRow = Tenant & { created_at: string };
+type Package = { id: string; code: string; name: string; max_users: number | null };
+
+const emptyTenant = { legal_name: "", slug: "", package_code: "starter", country_code: "FR" };
+
+export function Platform({ canWrite }: { canWrite: boolean }) {
+  const [tenants, setTenants] = useState<TenantRow[]>([]);
+  const [packages, setPackages] = useState<Package[]>([]);
+  const [form, setForm] = useState(emptyTenant);
+  const [invite, setInvite] = useState({ tenant: "", email: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  async function refresh() {
+    const [t, p] = await Promise.all([api<{ items: TenantRow[] }>("/v1/tenants"), api<{ items: Package[] }>("/v1/packages")]);
+    setTenants(t.items);
+    setPackages(p.items);
+  }
+
+  async function run(action: () => Promise<string>) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      setNotice(await action());
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    refresh().catch((e) => setError(message(e)));
+  }, []);
+
+  function createTenant(event: FormEvent) {
+    event.preventDefault();
+    run(async () => {
+      await api("/v1/tenants", form);
+      setForm(emptyTenant);
+      await refresh();
+      return "Entreprise créée.";
+    });
+  }
+
+  function sendInvite(event: FormEvent) {
+    event.preventDefault();
+    run(async () => {
+      await api(`/v1/tenants/${invite.tenant}/invite-admin`, { email: invite.email });
+      setInvite({ ...invite, email: "" });
+      return `Invitation envoyée à ${invite.email}.`;
+    });
+  }
+
+  return (
+    <>
+      <h1>Entreprises</h1>
+      <p className="muted">Création des entreprises clientes et invitation de leur administrateur.</p>
+      {error && <div className="error banner" role="alert">{error}</div>}
+      {notice && <div className="success banner" role="status">{notice}</div>}
+      {canWrite && (
+        <div className="work-grid">
+          <form className="panel" onSubmit={createTenant}>
+            <h2>Créer une entreprise</h2>
+            <label htmlFor="legal-name">Raison sociale</label>
+            <input id="legal-name" required minLength={2} value={form.legal_name} onChange={(e) => setForm({ ...form, legal_name: e.target.value })} />
+            <label htmlFor="slug">Identifiant (minuscules, chiffres et tirets)</label>
+            <input id="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value.toLowerCase() })} />
+            <label htmlFor="package">Offre</label>
+            <select id="package" value={form.package_code} onChange={(e) => setForm({ ...form, package_code: e.target.value })}>
+              {packages.map((p) => <option key={p.code} value={p.code}>{p.name} ({p.max_users ? `${p.max_users} utilisateurs` : "illimité"})</option>)}
+            </select>
+            <button disabled={busy || !packages.length}>Créer l'entreprise</button>
+          </form>
+          <form className="panel" onSubmit={sendInvite}>
+            <h2>Inviter l'administrateur</h2>
+            <label htmlFor="invite-tenant">Entreprise</label>
+            <select id="invite-tenant" required value={invite.tenant} onChange={(e) => setInvite({ ...invite, tenant: e.target.value })}>
+              <option value="">Sélectionner…</option>
+              {tenants.filter((t) => t.status === "active").map((t) => <option key={t.id} value={t.id}>{t.legal_name}</option>)}
+            </select>
+            <label htmlFor="invite-email">Email</label>
+            <input id="invite-email" type="email" required value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} />
+            <button disabled={busy}>Envoyer l'invitation</button>
+          </form>
+        </div>
+      )}
+      <section className="panel table-panel">
+        <h2>Entreprises enregistrées</h2>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Entreprise</th><th>Identifiant</th><th>Pays</th><th>Statut</th><th>Création</th></tr></thead>
+            <tbody>
+              {tenants.map((t) => (
+                <tr key={t.id}>
+                  <td>{t.legal_name}</td><td>{t.slug}</td><td>{t.country_code}</td>
+                  <td><span className="status">{t.status}</span></td>
+                  <td>{new Date(t.created_at).toLocaleDateString("fr-FR")}</td>
+                </tr>
+              ))}
+              {!tenants.length && <tr><td colSpan={5}>Aucune entreprise pour le moment.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
+  );
+}
