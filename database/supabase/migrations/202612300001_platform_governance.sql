@@ -63,4 +63,26 @@ end $$;
 revoke all on function public.pilot_create_tenant(uuid,text,text,text,char) from public, anon, authenticated;
 grant execute on function public.pilot_create_tenant(uuid,text,text,text,char) to service_role;
 
+-- Derive tenant context from the active membership, not a client-editable JWT claim.
+create or replace function public.current_tenant_id()
+returns uuid language sql stable security definer set search_path = '' as $
+ select m.tenant_id from iam.tenant_memberships m
+ where m.user_id=(select auth.uid()) and m.status='active'
+ order by m.created_at asc limit 1
+$;
+
+-- Activate invited memberships only after the invited user confirms their email.
+create or replace function public.activate_cng_membership_after_email_confirmation()
+returns trigger language plpgsql security definer set search_path = '' as $
+begin
+ if new.email_confirmed_at is not null and old.email_confirmed_at is null then
+   update iam.tenant_memberships set status='active'
+   where user_id=new.id and status='invited';
+ end if;
+ return new;
+end $;
+drop trigger if exists trg_cng_activate_membership on auth.users;
+create trigger trg_cng_activate_membership after update of email_confirmed_at on auth.users
+for each row execute function public.activate_cng_membership_after_email_confirmation();
+
 -- Invitation dispatch is delegated to Supabase Auth by the trusted backend.
