@@ -1,11 +1,4 @@
-"""Authentication boundary placeholder.
-
-Production implementation must validate Supabase JWT signatures, issuer, audience,
-expiry and trusted app_metadata. Never authorize from request-supplied tenant IDs.
+"""Authentication is delegated to Supabase Auth get_user(token), which validates the access token.
+Authorization is then checked against the server-side Pilot operator registry.
+The service-role key is read only from the server environment and is never returned to clients.
 """
-from fastapi import Header, HTTPException
-
-async def require_pilot_operator(authorization: str | None = Header(default=None)) -> dict:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Bearer token required")
-    raise HTTPException(status_code=501, detail="JWT verification is not configured; provisioning remains disabled")
