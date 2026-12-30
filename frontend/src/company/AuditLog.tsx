@@ -23,6 +23,8 @@ const ACTIONS: Record<string, string> = {
   "purchase_order.rejected": "Commande refusée", "purchase_order.ordered": "Commande passée", "purchase_order.received": "Livraison reçue",
   "purchase_order.cancelled": "Commande annulée", "purchase_order.closed": "Commande close", "supplier_invoice.saved": "Facture fournisseur enregistrée",
   "supplier_invoice.approved": "Facture fournisseur validée", "supplier_invoice.rejected": "Facture fournisseur refusée", "supplier_invoice.paid": "Facture fournisseur payée",
+  "account.saved": "Compte enregistré", "fiscal_year.created": "Exercice créé", "entries.posted": "Écritures validées", "period.locked": "Période verrouillée",
+  "fiscal_year.closed": "Exercice clos", "fec.exported": "FEC exporté",
   "quote.issued": "Devis émis", "quote.accepted": "Devis accepté", "quote.refused": "Devis refusé", "invoice.issued": "Facture émise",
   "credit_note.issued": "Avoir émis", "payment.added": "Paiement enregistré", "payment.voided": "Paiement annulé",
 };

@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import contract, http
 from .config import get_settings
+from .modules.accounting.router import router as accounting_router
 from .modules.accounts.router import router as accounts_router
 from .modules.billing.router import router as billing_router
 from .modules.documents.router import router as documents_router
@@ -14,14 +15,14 @@ from .modules.people.router import router as people_router
 from .modules.platform.router import router as platform_router
 from .modules.procurement.router import router as procurement_router
 
-app = FastAPI(title="CNG API", version="0.8.0")
+app = FastAPI(title="CNG API", version="0.9.0")
 http.install(app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in get_settings().cors_origins.split(",") if o.strip()],
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
-    expose_headers=["X-Request-ID"],
+    expose_headers=["X-Request-ID", "Content-Disposition"],
 )
 app.include_router(accounts_router)
 app.include_router(platform_router)
@@ -32,6 +33,7 @@ app.include_router(documents_router)
 app.include_router(people_router)
 app.include_router(procurement_router)
 app.include_router(inventory_router)
+app.include_router(accounting_router)
 
 contract.install(app)
 

@@ -104,3 +104,12 @@ a.nav{text-decoration:none;color:inherit}
 @media(max-width:1100px){.order-line{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:650px){.order-line{grid-template-columns:repeat(2,1fr)}}
 td .row-actions{flex-wrap:wrap;gap:4px 14px}
+.entry{border-top:1px solid #edf0f5;padding:12px 0 4px}
+.entry header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px}
+.entry td:nth-child(1){width:90px}.entry td:nth-child(3){width:60px}.entry td.num{width:120px}
+.entry-line{grid-template-columns:repeat(4,minmax(90px,1fr)) auto}
+.panel td input[type=checkbox]{width:auto}
+tfoot th{text-align:left}tfoot th.num{text-align:right}
+@media(max-width:650px){.entry-line{grid-template-columns:repeat(2,1fr)}}
+.panel>p,.panel .muted+.filters{margin-top:14px}
+.filters .entity-picker{margin:0;display:flex}.filters .entity-picker input{width:auto}

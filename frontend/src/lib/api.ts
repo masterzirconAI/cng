@@ -38,8 +38,11 @@ export async function api<T = void>(path: string, body?: unknown, method: Method
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
-export async function download(path: string, filename: string) {
-  const url = URL.createObjectURL(await (await send(path, "GET")).blob());
+/** Without a name, uses the one given by the server. */
+export async function download(path: string, name?: string) {
+  const response = await send(path, "GET");
+  const filename = name ?? /filename=([\w.-]+)/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "export";
+  const url = URL.createObjectURL(await response.blob());
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;

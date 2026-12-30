@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Accounting } from "../accounting/Accounting";
 import { Customers } from "../billing/Customers";
 import { Dashboard } from "../billing/Dashboard";
 import { Documents } from "../billing/Documents";
@@ -19,7 +20,7 @@ import { Suppliers } from "../purchasing/Suppliers";
 import { Stock } from "../stock/Stock";
 import type { Access, Membership } from "../lib/api";
 
-const BILLING = { dashboard: "Tableau de bord", invoices: "Factures", quotes: "Devis", customers: "Clients", products: "Produits", settings: "Paramètres" };
+const BILLING = { dashboard: "Tableau de bord", invoices: "Factures", quotes: "Devis", customers: "Clients", products: "Produits", accounting: "Comptabilité", settings: "Paramètres" };
 const PEOPLE = { employees: "Salariés", leave: "Congés", time: "Temps", expenses: "Notes de frais" };
 const PURCHASING = { orders: "Commandes", supplier_invoices: "Factures fournisseurs", suppliers: "Fournisseurs" };
 const STOCK = { stock: "Stock" };
@@ -89,6 +90,7 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
         {tab === "quotes" && <Documents {...documents} kind="quote" />}
         {tab === "customers" && <Customers base={base} canWrite={canWrite} />}
         {tab === "products" && <Products base={base} canWrite={canWrite} />}
+        {tab === "accounting" && <Accounting base={root} entities={readable} licensed={licensed} />}
         {tab === "settings" && <Settings base={base} canWrite={writable.includes(chosen)} entity={chosen} />}
         {tab === "employees" && <Employees base={root} entities={access.entities} licensed={features.includes("hr")} />}
         {tab === "leave" && <Leave base={root} />}

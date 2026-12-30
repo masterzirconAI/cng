@@ -5,6 +5,7 @@ Une seule application FastAPI, découpée en modules dans `app/modules/`. Chaque
 - `accounts` : utilisateur connecté et ses entreprises
 - `billing` : clients, produits, devis, factures, avoirs, paiements, PDF et tableau de bord
 - `documents` : stockage central des fichiers
+- `accounting` : comptabilité générale, clôture et export FEC
 - `procurement` : fournisseurs, commandes, réceptions et factures fournisseurs
 - `inventory` : articles, entrepôts et mouvements de stock
 - `people` : salariés, congés, temps et notes de frais

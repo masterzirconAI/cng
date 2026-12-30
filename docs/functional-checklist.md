@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000` et `20261230240000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000` et `20261230250000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -17,7 +17,7 @@ Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEM
 | Journal d'audit | toutes | VERIFIED_OPERATIONAL |
 | Facturation | `finance` | PARTIALLY_IMPLEMENTED |
 | Notes de frais | `finance` | PARTIALLY_IMPLEMENTED |
-| Comptabilité | `finance` | NOT_IMPLEMENTED (tables seules) |
+| Comptabilité | `finance` | PARTIALLY_IMPLEMENTED |
 | Organisation (services, centres de coût) | `hr` | PARTIALLY_IMPLEMENTED (services seulement) |
 | Salariés et congés | `hr` | PARTIALLY_IMPLEMENTED |
 | Contrats de travail | `hr` | NOT_IMPLEMENTED (tables seules) |
@@ -55,7 +55,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 95 points d'accès, dont 93 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 112 points d'accès, dont 110 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré, suivi de consommation | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -173,13 +173,28 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Factures fournisseurs, fichier, écart entre facturé et reçu, validation, paiement constaté | Fait | OCR, avoirs, paiements partiels, écritures comptables | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Stock par entrepôt, coût moyen pondéré, seuils, inventaire, transferts | Fait. Le stock ne peut pas devenir négatif, même avec des sorties simultanées | Lots, numéros de série, réservations, sortie automatique à la vente | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 
+## Comptabilité
+
+- Fichiers : `backend/app/modules/accounting/`, `frontend/src/accounting/`. Base : schéma `finance`. API : `/accounting`
+- Droits : `finance.read`, `finance.manage` pour les brouillons et le lettrage, `finance.post` pour valider, verrouiller et clôturer, par société
+- À faire relire par un expert-comptable avant tout usage réel
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Plan comptable français et journaux | 55 comptes de base, ajout libre | Import d'un plan existant | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Écritures équilibrées, validation définitive, annulation par écriture inverse | Fait. Une écriture validée est bloquée aussi dans la base | | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Reprise des factures, avoirs, règlements, achats et frais | Fait, en brouillons à relire | TVA sur les encaissements, TVA des notes de frais, stocks, amortissements, paie | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Balance, grand livre, résultat | Fait | Bilan et compte de résultat officiels, export Excel, déclaration de TVA | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Lettrage | Automatique pour les opérations reprises, manuel sinon | Rapprochement bancaire | API : réussi | PARTIALLY_IMPLEMENTED |
+| Exercices, verrouillage, clôture et à-nouveaux | Fait | Affectation du résultat guidée | API : réussi. La clôture n'a pas été jouée dans le navigateur | PARTIALLY_IMPLEMENTED |
+| Export FEC | 18 colonnes, tabulations | Contrôle avec l'outil Test Compta Demat de l'administration | Navigateur et API : réussi | IMPLEMENTED_NEEDS_TESTING |
+
 ## Modules où seules les tables existent
 
 Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de l'offre, l'audit et les tests. Aucun de ces schémas n'est exposé par l'API.
 
 | Module | Tables existantes | Défauts à corriger avant de les ouvrir |
 |---|---|---|
-| Comptabilité | `finance.accounts`, `journals`, `journal_entries`, `journal_lines`, `fiscal_years` | Équilibre débit/crédit et clôture à vérifier |
 | Contrats de travail | `hr.*` | Lecture fermée au navigateur, aucune règle métier |
 | Paie | `payroll.*` | Un responsable ou un comptable peut écrire dans les bulletins. Les règles légales de paie sont un projet à part |
 | CRM, projets | `crm.*`, `projects.*` | Liés à l'ancienne table `finance.customers`, à relier à `billing.customers` |
@@ -196,7 +211,6 @@ Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de 
 
 ## Priorités
 
-1. Comptabilité.
-2. CRM, projets et rapports.
-3. OCR, puis agents IA et planificateur.
-4. Paie, puis durcissement.
+1. CRM, projets et rapports.
+2. OCR, puis agents IA et planificateur.
+3. Paie, puis durcissement.

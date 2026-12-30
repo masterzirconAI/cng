@@ -22,3 +22,5 @@
 20. **Un justificatif est un document financier confidentiel.** Il est conservé par le service de documents. Le salarié et ceux qui valident y accèdent par la dépense, sans droit sur les autres documents financiers.
 21. **L'auteur d'un achat ne le valide pas.** Cela vaut pour les commandes et les factures fournisseurs. Exception : l'administrateur de l'entreprise, pour qu'une entreprise d'une seule personne puisse travailler.
 22. **Le stock ne change que par un mouvement.** Un mouvement ne se modifie pas : on le corrige par un autre. Le stock est valorisé au coût moyen pondéré. Un transfert entre deux sociétés est refusé, car c'est une vente.
+23. **La comptabilité lit les autres modules, qui ne la connaissent pas.** Elle crée un brouillon par opération (facture, règlement, achat, frais). Le comptable le relit, puis le valide. Une même opération n'est jamais reprise deux fois.
+24. **Une écriture validée ne change plus.** Son numéro suit l'ordre des validations dans l'exercice, sans trou. Des déclencheurs de la base bloquent toute modification, même hors de l'application.
