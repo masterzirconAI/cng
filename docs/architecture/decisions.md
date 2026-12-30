@@ -26,3 +26,5 @@
 24. **Une écriture validée ne change plus.** Son numéro suit l'ordre des validations dans l'exercice, sans trou. Des déclencheurs de la base bloquent toute modification, même hors de l'application.
 25. **Un seul fichier client.** Le CRM et les projets utilisent les clients de la facturation. L'ancienne table `finance.customers` ne sert plus. Convertir un prospect crée la fiche client ou rejoint une fiche existante.
 26. **Être dans l'équipe suffit pour voir un projet.** Un salarié n'a besoin d'aucun droit particulier. Seul un projet en cours accepte des heures, et elles comptent une fois la feuille de temps validée.
+27. **Les documents sont lus sur nos serveurs.** Tesseract lit les scans, sans service extérieur ni coût par page. Un fournisseur comme Azure pourra s'ajouter, avec l'accord de l'entreprise, car ses documents sortiraient de CNG.
+28. **Une lecture propose, une personne décide.** Les champs lus portent une note de confiance. Ils remplissent un formulaire, mais rien n'est enregistré en facture ou en comptabilité sans validation. Une correction garde la valeur lue à côté.

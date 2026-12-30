@@ -40,6 +40,7 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements*.txt
       - run: pip install -r requirements-dev.txt
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-fra
       - run: pytest -q
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
@@ -55,6 +56,7 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-fra
       - run: supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta
       - run: pip install -r backend/requirements-dev.txt
       - working-directory: backend

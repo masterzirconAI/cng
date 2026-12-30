@@ -1,16 +1,17 @@
 import { useState, type FormEvent } from "react";
 import { api, download, type EntityAccess } from "../lib/api";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
+import { Reading } from "./Reading";
 
 type Classification = "internal" | "confidential";
 type Row = {
   id: string; entity_id: string; module: string; title: string; file_name: string; file_size: number; classification: Classification;
-  current_version: number; updated_at: string; archived: boolean; can_manage: boolean;
+  current_version: number; updated_at: string; archived: boolean; can_manage: boolean; review_status: string | null;
 };
 type Page = { items: Row[]; has_more: boolean };
 type Place = { entity_id: string; module: string; can_manage: boolean };
 type Version = { version: number; file_name: string; file_size: number; created_at: string; created_by: string | null };
-type Details = Omit<Row, "file_name" | "file_size" | "updated_at"> & { versions: Version[] };
+type Details = Omit<Row, "review_status" | "file_name" | "file_size" | "updated_at"> & { versions: Version[] };
 
 const MODULES: Record<string, string> = {
   GED: "Général", HR: "Ressources humaines", PAYROLL: "Paie", FINANCE: "Finance", PROCUREMENT: "Achats", CRM: "CRM", INVENTORY: "Stock",
@@ -25,12 +26,12 @@ const unique = (values: string[]) => [...new Set(values)];
 export function Files({ tenantId, entities, licensed }: { tenantId: string; entities: EntityAccess[]; licensed: boolean }) {
   const path = `/api/v1/tenants/${tenantId}/documents`;
   const places = useLoad<{ items: Place[] }>(`${path}/modules`);
-  const [filter, setFilter] = useState({ search: "", module: "", entity_id: "", archived: false });
+  const [filter, setFilter] = useState({ search: "", module: "", entity_id: "", archived: false, to_review: false });
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   if (open) return <FileDetails path={path} id={open} entities={entities} licensed={licensed} onClose={() => setOpen(null)} />;
 
-  const query = new URLSearchParams({ search: filter.search, archived: String(filter.archived) });
+  const query = new URLSearchParams({ search: filter.search, archived: String(filter.archived), to_review: String(filter.to_review) });
   if (filter.module) query.set("module", filter.module);
   if (filter.entity_id) query.set("entity_id", filter.entity_id);
   const writable = licensed ? places.data?.items.filter((p) => p.can_manage) ?? [] : [];
@@ -43,7 +44,7 @@ export function Files({ tenantId, entities, licensed }: { tenantId: string; enti
       {adding && <Upload path={path} places={writable} entities={entities} onDone={setOpen} onCancel={() => setAdding(false)} />}
       <section className="panel">
         <div className="filters">
-          <input type="search" aria-label="Rechercher un document" placeholder="Rechercher" value={filter.search} onChange={(e) => set({ search: e.target.value })} />
+          <input type="search" aria-label="Rechercher un document" placeholder="Titre ou texte du document" value={filter.search} onChange={(e) => set({ search: e.target.value })} />
           <select aria-label="Module" value={filter.module} onChange={(e) => set({ module: e.target.value })}>
             <option value="">Tous les modules</option>
             {unique(places.data?.items.map((p) => p.module) ?? []).map((m) => <option key={m} value={m}>{MODULES[m]}</option>)}
@@ -53,6 +54,7 @@ export function Files({ tenantId, entities, licensed }: { tenantId: string; enti
             {entities.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select>}
           <label className="check"><input type="checkbox" checked={filter.archived} onChange={(e) => set({ archived: e.target.checked })} /> Archivés</label>
+          <label className="check"><input type="checkbox" checked={filter.to_review} onChange={(e) => set({ to_review: e.target.checked })} /> Lecture à vérifier</label>
         </div>
         <List key={query.toString()} path={`${path}?${query}`} entities={entities} onOpen={setOpen} />
       </section>
@@ -74,7 +76,7 @@ function List({ path, entities, onOpen }: { path: string; entities: EntityAccess
           <tbody>
             {items.map((d) => (
               <tr key={d.id}>
-                <td><button className="link-button" onClick={() => onOpen(d.id)}>{d.title}</button>{d.classification === "confidential" && <> <span className="status bad">Confidentiel</span></>}</td>
+                <td><button className="link-button" onClick={() => onOpen(d.id)}>{d.title}</button>{d.classification === "confidential" && <> <span className="status bad">Confidentiel</span></>}{d.review_status === "to_review" && <> <span className="status info">À vérifier</span></>}</td>
                 <td>{MODULES[d.module]}</td>{entities.length > 1 && <td>{entities.find((e) => e.id === d.entity_id)?.name}</td>}
                 <td>{d.current_version}</td><td className="num">{size(d.file_size)}</td><td>{date(d.updated_at)}</td>
               </tr>
@@ -173,6 +175,7 @@ function FileDetails({ path, id, entities, licensed, onClose }: { path: string; 
           </form>
         )}
       </section>
+      <Reading key={doc.current_version} path={`${path}/${id}/reading`} canManage={canManage && !doc.archived} />
     </>
   );
 }

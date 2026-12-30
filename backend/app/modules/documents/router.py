@@ -30,11 +30,12 @@ class DocumentChange(BaseModel):
 @router.get("")
 def list_documents(
     tenant_id: UUID, member: Member, sb: Supabase, entity_id: UUID | None = None, module: Module | None = None,
-    search: Annotated[str, Query(max_length=100)] = "", archived: bool = False,
+    search: Annotated[str, Query(max_length=100)] = "", archived: bool = False, to_review: bool = False,
     offset: Annotated[int, Query(ge=0)] = 0, limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ):
+    """`search` looks in the title, the file name and the text that was read. `to_review` keeps the readings that need a check."""
     rows = call(sb, "documents", "list", tenant_id, member.user, entity=str(entity_id) if entity_id else None, module=module,
-                search=search.strip(), archived=archived, offset=offset, limit=limit + 1)
+                search=search.strip(), archived=archived, to_review=to_review, offset=offset, limit=limit + 1)
     return {"items": rows[:limit], "has_more": len(rows) > limit}
 
 
@@ -74,6 +75,28 @@ def update_document(tenant_id: UUID, document_id: UUID, payload: DocumentChange,
 def download_document(tenant_id: UUID, document_id: UUID, member: Member, sb: Supabase, version: Annotated[int | None, Query(ge=1)] = None):
     found = call(sb, "documents", "open_version", tenant_id, member.user, id=str(document_id), version=version)
     return send(sb, found)
+
+
+class ReadingReview(BaseModel):
+    validated: bool  # False: the reading is wrong and must not be used
+    fields: dict[Annotated[str, StringConstraints(pattern=r"^[a-z_]{1,40}$")], Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]] = {}
+
+
+@router.get("/{document_id}/reading")
+def get_reading(tenant_id: UUID, document_id: UUID, member: Member, sb: Supabase):
+    """The text and fields read from the current version, with their confidence between 0 and 1. Null when it was never read."""
+    return call(sb, "documents", "get_reading", tenant_id, member.user, id=str(document_id))
+
+
+@router.post("/{document_id}/reading/review", status_code=204)
+def review_reading(tenant_id: UUID, document_id: UUID, payload: ReadingReview, member: Writer, sb: Supabase):
+    """Validates the fields, corrected if needed, or rejects the reading. Corrections are kept next to what was read."""
+    call(sb, "documents", "review_reading", tenant_id, member.user, id=str(document_id), **payload.model_dump())
+
+
+@router.post("/{document_id}/reading/restart", status_code=202)
+def restart_reading(tenant_id: UUID, document_id: UUID, member: Writer, sb: Supabase):
+    call(sb, "documents", "restart_reading", tenant_id, member.user, id=str(document_id))
 
 
 @router.post("/integrity-check")

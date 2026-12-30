@@ -17,3 +17,12 @@ class TenantUpdate(BaseModel):
 
 class AdminInvite(BaseModel):
     email: EmailStr
+
+
+class ReadingSettings(BaseModel):
+    is_enabled: bool
+    languages: str = Field(pattern=r"^[a-z_]{3,}(\+[a-z_]{3,}){0,4}$", max_length=60)  # Tesseract codes, installed on the worker
+    max_pages: int = Field(ge=1, le=200)
+    page_timeout: int = Field(ge=5, le=600)  # seconds
+    max_attempts: int = Field(ge=1, le=10)
+    review_threshold: float = Field(ge=0, le=1)  # below this confidence, a person must check

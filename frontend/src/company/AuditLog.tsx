@@ -12,6 +12,7 @@ const ACTIONS: Record<string, string> = {
   "tenant.created": "Entreprise créée", "tenant.updated": "Entreprise modifiée", "member.invited": "Membre invité", "member.updated": "Accès d'un membre modifié",
   "entity.created": "Société ajoutée", "entity.updated": "Société modifiée", "role.saved": "Rôle enregistré", "role.deleted": "Rôle supprimé",
   "document.uploaded": "Document ajouté", "document.downloaded": "Document téléchargé", "document.updated": "Document modifié",
+  "reading.validated": "Lecture validée", "reading.rejected": "Lecture refusée", "reading.restarted": "Lecture relancée",
   "document.archived": "Document archivé", "document.restored": "Document restauré",
   "employee.created": "Salarié ajouté", "employee.updated": "Fiche salarié modifiée", "department.saved": "Service enregistré",
   "leave_type.saved": "Type de congé enregistré", "leave.credited": "Soldes de congés modifiés", "leave.requested": "Congé demandé", "leave.approved": "Congé accepté",

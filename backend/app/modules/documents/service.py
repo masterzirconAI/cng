@@ -35,8 +35,8 @@ def store(sb: Client, tenant_id: UUID, user: CurrentUser, file: UploadFile, sche
     return {"id": upload["id"], "version": upload["version"]}
 
 
-def send(sb: Client, found: dict) -> Response:
-    """The file of a version whose access was checked by the database."""
+def fetch(sb: Client, found: dict) -> bytes:
+    """The content of a stored version, compared with its checksum."""
     try:
         content = open_storage(found["provider"], sb).get(found["storage_key"])
     except MissingFile as exc:
@@ -45,7 +45,12 @@ def send(sb: Client, found: dict) -> Response:
     if hashlib.sha256(content).hexdigest() != found["checksum"]:
         log.error("Checksum mismatch for %s", found["storage_key"])
         raise HTTPException(502, "Le fichier a été altéré dans le stockage. Prévenez votre administrateur.")
-    return Response(content, media_type=found["mime_type"], headers={
+    return content
+
+
+def send(sb: Client, found: dict) -> Response:
+    """The file of a version whose access was checked by the database."""
+    return Response(fetch(sb, found), media_type=found["mime_type"], headers={
         "Content-Disposition": f"attachment; filename*=UTF-8''{quote(found['file_name'], safe='')}",
         "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store",
     })

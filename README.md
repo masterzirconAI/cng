@@ -9,7 +9,7 @@ Mini ERP multi-entreprise : Python (FastAPI), React et Supabase. En développeme
 
 ## Démarrer en local
 
-Il faut Docker, la [CLI Supabase](https://supabase.com/docs/guides/local-development), Python 3.12+ et Node 22.12+.
+Il faut Tesseract avec le français (`apt install tesseract-ocr tesseract-ocr-fra`) pour lire les scans, Docker, la [CLI Supabase](https://supabase.com/docs/guides/local-development), Python 3.12+ et Node 22.12+.
 
 ```bash
 supabase start            # base locale, applique les migrations et affiche les clés
@@ -19,6 +19,8 @@ python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 cp .env.example .env      # y mettre la clé service_role
 uvicorn app.main:app --reload --port 8000
+
+python -m app.worker      # dans un autre terminal : lecture automatique des documents
 
 cd frontend               # dans un autre terminal
 npm ci

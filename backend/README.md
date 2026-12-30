@@ -4,7 +4,7 @@ Une seule application FastAPI, découpée en modules dans `app/modules/`. Chaque
 
 - `accounts` : utilisateur connecté et ses entreprises
 - `billing` : clients, produits, devis, factures, avoirs, paiements, PDF et tableau de bord
-- `documents` : stockage central des fichiers
+- `documents` : stockage central des fichiers et lecture automatique (`reading.py`)
 - `accounting` : comptabilité générale, clôture et export FEC
 - `procurement` : fournisseurs, commandes, réceptions et factures fournisseurs
 - `inventory` : articles, entrepôts et mouvements de stock
@@ -19,3 +19,7 @@ Une seule application FastAPI, découpée en modules dans `app/modules/`. Chaque
 La clé `service_role` contourne la sécurité par ligne (RLS). Toute route qui l'utilise doit vérifier l'appelant avec `require(permission)` de `app/tenants.py` ou une dépendance de `app/auth.py`.
 
 En facturation, les lectures utilisent la session de l'utilisateur (`UserDb`, RLS active). Les écritures passent par des fonctions SQL qui vérifient à nouveau ses droits.
+
+## Travail en arrière-plan
+
+`python -m app.worker` lit les documents ajoutés. C'est un programme séparé de l'API, avec les mêmes variables d'environnement. Il faut Tesseract et ses langues sur la machine. Sans lui, les documents restent en attente et le reste de l'application fonctionne.

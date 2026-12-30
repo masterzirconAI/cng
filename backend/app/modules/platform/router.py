@@ -5,7 +5,7 @@ from supabase import PostgrestAPIError
 
 from ...auth import Operator, Supabase
 from ..members.service import invite_member
-from .schemas import AdminInvite, TenantCreate, TenantUpdate
+from .schemas import AdminInvite, ReadingSettings, TenantCreate, TenantUpdate
 
 router = APIRouter(prefix="/api/v1", tags=["platform"])
 
@@ -59,3 +59,14 @@ def update_tenant(tenant_id: UUID, payload: TenantUpdate, admin: Operator, sb: S
 @router.post("/tenants/{tenant_id}/invite-admin", status_code=202)
 def invite_tenant_admin(tenant_id: UUID, payload: AdminInvite, admin: Operator, sb: Supabase):
     return invite_member(sb, tenant_id, admin, payload.email, [{"role": "tenant_admin", "entity_id": None}])
+
+
+@router.get("/document-reading")
+def monitor_reading(admin: Operator, sb: Supabase):
+    """Automatic reading of documents across the platform: settings, queue and quality. Figures only."""
+    return sb.schema("documents").rpc("reading_monitor", {"p_actor": admin.id}).execute().data
+
+
+@router.put("/document-reading", status_code=204)
+def configure_reading(payload: ReadingSettings, admin: Operator, sb: Supabase):
+    sb.schema("documents").rpc("save_reading_settings", {"p_actor": admin.id, "p_data": payload.model_dump()}).execute()

@@ -1,4 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { percent } from "../billing/types";
+import { Alert, Field, useAction, useLoad } from "../lib/ui";
 import { api, message, type Tenant } from "../lib/api";
 
 type TenantRow = Tenant & { created_at: string; package_code: string | null };
@@ -114,6 +116,45 @@ export function Platform() {
           </table>
         </div>
       </section>
+      <DocumentReading />
     </>
+  );
+}
+
+type ReadingSettings = { is_enabled: boolean; languages: string; max_pages: number; page_timeout: number; max_attempts: number; review_threshold: number };
+type Monitor = {
+  settings: ReadingSettings; worker_active: boolean; queued: number; running: number; failed: number; done: number; to_review: number;
+  oldest_queued_at: string | null; average_confidence: number | null; average_seconds: number | null;
+};
+const LIMITS: [keyof Omit<ReadingSettings, "is_enabled" | "languages" | "review_threshold">, string, number, number][] = [
+  ["max_pages", "Pages lues par document", 1, 200], ["page_timeout", "Temps maximal par page (secondes)", 5, 600], ["max_attempts", "Nombre d'essais", 1, 10],
+];
+
+function DocumentReading() {
+  const { data, error, reload } = useLoad<Monitor>("/api/v1/document-reading");
+  const [form, setForm] = useState<ReadingSettings | null>(null);
+  const { busy, error: saveError, run } = useAction();
+  if (!data) return <Alert>{error}</Alert>;
+  const set = (change: Partial<ReadingSettings>) => form && setForm({ ...form, ...change });
+  return (
+    <section className="panel">
+      <div className="title-row"><h2>Lecture automatique des documents <span className={`status ${data.settings.is_enabled && data.worker_active ? "good" : "bad"}`}>{!data.settings.is_enabled ? "Désactivée" : data.worker_active ? "Active" : "Programme de lecture arrêté"}</span></h2>
+        <div className="actions"><button className="secondary" onClick={reload}>Actualiser</button>{!form && <button className="secondary" onClick={() => setForm(data.settings)}>Régler</button>}</div></div>
+      <Alert>{error || saveError}</Alert>
+      <dl className="facts">
+        <div><dt>En attente</dt><dd>{data.queued + data.running}</dd></div><div><dt>Lus</dt><dd>{data.done}</dd></div><div><dt>À vérifier</dt><dd>{data.to_review}</dd></div><div><dt>En échec</dt><dd>{data.failed}</dd></div>
+        <div><dt>Durée moyenne</dt><dd>{data.average_seconds === null ? "—" : `${data.average_seconds.toLocaleString("fr-FR")} s`}</dd></div><div><dt>Confiance moyenne</dt><dd>{data.average_confidence === null ? "—" : percent(Math.round(data.average_confidence * 100))}</dd></div>
+        {data.oldest_queued_at && <div><dt>Plus ancien en attente</dt><dd>{new Date(data.oldest_queued_at).toLocaleString("fr-FR")}</dd></div>}
+      </dl>
+      {form && <form onSubmit={(e) => { e.preventDefault(); run(async () => { await api("/api/v1/document-reading", form, "PUT"); setForm(null); reload(); }); }}>
+        <div className="fields">
+          <Field label="Langues (codes Tesseract)"><input required pattern="[a-z_]{3,}(\+[a-z_]{3,})*" value={form.languages} onChange={(e) => set({ languages: e.target.value })} /></Field>
+          {LIMITS.map(([key, label, min, max]) => <Field key={key} label={label}><input type="number" required min={min} max={max} value={form[key]} onChange={(e) => set({ [key]: Number(e.target.value) })} /></Field>)}
+          <Field label="À vérifier sous (% de confiance)"><input type="number" required min={0} max={100} value={Math.round(form.review_threshold * 100)} onChange={(e) => set({ review_threshold: Number(e.target.value) / 100 })} /></Field>
+        </div>
+        <label className="check"><input type="checkbox" checked={form.is_enabled} onChange={(e) => set({ is_enabled: e.target.checked })} /> Lire automatiquement les documents ajoutés</label>
+        <div className="actions"><button disabled={busy}>Enregistrer les réglages</button><button type="button" className="secondary" onClick={() => setForm(null)}>Annuler</button></div>
+      </form>}
+    </section>
   );
 }

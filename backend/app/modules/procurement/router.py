@@ -1,16 +1,21 @@
 """Suppliers, purchase orders, receipts and supplier invoices."""
+import logging
+import subprocess
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Response, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 
 from ...auth import Supabase
 from ...tenants import Access, call, require, require_feature
+from ..documents.files import MAX_SIZE, identify
+from ..documents.reading import Unreadable, ibans, read, sirens
 from ..documents.service import send, store
 from ..people.schemas import Decision
 from .schemas import Order, OrderAction, Receipt, Supplier, SupplierInvoice, SupplierPayment
 
 router = APIRouter(prefix="/api/v1/tenants/{tenant_id}", tags=["purchasing"])
+log = logging.getLogger("cng.procurement")
 
 Reader = Annotated[Access, Depends(require("procurement.read"))]
 Buyer = Annotated[Access, Depends(require("procurement.manage", "procurement"))]
@@ -93,6 +98,24 @@ def list_invoices(tenant_id: UUID, reader: Reader, sb: Supabase):
 @router.post("/supplier-invoices", status_code=201)
 def create_invoice(tenant_id: UUID, payload: SupplierInvoice, buyer: Buyer, sb: Supabase):
     return {"id": call(sb, "procurement", "save_invoice", tenant_id, buyer.user, id=None, **invoice_params(payload))}
+
+
+@router.post("/supplier-invoices/read")
+def read_invoice(tenant_id: UUID, buyer: Buyer, sb: Supabase, file: Annotated[UploadFile, File()]):
+    """Reads an invoice to fill in the form: nothing is recorded. The supplier is recognised by its SIREN or IBAN."""
+    content = file.file.read(MAX_SIZE + 1)
+    _, mime_type = identify((file.filename or "")[-200:], content)
+    try:
+        found = read(content, mime_type, max_pages=3, timeout=30)
+    except Unreadable as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except (subprocess.TimeoutExpired, OSError, RuntimeError) as exc:
+        log.exception("Reading an invoice failed")
+        raise HTTPException(422, "La lecture automatique a échoué. Saisissez la facture.") from exc
+    numbers, accounts = sirens(found.text), ibans(found.text)
+    suppliers = [s["id"] for s in call(sb, "procurement", "list_suppliers", tenant_id, buyer.user) if s["is_active"] and (s["siren"] in numbers or s["iban"] in accounts)]
+    return {"document_type": found.document_type, "confidence": found.confidence, "supplier_id": suppliers[0] if len(suppliers) == 1 else None,
+            "fields": {k: {"value": v, "confidence": c} for k, (v, c) in found.fields.items()}}
 
 
 @router.put("/supplier-invoices/{invoice_id}", status_code=204)

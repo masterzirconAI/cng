@@ -77,6 +77,21 @@ function Edit({ base, writable, initial, onClose }: { base: string; writable: En
   const set = (change: Partial<Form>) => setForm({ ...form, ...change });
   const supplier = suppliers.data?.items.find((s) => s.id === form.supplier_id);
   const choices = orders.data?.items.filter((o) => o.supplier_id === form.supplier_id && o.entity_id === form.entity_id && ["ordered", "partially_received", "received"].includes(o.status)) ?? [];
+  const [found, setFound] = useState("");
+  const { busy: reading, error: readError, run: runRead } = useAction();
+  // Fills only what is still empty: a value typed by hand is never replaced.
+  const read = (chosen: File) => runRead(async () => {
+    setFound("");
+    const f = new FormData();
+    f.set("file", chosen);
+    const { fields: r, supplier_id } = await api<{ supplier_id: string | null; fields: Record<string, { value: string; confidence: number }> }>(`${base}/supplier-invoices/read`, f);
+    const amount = (key: string) => r[key]?.value.replace(".", ",") ?? "";
+    setForm((now) => ({
+      ...now, supplier_id: now.supplier_id || supplier_id || "", number: now.number || r.number?.value || "", invoice_date: now.invoice_date || r.invoice_date?.value || "",
+      due_date: now.due_date || r.due_date?.value || "", total_ht: now.total_ht || amount("total_ht"), total: now.total || amount("total_ttc"),
+    }));
+    setFound(Object.keys(r).length ? "Champs remplis à partir du fichier. Vérifiez-les avant d'enregistrer." : "Aucune information de facture n'a été trouvée dans ce fichier.");
+  });
   const save = () => run(async () => {
     const body = { ...form, order_id: form.order_id || null, due_date: form.due_date || null, total_ht: decimal(form.total_ht), total: decimal(form.total) };
     let saved = id;
@@ -89,7 +104,10 @@ function Edit({ base, writable, initial, onClose }: { base: string; writable: En
     <form className="panel" onSubmit={(e) => { e.preventDefault(); save(); }}>
       <h2>{initial.id ? "Modifier la facture" : "Enregistrer une facture reçue"}</h2>
       <Alert>{error || suppliers.error || orders.error}</Alert>
+      {readError && <div className="notice banner">{readError}</div>}
+      {(reading || found) && <div className="notice banner" role="status">{reading ? "Lecture du fichier…" : found}</div>}
       <div className="fields">
+        <Field label="Fichier de la facture" wide><input type="file" accept=".pdf,.png,.jpg,.jpeg,.xml" onChange={(e) => { const chosen = e.target.files?.[0] ?? null; setFile(chosen); if (chosen && !id) read(chosen); }} /></Field>
         {writable.length > 1 && <Field label="Société"><select value={form.entity_id} onChange={(e) => set({ entity_id: e.target.value, order_id: "" })}>{writable.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></Field>}
         <Field label="Fournisseur"><select required value={form.supplier_id} onChange={(e) => set({ supplier_id: e.target.value, order_id: "" })}><option value="">Sélectionner…</option>{suppliers.data?.items.filter((s) => s.is_active || s.id === form.supplier_id).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
         <Field label="Commande"><select value={form.order_id} onChange={(e) => set({ order_id: e.target.value })}><option value="">Aucune</option>{choices.map((o) => <option key={o.id} value={o.id}>{o.number} ({money(o.total)} TTC)</option>)}</select></Field>
@@ -98,9 +116,8 @@ function Edit({ base, writable, initial, onClose }: { base: string; writable: En
         <Field label={supplier ? `Échéance (vide : ${supplier.payment_terms_days} jours)` : "Échéance"}><input type="date" min={form.invoice_date} value={form.due_date} onChange={(e) => set({ due_date: e.target.value })} /></Field>
         <Field label="Total HT (€)"><input required inputMode="decimal" value={form.total_ht} onChange={(e) => set({ total_ht: e.target.value })} /></Field>
         <Field label="Total TTC (€)"><input required inputMode="decimal" value={form.total} onChange={(e) => set({ total: e.target.value })} /></Field>
-        <Field label="Fichier" wide><input type="file" accept=".pdf,.png,.jpg,.jpeg,.xml" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
       </div>
-      <div className="actions"><button disabled={busy}>Enregistrer</button><button type="button" className="secondary" onClick={onClose}>Annuler</button></div>
+      <div className="actions"><button disabled={busy || reading}>Enregistrer</button><button type="button" className="secondary" onClick={onClose}>Annuler</button></div>
     </form>
   );
 }

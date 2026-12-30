@@ -59,6 +59,7 @@ const LAYERS = [
 ];
 
 const CHANGELOG = [
+  ["0.12.0", "Automatic reading of documents: text search, invoice fields, human review, and supplier invoices filled in from their file."],
   ["0.11.0", "Reports on every module, on screen and as CSV."],
   ["0.10.0", "CRM (leads, contacts, opportunities, activities, quotes from an opportunity) and projects (tasks, milestones, team, time charged from timesheets)."],
   ["0.9.0", "General ledger: chart of accounts, entries, imports from other modules, matching, closing and FEC export."],
