@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createClient, type Session } from "@supabase/supabase-js";
 
 type Tenant={id:string;legal_name:string;slug:string;status:string;country_code:string;created_at:string};
@@ -20,7 +20,7 @@ export default function App(){
  useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(({data})=>setSession(data.session));const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>setSession(next));return()=>subscription.unsubscribe();},[]);
  useEffect(()=>{if(token){refresh().catch(e=>setError(e.message));}},[token]);
  const activeCount=useMemo(()=>tenants.filter(t=>t.status==="active").length,[tenants]);
- async function signIn(e:React.FormEvent){e.preventDefault();if(!supabase)return;setBusy(true);setError("");try{const {error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;}catch(e){setError(e instanceof Error?e.message:"Connexion impossible");}finally{setBusy(false);}}
+ async function signIn(e:FormEvent){e.preventDefault();if(!supabase)return;setBusy(true);setError("");try{const {error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;}catch(e){setError(e instanceof Error?e.message:"Connexion impossible");}finally{setBusy(false);}}
  async function createTenant(e:React.FormEvent){e.preventDefault();setBusy(true);setError("");setNotice("");try{const result=await request<{id:string}>("/v1/tenants",{method:"POST",body:JSON.stringify({legal_name:legalName,slug,package_code:packageCode,country_code:country})});setNotice("Entreprise créée. Identifiant : "+result.id);setLegalName("");setSlug("");await refresh();}catch(e){setError(e instanceof Error?e.message:"Création impossible");}finally{setBusy(false);}}
  async function invite(e:React.FormEvent){e.preventDefault();setBusy(true);setError("");setNotice("");try{await request("/v1/tenants/"+inviteTenant+"/invite-admin",{method:"POST",body:JSON.stringify({email:inviteEmail})});setNotice("Invitation envoyée à "+inviteEmail);setInviteEmail("");}catch(e){setError(e instanceof Error?e.message:"Invitation impossible");}finally{setBusy(false);}}
  async function signOut(){await supabase?.auth.signOut();setTenants([]);}
