@@ -31,6 +31,7 @@ from .modules.reports.router import router as reports_router
 
 from .modules.settings.router import router as settings_router
 from .modules.workflow.router import router as workflow_router
+from .modules.workflow.structures import router as structures_router
 
 
 @asynccontextmanager
@@ -39,7 +40,7 @@ async def lifespan(_: FastAPI):
     usage.flush()
 
 
-app = FastAPI(title="CNG API", version="0.25.0", lifespan=lifespan)
+app = FastAPI(title="CNG API", version="0.26.0", lifespan=lifespan)
 http.install(app)
 app.add_middleware(
     CORSMiddleware,
@@ -59,6 +60,7 @@ app.include_router(billing_router)
 app.include_router(ai_router)
 app.include_router(agents_router)
 app.include_router(workflow_router)
+app.include_router(structures_router)
 app.include_router(documents_router)
 app.include_router(sharing_router)
 app.include_router(guests_router)

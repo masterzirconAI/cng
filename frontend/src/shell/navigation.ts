@@ -40,6 +40,7 @@ const MENU: Section[] = [
     { id: "projects", name: "Projets", also: "tâches jalons" },
     { id: "documents", name: "Documents", also: "fichiers ged partage signature recherche" },
     { id: "approvals", name: "Validations", also: "accords circuits" },
+    { id: "forms", name: "Formulaires", also: "fiches demandes objets sur mesure" },
     { id: "agents", name: "Agents IA", also: "assistant intelligence artificielle" },
   ] },
   { id: "admin", name: "Administration", icon: "admin", pages: [
@@ -47,6 +48,7 @@ const MENU: Section[] = [
     { id: "roles", name: "Rôles", also: "permissions droits" },
     { id: "entities", name: "Sociétés", also: "entités juridiques" },
     { id: "circuits", name: "Circuits de validation", also: "workflow étapes" },
+    { id: "smart", name: "Créateur", also: "smart workflow structure prompt formulaires sur mesure" },
     { id: "settings", name: "Paramètres de facturation", also: "numérotation mentions tva siren iban" },
     { id: "mails", name: "E-mails de facturation", also: "modèles relances" },
     { id: "rules", name: "Réglages", also: "paramètres règles entreprise" },
@@ -91,10 +93,10 @@ export function menuOf({ features }: Membership, access: Access): Section[] {
     projects: offers("projects") || has("projects.read"), // everyone sees the projects they work on
     documents: offers("documents") || has(...FILE_RIGHTS), // a colleague can share a document with any member
     reports: has(...REPORT_RIGHTS),
-    approvals: offers("workflows"),
+    approvals: offers("workflows"), forms: offers("workflows"),
     agents: offers("ai"),
     team: everywhere("users.read"), roles: everywhere("users.read"), entities: everywhere("entities.manage"),
-    circuits: everywhere("workflow.manage") && offers("workflows"),
+    circuits: everywhere("workflow.manage") && offers("workflows"), smart: everywhere("workflow.manage") && offers("workflows"),
     rules: everywhere("tenant.manage"), api: everywhere("users.manage"), audit: everywhere("audit.read"),
   };
   return MENU.map((s) => ({ ...s, pages: s.pages.filter((p) => visible[p.id]) })).filter((s) => s.pages.length);

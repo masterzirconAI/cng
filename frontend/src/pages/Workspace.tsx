@@ -31,6 +31,8 @@ import { Circuits } from "../approvals/Circuits";
 import { Agents } from "../agents/Agents";
 import { Suppliers } from "../purchasing/Suppliers";
 import { Reports } from "../reports/Reports";
+import { Builder } from "../smart/Builder";
+import { Forms } from "../smart/Forms";
 import { Stock } from "../stock/Stock";
 import type { Place } from "../lib/link";
 import { Frame, type Console } from "../shell/Frame";
@@ -110,6 +112,8 @@ export function Workspace({ console, place, visit, membership, access, userId, o
         {tab === "reports" && <Reports base={root} entities={access.entities} canManage={access.permissions.includes("tenant.manage")} />}
         {tab === "approvals" && <Approvals base={root} target={target} />}
         {tab === "circuits" && <Circuits base={root} />}
+        {tab === "smart" && <Builder base={root} />}
+        {tab === "forms" && <Forms base={root} />}
         {tab === "agents" && <Agents base={root} target={target} />}
         {tab === "team" && <Team tenantId={tenant.id} userId={userId} canManage={access.permissions.includes("users.manage")} />}
         {tab === "roles" && <Roles tenantId={tenant.id} canManage={access.permissions.includes("roles.manage")} />}

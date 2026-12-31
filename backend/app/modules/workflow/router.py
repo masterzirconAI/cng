@@ -31,11 +31,18 @@ class Step(Input):
 
 class Circuit(Input):
     name: Required
-    subject: Literal["purchase_order", "supplier_invoice", "expense", "leave"]
+    subject: Literal["purchase_order", "supplier_invoice", "expense", "leave", "record"]
+    structure_id: UUID | None = Field(None, description="For `record`: the structure whose records are approved")
     entity_id: UUID | None = Field(None, description="Empty: every entity")
     minimum: Annotated[Decimal, Field(ge=0, lt=1_000_000_000, decimal_places=2, description="Euros before tax, or days for a leave")] = Decimal(0)
     steps: Annotated[list[Step], Field(min_length=1, max_length=10)]
     is_active: bool = True
+
+    @model_validator(mode="after")
+    def target(self):
+        if (self.subject == "record") != bool(self.structure_id):
+            raise ValueError("Choisissez l'objet dont les fiches suivent ce circuit")
+        return self
 
 
 class CircuitDecision(Input):
@@ -62,7 +69,7 @@ def list_circuits(tenant_id: UUID, member: Reader, sb: Supabase):
 
 def save(sb, tenant_id: UUID, member: Access, id: UUID | None, payload: Circuit) -> dict:
     data = payload.model_dump(mode="json")
-    return {"id": call(sb, "workflow", "save_circuit", tenant_id, member.user, id=id and str(id), entity=data.pop("entity_id"), **data)}
+    return {"id": call(sb, "workflow", "save_circuit", tenant_id, member.user, id=id and str(id), entity=data.pop("entity_id"), structure=data.pop("structure_id"), **data)}
 
 
 @router.post("/circuits", status_code=201)
