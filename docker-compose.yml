@@ -5,6 +5,8 @@ services:
     build: backend
     image: cng-backend
     env_file: .env
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
@@ -15,6 +17,8 @@ services:
     image: cng-backend
     command: python -m app.worker
     env_file: .env
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     # volumes: ["/mnt/copies:/copies"]  # for BACKUP_ROOT=/copies; the user of the image must be able to write there
     restart: unless-stopped
     depends_on: [api]
@@ -24,6 +28,8 @@ services:
     restart: unless-stopped
   web:
     image: cng-web
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     build:
       context: frontend
       args:

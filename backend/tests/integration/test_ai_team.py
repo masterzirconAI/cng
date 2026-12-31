@@ -146,6 +146,32 @@ def test_an_agent_consults_another_one(ai):  # noqa: F811
     assert "Rien de neuf." in ai.body(3)["messages"][-1]["content"]
 
 
+def test_several_agents_work_at_the_same_time(ai):  # noqa: F811
+    """Each one waits for the other: one after the other, this would never end."""
+    import threading
+    ai.model(ai.provider())
+    helpers = [ai.agent(name=f"Aide {n}") for n in (1, 2)]
+    codes = [execute("select code from ai.agents where id = %s", h) for h in helpers]
+    together, late = threading.Barrier(2, timeout=10), []
+    chat = ai.server.chat
+
+    def answer(step):
+        if step == "Vu":
+            try:
+                together.wait()
+            except threading.BrokenBarrierError:
+                late.append(step)
+        return chat(step)
+    ai.server.chat = answer
+    try:
+        run = ai.ask(ai.agent(helpers=helpers, name="Chef"), [("ask_agent", {"agent": c, "question": f"Pour {c} ?"}) for c in codes], "Vu", "Vu", "Fini.")
+    finally:
+        ai.server.chat = chat
+    assert run["answer"] == "Fini." and not late and run["ai_generated"] is True
+    assert sorted(s["agent"] for s in run["steps"] if s["kind"] == "model") == ["Aide 1", "Aide 2", "Chef", "Chef"]
+    assert [m["tool_call_id"] for m in ai.body()["messages"] if m["role"] == "tool"] == ["c0", "c1"]  # the answers keep the order of the questions
+
+
 def test_what_a_consultation_refuses(ai):  # noqa: F811
     ai.model(ai.provider())
     helper = ai.agent(name="Aide")
@@ -155,7 +181,7 @@ def test_what_a_consultation_refuses(ai):  # noqa: F811
     assert run["answer"] == "Tant pis." and [s["ok"] for s in run["steps"] if s["kind"] == "tool"] == [False, False]
     many = [("ask_agent", {"agent": code, "question": "?"})] * 9
     run = ai.ask(chief, many, *["Oui"] * 8, "Fini.")
-    assert run["answer"] == "Fini." and [s["ok"] for s in run["steps"] if s["name"] == "ask_agent"] == [True] * 8 + [False]
+    assert run["answer"] == "Fini." and sorted(s["ok"] for s in run["steps"] if s["name"] == "ask_agent") == [False] + [True] * 8
     # The rights stay those of the person who asks, and an agent cannot consult itself.
     ai.pilot("PUT", f"/ai/agents/{helper}", {"code": code, "name": "Aide", "purpose": "Tester.", "instructions": "Réponds.", "helpers": [helper]}, 422)
     ai.ask(ai.agent("my_notifications"), [("ask_agent", {"agent": code, "question": "?"})], "Non.")

@@ -39,8 +39,8 @@ export async function api<T = void>(path: string, body?: unknown, method: Method
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
-/** Without a name, uses the one given by the server. */
-export async function download(path: string, name?: string, body?: unknown) {
+/** Without a name, uses the one given by the server. Gives back the header `X-Next`, for what comes by parts. */
+export async function download(path: string, name?: string, body?: unknown): Promise<string | null> {
   const response = await send(path, body ? "POST" : "GET", body);
   const filename = name ?? /filename=([\w.-]+)/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "export";
   const url = URL.createObjectURL(await response.blob());
@@ -49,6 +49,7 @@ export async function download(path: string, name?: string, body?: unknown) {
   link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return response.headers.get("X-Next");
 }
 
 export const message = (error: unknown) => (error instanceof Error ? error.message : "Une erreur est survenue");

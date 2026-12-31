@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     s3_secret_key: SecretStr = SecretStr("")
     azure_connection_string: SecretStr = SecretStr("")
     azure_container: str = "cng-documents"
+    requests_per_address: int = 300  # per minute and per API process, for visitors without an account and for refused sessions
+    ai_workers: int = 3  # requests to agents that one worker answers at the same time
     clamav_host: str = ""  # host or host:port of clamd; files are not scanned without it
     backup_root: str = ""  # folder of the copies, on another disk than the files
     backup_database_url: SecretStr = SecretStr("")  # direct connection to PostgreSQL, used by pg_dump only

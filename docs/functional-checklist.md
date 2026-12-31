@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000`, `20261231020000`, `20261231030000`, `20261231040000`, `20261231050000`, `20261231060000`, `20261231070000` et `20261231080000`, `20261231090000`, `20261231100000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000`, `20261231020000`, `20261231030000`, `20261231040000`, `20261231050000`, `20261231060000`, `20261231070000` et `20261231080000`, `20261231090000`, `20261231100000` et `20261231400000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -59,13 +59,13 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 276 points d'accès, dont 267 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 279 points d'accès, dont 277 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
 | Clés d'API et droits par clé | Rôles par société, date de fin, révocation immédiate, affichage unique. Une clé ne gère jamais les accès | OAuth pour des applications tierces | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Suivi de la consommation | Par entreprise, par compte et par clé, 90 jours, avec les erreurs et les durées | Alertes, coûts, facturation à l'usage | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Limite de requêtes par minute | Réglable, par compte et par clé, dans chaque programme d'API | Compteur commun à plusieurs programmes, limite par offre | API : réussi | PARTIALLY_IMPLEMENTED |
+| Protection contre les abus | Limite par minute réglable par compte et par clé, limite par adresse pour les visiteurs sans compte, requêtes de 1 Mo au maximum sans fichier | Compteur commun à plusieurs programmes, limite par offre | API : réussi | PARTIALLY_IMPLEMENTED |
 | Passerelle : délais, adresses IP, répartition de charge | | Tout, dépend de l'hébergement | Aucun | BLOCKED_BY_DEPENDENCY |
 
 ## Entreprises et offres
@@ -304,7 +304,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Choix automatique du modèle | Gratuit d'abord, moins cher ou meilleure qualité. Relais si un fournisseur échoue | Choix selon la durée de réponse, règles personnalisées | API : réussi | PARTIALLY_IMPLEMENTED |
 | Budgets | Par mois, pour CNG et par entreprise, et demandes par personne et par jour | Alertes avant la limite, budget par agent. Plusieurs programmes en parallèle peuvent dépasser d'un appel chacun | API : réussi | PARTIALLY_IMPLEMENTED |
 | Agents | Consignes, outils, limites et version gérés par le Pilote. 5 exemples inactifs | Agents spécialisés de tous les métiers, retour à une version | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Plusieurs agents ensemble | Un agent en consulte d'autres, choisis par le Pilote, dans la même demande : un seul niveau, 8 consultations au maximum, mêmes droits et mêmes budgets | Travail en parallèle, plusieurs niveaux | Navigateur et API, avec un faux fournisseur : réussi | IMPLEMENTED_NEEDS_TESTING |
+| Plusieurs agents ensemble | Un agent en consulte d'autres, choisis par le Pilote, dans la même demande : un seul niveau, 8 consultations au maximum, jusqu'à 4 en même temps, mêmes droits et mêmes budgets. Un programme traite 3 demandes à la fois | Plusieurs niveaux | Navigateur et API, avec un faux fournisseur : réussi | IMPLEMENTED_NEEDS_TESTING |
 | Recherche par le sens (RAG) | Dans les documents, pour les personnes et pour les agents. Accord de l'entreprise exigé, données effacées si elle l'arrête, documents sensibles exclus sauf fournisseur approuvé | Autres données que les documents, index pour de très gros volumes, qualité à mesurer avec un vrai modèle | Navigateur et API, avec un faux fournisseur : réussi | IMPLEMENTED_NEEDS_TESTING |
 | Outils | 6 outils de lecture (documents, rapports, projets, notifications) et 2 propositions (tâche, commentaire), avec les droits de la personne | Outils des autres modules | API : réussi | PARTIALLY_IMPLEMENTED |
 | Accord humain | Toute écriture attend l'accord de la personne, puis revérifie ses droits | Accord par une autre personne selon le risque | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
@@ -324,6 +324,17 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Décision | Étape par étape, refus motivé, notification avec lien. Le module reçoit le résultat et sa règle habituelle s'efface | Délégation pendant une absence | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Protection | Personne ne valide sa demande. Une étape vide revient à un administrateur. Une facture corrigée recommence le circuit | Aucun | API : réussi | VERIFIED_OPERATIONAL |
 | Relances | Délai réglable par entreprise | Escalade vers une autre personne | API : réussi | PARTIALLY_IMPLEMENTED |
+
+## Conformité et réversibilité
+
+- Fichiers : `backend/app/modules/exports/`, `frontend/src/company/ExportData.tsx`, `frontend/src/pages/Legal.tsx`. API : `/tenants/{id}/export`, `/legal`
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Export de toutes les données d'une entreprise | Une archive lisible par un autre logiciel, puis les fichiers par parties. Tous les droits exigés, trace dans l'audit | Export planifié | API : réussi | VERIFIED_OPERATIONAL |
+| Mentions légales et données personnelles | Page publique, identité de l'éditeur dans les réglages | Identité à remplir, relecture juridique, contrats de vente et de sous-traitance | API : réussi | PARTIALLY_IMPLEMENTED |
+| Effacement des données d'une personne | Suppression définitive des documents | Salariés, prospects et comptes | Aucun | PARTIALLY_IMPLEMENTED |
+| Logiciel de caisse (article 286 du CGI) | Paiements impossibles à modifier dans la base | Clôtures périodiques et archives, attestation de l'éditeur. À trancher si des clients encaissent des particuliers | Aucun | NOT_IMPLEMENTED |
 
 ## Déploiement et documentation
 

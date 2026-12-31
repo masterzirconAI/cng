@@ -20,6 +20,14 @@
 - The `service_role` key bypasses RLS. Only the API and the worker have it. Every route that uses it checks the caller first, and SQL functions check again.
 - `backend/tests/db` and `backend/tests/integration` try to cross tenants, entities and roles.
 
+- `test_api_security.py` calls every route without a session, then as the administrator of another tenant. It also checks grants, RLS and `search_path` in the database. New routes are covered automatically.
+
+## Abuse of the API
+
+- Each account and API key has a limit per minute (platform setting). Each address has one too, for guests, signers, key exchange and refused sessions: `REQUESTS_PER_ADDRESS`. Both are counted in each API process.
+- A request without a file is limited to 1 MB, one with a file to 26 MB, even when it does not declare its size.
+- Accounts come from invitations only. Public sign-up must be off in Supabase Auth, with passwords of 12 characters or more: `supabase/config.toml` does it locally, the [deployment guide](deployment.md) for a hosted project.
+
 ## Data
 
 - Issued invoices, posted entries and audit events cannot change. Triggers refuse it, even for the API.
@@ -30,6 +38,8 @@
 ## AI
 
 - Off by default. It needs the Pilot, the tenant and a licence for the person.
+- Up to four agents work at the same time for one request, with the same rights and budgets. A monthly budget can then be exceeded by the calls in progress.
+- Answers are marked `ai_generated` in the API and announced as such on the screen.
 - An agent has the rights of the person who asks. It cannot write: it proposes, and the person approves.
 - Search by meaning sends the text of documents to the provider of the embedding model. The tenant turns it on separately, and its vectors are erased when it turns it off.
 - Confidential data goes only to a provider approved for it by both the tenant and the Pilot.
@@ -41,5 +51,6 @@
 ## Known gaps
 
 - No single sign-on, no recovery codes for the second factor.
-- No external penetration test.
+- No external penetration test. It is recommended before the first customer.
+- The limits of requests are not shared between several API processes. Add one in the proxy when there is more than one.
 - Pillow 13.0.0 is reported for CVE-2026-137940 (`ImageMath`). No fixed version existed on 30 December 2026. CNG does not use `ImageMath`.

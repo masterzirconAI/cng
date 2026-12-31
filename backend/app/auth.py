@@ -10,7 +10,7 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from supabase import AuthApiError, Client, ClientOptions, create_client
+from supabase import AuthApiError, AuthError, Client, ClientOptions, create_client
 
 from . import limits, platform_settings
 from .config import get_settings
@@ -57,12 +57,17 @@ def bearer_token(credentials: Annotated[HTTPAuthorizationCredentials | None, Dep
 
 # The token is checked before the Supabase client is built.
 def current_user(request: Request, token: Annotated[str, Depends(bearer_token)], sb: Supabase) -> CurrentUser:
+    refused = f"refused:{limits.address(request)}"
+    limits.reached(refused, get_settings().requests_per_address)  # someone trying tokens no longer reaches Supabase Auth
     try:
         response = sb.auth.get_user(token)
     except AuthApiError as exc:
         # Only a refusal of the token is a 401; an outage must not look like one.
         if exc.status in (400, 401, 403, 404):
+            limits.check(refused, get_settings().requests_per_address)
             raise HTTPException(401, "Invalid session") from exc
+        raise HTTPException(503, "Authentication service unavailable") from exc
+    except AuthError as exc:  # no answer at all
         raise HTTPException(503, "Authentication service unavailable") from exc
     if not response or not response.user:
         raise HTTPException(401, "Invalid session")

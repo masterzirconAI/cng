@@ -6,7 +6,7 @@ from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, EmailStr, Field, SecretStr, StringConstraints
 
 from ... import limits, mail, platform_settings
@@ -19,7 +19,7 @@ from .viewing import count_pages, page_picture
 
 log = logging.getLogger("cng.sharing")
 router = APIRouter(prefix="/api/v1/tenants/{tenant_id}/documents/{document_id}", tags=["document sharing"])
-guests = APIRouter(prefix="/api/v1/shared", tags=["guests"])
+guests = APIRouter(prefix="/api/v1/shared", tags=["guests"], dependencies=[Depends(limits.visitor)])
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
 
 

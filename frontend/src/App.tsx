@@ -5,6 +5,7 @@ import { link } from "./lib/link";
 import { mustSetPassword, supabase } from "./lib/supabase";
 import { AboutApi } from "./pages/AboutApi";
 import { Account } from "./pages/Account";
+import { Legal } from "./pages/Legal";
 import { Login, SecondFactor, SetPassword } from "./pages/Auth";
 import { Platform } from "./pages/Platform";
 import { Shared } from "./pages/Shared";
@@ -16,6 +17,7 @@ const PLATFORM = "platform", ACCOUNT = "account";
 export default function App() {
   if (window.location.pathname === "/shared") return <Shared />;
   if (window.location.pathname === "/sign") return <Sign />;
+  if (window.location.pathname === "/legal") return <Legal />;
   return window.location.pathname === "/about-api" ? <AboutApi /> : <Session />;
 }
 
@@ -85,6 +87,7 @@ function Shell() {
           <span>{me?.user.email}</span>
           <button className={current === ACCOUNT ? "nav active" : "nav"} onClick={() => setChosen(ACCOUNT)}>Mon compte</button>
           <a className="nav" href="/about-api">About API</a>
+          <a className="nav" href="/legal">Mentions légales et données</a>
           <button className="nav" onClick={() => supabase!.auth.signOut()}>Se déconnecter</button>
         </div>
       </aside>

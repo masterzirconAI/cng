@@ -79,13 +79,13 @@ def send_next_document(sb, settings: dict) -> bool:
     return True
 
 
-def run_agents(url: str, key: str, stop: threading.Event) -> None:
-    """In its own thread and with its own connection: an answer can take minutes, and documents must not wait."""
+def run_agents(url: str, key: str, stop: threading.Event, plans: bool = True) -> None:
+    """In its own thread and with its own connection: an answer can take minutes, and nobody must wait for it. Only one thread `plans` the scheduled requests."""
     from supabase import create_client
     sb, next_schedules = create_client(url, key), 0.0
     while not stop.is_set():
         try:
-            if time.monotonic() >= next_schedules:
+            if plans and time.monotonic() >= next_schedules:
                 next_schedules = time.monotonic() + SCHEDULES
                 sb.schema("ai").rpc("run_schedules", {}).execute()
             busy = run_next(sb) or index_next(sb)
@@ -133,8 +133,8 @@ def main() -> None:
     stop = threading.Event()
     for name in (signal.SIGTERM, signal.SIGINT):
         signal.signal(name, lambda *_: stop.set())  # the current document is finished first
-    agents = threading.Thread(target=run_agents, args=(settings.supabase_url, settings.supabase_service_role_key, stop))
-    agents.start()
+    for n in range(max(1, settings.ai_workers)):
+        threading.Thread(target=run_agents, args=(settings.supabase_url, settings.supabase_service_role_key, stop, n == 0)).start()
     if settings.backup_root:
         threading.Thread(target=run_backups, args=(settings.supabase_url, settings.supabase_service_role_key, stop)).start()
     log.info("Worker started")

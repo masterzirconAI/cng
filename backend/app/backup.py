@@ -46,7 +46,7 @@ def tool(name: str, *arguments: str) -> str:
     """Runs a PostgreSQL command. The password goes through the environment: the list of processes is public."""
     url, base = database()
     environment = os.environ | {"PGHOST": url.hostname, "PGPORT": str(url.port or 5432), "PGUSER": unquote(url.username or "postgres"), "PGPASSWORD": unquote(url.password or ""),
-                                "PGDATABASE": base, "PGSSLMODE": parse_qs(url.query).get("sslmode", ["prefer"])[0]}
+                                "PGDATABASE": base, "PGSSLMODE": parse_qs(url.query).get("sslmode", ["prefer" if url.hostname in ("localhost", "127.0.0.1", "::1") else "require"])[0]}
     try:
         done = subprocess.run([name, *arguments], env=environment, capture_output=True, text=True)
     except FileNotFoundError as exc:

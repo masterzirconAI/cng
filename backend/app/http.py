@@ -12,14 +12,18 @@ from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
 from supabase import PostgrestAPIError
 
 from . import usage
 
 log = logging.getLogger("cng.access")
-MAX_BODY = 26 * 1024 * 1024  # a 25 MB document and its form
+MAX_BODY = 1024 * 1024  # any request without a file
+MAX_UPLOAD = 26 * 1024 * 1024  # a 25 MB document and its form
 REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
+
+TOO_LARGE = "La requête est trop volumineuse."
 
 CODES = {400: "bad_request", 401: "unauthenticated", 403: "forbidden", 404: "not_found", 405: "method_not_allowed", 409: "conflict", 413: "too_large",
          422: "invalid_request", 429: "rate_limited", 500: "internal_error", 502: "upstream_error", 503: "unavailable"}
@@ -53,14 +57,39 @@ def database_error(request: Request, exc: PostgrestAPIError):
     return error(request, status, detail or exc.message)
 
 
+def allowed(headers) -> int:
+    return MAX_UPLOAD if headers.get("content-type", "").lower().startswith("multipart/form-data") else MAX_BODY
+
+
+class BodyLimit:
+    """Counts what really arrives: a request sent by pieces does not declare its size."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        left = allowed(Headers(scope=scope))
+
+        async def counted():
+            nonlocal left
+            message = await receive()
+            left -= len(message.get("body", b""))
+            if left < 0:
+                raise HTTPException(413, TOO_LARGE)
+            return message
+        await self.app(scope, counted, send)
+
+
 async def request_context(request: Request, call_next):
     given = request.headers.get("x-request-id", "")
     request.state.request_id = given if REQUEST_ID.fullmatch(given) else str(uuid4())
     start = time.perf_counter()
     length = request.headers.get("content-length", "")
     try:
-        if length.isdigit() and int(length) > MAX_BODY:
-            response = error(request, 413, "La requête est trop volumineuse.")
+        if length.isdigit() and int(length) > allowed(request.headers):
+            response = error(request, 413, TOO_LARGE)
         else:
             response = await call_next(request)
     except Exception:
@@ -90,6 +119,7 @@ def install(app: FastAPI) -> None:
     if not log.handlers:
         log.addHandler(logging.StreamHandler())
     log.setLevel(logging.INFO)
+    app.add_middleware(BodyLimit)  # inside the next one
     app.middleware("http")(request_context)
     app.add_exception_handler(HTTPException, http_error)
     app.add_exception_handler(RequestValidationError, validation_error)
