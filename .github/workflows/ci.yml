@@ -55,7 +55,7 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.8.0  # a new release can refuse the configuration
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-fra
       - run: supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta
       - run: pip install -r backend/requirements-dev.txt
