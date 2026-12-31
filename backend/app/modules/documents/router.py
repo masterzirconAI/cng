@@ -8,6 +8,8 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from ...auth import Supabase
 from ...tenants import Access, call, require_feature, tenant_access
+from ..ai import embeddings
+from ..ai.providers import ProviderError
 from .service import send, store
 from .storage import MissingFile, open_storage
 
@@ -42,8 +44,24 @@ def list_documents(
 
 @router.get("/modules")
 def list_modules(tenant_id: UUID, member: Member, sb: Supabase):
-    """The entities and modules whose documents the caller can read, and those they can add to."""
-    return {"items": call(sb, "documents", "list_modules", tenant_id, member.user)}
+    """The entities and modules whose documents the caller can read, and those they can add to. `meaning`: they can also search by meaning."""
+    return {"items": call(sb, "documents", "list_modules", tenant_id, member.user), "meaning": embeddings.available(sb, tenant_id, member.user) is not None}
+
+
+class MeaningSearch(BaseModel):
+    query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=500)]
+
+
+@router.post("/meaning")
+def search_by_meaning(tenant_id: UUID, body: MeaningSearch, member: Member, sb: Supabase):
+    """The documents whose text is closest to the query, even with other words. The query is sent to the provider of the search model."""
+    model = embeddings.available(sb, tenant_id, member.user)
+    if not model:
+        raise HTTPException(422, "La recherche par le sens n'est pas disponible.")
+    try:
+        return {"items": embeddings.search(sb, tenant_id, member.user, model, body.query, True, 10)}
+    except ProviderError as exc:
+        raise HTTPException(502, str(exc)) from exc
 
 
 @router.post("", status_code=201)

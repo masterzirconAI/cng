@@ -2,9 +2,10 @@
 import json
 import logging
 import time
+from dataclasses import dataclass
 
 from postgrest.exceptions import APIError
-from pydantic import ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from supabase import Client
 
 from ...auth import CurrentUser
@@ -13,6 +14,7 @@ from .tools import TOOLS, Context, ToolError, definitions
 
 log = logging.getLogger("cng.ai")
 MAX_RESULT = 40_000  # characters of one tool result
+MAX_CONSULTATIONS = 8  # of other agents, for one request
 
 
 class Stopped(Exception):
@@ -23,8 +25,21 @@ class Cancelled(Exception):
     pass
 
 
-def instructions(job: dict) -> str:
-    agent = job["agent"]
+class Question(BaseModel):
+    """Asks another agent. It sees neither this exchange nor the first question."""
+    model_config = ConfigDict(extra="forbid")
+    agent: str
+    question: str = Field(min_length=1, max_length=4000)
+
+
+def consultation(helpers: list[dict]) -> dict:
+    schema = Question.model_json_schema()
+    schema["properties"]["agent"]["enum"] = [h["code"] for h in helpers]
+    who = " ; ".join(f"{h['code']} : {h['purpose']}" for h in helpers)
+    return {"name": "ask_agent", "description": f"Pose une question à un autre agent, qui répond avec ses propres outils. Il ne voit pas cet échange : donne-lui tout ce qu'il doit savoir. {who}", "schema": schema}
+
+
+def instructions(job: dict, agent: dict) -> str:
     return f"""Tu es « {agent['name']} », un agent de CNG, le logiciel de gestion de l'entreprise {job['company']}. Nous sommes le {job['today']}.
 Ton rôle : {agent['purpose']}
 
@@ -62,22 +77,58 @@ def use_tool(context: Context, run_id: str, allowed: list[str], asked: Call) -> 
         return explain(exc), False
 
 
-def attempt(sb: Client, job: dict, model: dict, wrote: list[bool]) -> str:
-    """The answer of one model. `wrote` tells whether a proposal was made: the request is then not started again."""
-    db, agent = sb.schema("ai"), job["agent"]
+@dataclass
+class Progress:
+    wrote: bool = False  # a proposal was made: the request is then not started again
+    consultations: int = 0
+
+
+def consult(sb: Client, job: dict, asking: dict, given, progress: Progress) -> tuple[str, bool]:
+    """The answer of another agent, for the agent that asked. One that may have read confidential data only speaks to models that may receive it, both ways."""
+    try:
+        asked = Question.model_validate(given)
+    except ValidationError:
+        return "Agent ou question inconnus.", False
+    helper = next((h for h in job["helpers"] if h["code"] == asked.agent), None)
+    if not helper:
+        return "Agent ou question inconnus.", False
+    if progress.consultations >= MAX_CONSULTATIONS:
+        return "Trop d'agents ont déjà été consultés pour cette demande. Réponds avec ce que tu sais.", False
+    progress.consultations += 1
+    error = "Aucun modèle n'est disponible pour cet agent."
+    for model in helper["models"]:
+        if asking["confidential"] and not model["confidential"]:
+            continue
+        try:
+            return attempt(sb, job, model | {"confidential": asking["confidential"]}, progress, helper, asked.question), True
+        except ProviderError as exc:
+            sb.schema("ai").rpc("record_check", {"p_id": model["id"], "p_ok": False, "p_ms": None, "p_message": str(exc)}).execute()
+            error = str(exc)
+            if progress.wrote:
+                break
+        except Stopped as exc:
+            return str(exc), False
+    return error, False
+
+
+def attempt(sb: Client, job: dict, model: dict, progress: Progress, helper: dict | None = None, question: str = "") -> str:
+    """The answer of one model, for the agent of the request or for one it consults."""
+    db, agent = sb.schema("ai"), helper or job["agent"]
     context = Context(sb, job["tenant_id"], CurrentUser(id=job["user_id"], email=None), model["confidential"])
+    helpers = [] if helper else job["helpers"]  # one level only
 
     def record(kind: str, name: str, started: float, ok: bool, tokens=(0, 0)) -> None:
         db.rpc("record_step", {"p_id": job["id"], "p_kind": kind, "p_name": name, "p_model": model["id"] if kind == "model" else None, "p_input": tokens[0], "p_output": tokens[1],
-                               "p_ms": int((time.monotonic() - started) * 1000), "p_ok": ok}).execute()
+                               "p_ms": int((time.monotonic() - started) * 1000), "p_ok": ok, "p_agent": agent["id"]}).execute()
 
-    talk = open_conversation(model, instructions(job), definitions(agent["tools"]), agent["max_output_tokens"])
-    for past in job["history"]:
+    tools = definitions(agent["tools"]) + ([consultation(helpers)] if helpers else [])
+    talk = open_conversation(model, instructions(job, agent), tools, agent["max_output_tokens"])
+    for past in [] if helper else job["history"]:
         talk.say("user", past["question"])
         talk.say("assistant", past["answer"])
-    talk.say("user", job["question"])
+    talk.say("user", question or job["question"])
     for step in range(1, agent["max_steps"] + 1):
-        refusal = db.rpc("check_run", {"p_id": job["id"], "p_model": model["id"]}).execute().data
+        refusal = db.rpc("check_run", {"p_id": job["id"], "p_model": model["id"], "p_agent": agent["id"]}).execute().data
         if refusal == "cancelled":
             raise Cancelled
         if refusal:
@@ -98,9 +149,12 @@ def attempt(sb: Client, job: dict, model: dict, wrote: list[bool]) -> str:
         results = []
         for asked in reply.calls:
             started = time.monotonic()
-            text, ok = use_tool(context, job["id"], agent["tools"], asked)
-            wrote[0] = wrote[0] or (ok and bool(TOOLS[asked.name].execute))
-            record("tool", asked.name if asked.name in TOOLS else "inconnu", started, ok)
+            if asked.name == "ask_agent" and helpers:
+                text, ok = consult(sb, job, model, asked.input, progress)
+            else:
+                text, ok = use_tool(context, job["id"], agent["tools"], asked)
+                progress.wrote = progress.wrote or (ok and bool(TOOLS[asked.name].execute))
+            record("tool", asked.name if asked.name in TOOLS or asked.name == "ask_agent" else "inconnu", started, ok)
             results.append((asked, text, ok))
         talk.results(results)
     raise Stopped("L'agent n'a pas terminé dans le nombre d'étapes prévu.")
@@ -114,20 +168,20 @@ def run_next(sb: Client) -> bool:
         return False
     if job.get("refused"):
         return True
-    answer, error, used, confidential, wrote = None, "Aucun modèle n'est disponible.", None, any(past["confidential"] for past in job["history"]), [False]
+    answer, error, used, confidential, progress = None, "Aucun modèle n'est disponible.", None, any(past["confidential"] for past in job["history"]), Progress()
     # What an approved provider answered may repeat confidential data: another one must not receive it.
     models = [m for m in job["models"] if m["confidential"]] if confidential else job["models"]
     try:
         for model in models:
             used, confidential = model["id"], model["confidential"]
             try:
-                answer, error = attempt(sb, job, model, wrote), None
+                answer, error = attempt(sb, job, model, progress), None
                 break
             except ProviderError as exc:
                 log.warning("Model %s failed: %s", model["model"], exc)
                 db.rpc("record_check", {"p_id": model["id"], "p_ok": False, "p_ms": None, "p_message": str(exc)}).execute()
                 error = str(exc)
-                if wrote[0]:
+                if progress.wrote:
                     break
     except Cancelled:
         return True

@@ -101,8 +101,7 @@ class ChatConversation:
         except (httpx.HTTPError, httpx.InvalidURL) as exc:
             raise ProviderError("Le fournisseur ne répond pas.") from exc
         if response.status_code != 200:
-            raise ProviderError({401: "La clé du fournisseur est refusée.", 403: "La clé n'a pas accès à ce modèle.", 404: "Ce modèle n'existe pas chez le fournisseur.",
-                                 429: "Le quota du fournisseur est atteint."}.get(response.status_code, f"Le fournisseur a répondu par une erreur ({response.status_code})."))
+            raise ProviderError(explain_status(response.status_code))
         try:
             data = response.json()
             choice = data["choices"][0]
@@ -129,16 +128,24 @@ class ChatConversation:
         self.messages += [{"role": "tool", "tool_call_id": call.id, "content": text} for call, text, _ in results]
 
 
-def has_key(provider: str) -> bool:
+def explain_status(status: int) -> str:
+    return {401: "La clé du fournisseur est refusée.", 403: "La clé n'a pas accès à ce modèle.", 404: "Ce modèle n'existe pas chez le fournisseur.",
+            429: "Le quota du fournisseur est atteint."}.get(status, f"Le fournisseur a répondu par une erreur ({status}).")
+
+
+def secret(provider: str) -> str:
     key = get_settings().ai_keys.get(provider)
-    return bool(key and key.get_secret_value())
+    return key.get_secret_value() if key else ""
+
+
+def has_key(provider: str) -> bool:
+    return bool(secret(provider))
 
 
 def open_conversation(model: dict, system: str, tools: list[dict], max_tokens: int) -> AnthropicConversation | ChatConversation:
-    key = get_settings().ai_keys.get(model["provider"])
-    secret = key.get_secret_value() if key else ""
+    key = secret(model["provider"])
     if model["protocol"] == "anthropic":
-        if not secret:
+        if not key:
             raise ProviderError("La clé de ce fournisseur n'est pas sur le serveur.")
-        return AnthropicConversation(model, secret, system, tools, max_tokens)
-    return ChatConversation(model, secret, system, tools, max_tokens)
+        return AnthropicConversation(model, key, system, tools, max_tokens)
+    return ChatConversation(model, key, system, tools, max_tokens)

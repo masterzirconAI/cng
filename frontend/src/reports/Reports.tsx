@@ -1,24 +1,27 @@
 import { useState } from "react";
-import { day, money } from "../billing/types";
 import { download, type EntityAccess } from "../lib/api";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
 import { today } from "../purchasing/types";
+import { CustomReports } from "./CustomReports";
+import { isNumber, show, type Type, type Value } from "./values";
 
-type Type = "text" | "date" | "month" | "money" | "number" | "integer";
 type Report = { code: string; domain: string; title: string; uses_period: boolean; permission: string; columns: { key: string; label: string; type: Type }[] };
-type Value = string | number | null;
 type Result = Report & { rows: Record<string, Value>[]; totals: Record<string, number> };
 
-const isNumber = (type: Type) => ["money", "number", "integer"].includes(type);
-function show(value: Value, type: Type) {
-  if (value === null || value === "") return "—";
-  if (type === "money") return money(Number(value));
-  if (isNumber(type)) return Number(value).toLocaleString("fr-FR");
-  if (type === "date") return day(String(value));
-  return type === "month" ? new Date(`${value}-01T12:00:00`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : value;
+type Props = { base: string; entities: EntityAccess[] };
+
+export function Reports(props: Props & { canManage: boolean }) {
+  const [custom, setCustom] = useState(false);
+  return (
+    <>
+      <h1>Rapports</h1>
+      <div className="tabs" role="group" aria-label="Rapports">{[false, true].map((c) => <button key={String(c)} className={c === custom ? "active" : ""} aria-pressed={c === custom} onClick={() => setCustom(c)}>{c ? "Rapports sur mesure" : "Rapports prêts"}</button>)}</div>
+      {custom ? <CustomReports {...props} /> : <Ready {...props} />}
+    </>
+  );
 }
 
-export function Reports({ base, entities }: { base: string; entities: EntityAccess[] }) {
+function Ready({ base, entities }: Props) {
   const { data: list, error } = useLoad<{ items: Report[] }>(`${base}/reports`);
   const [chosen, setChosen] = useState("");
   const [start, setStart] = useState(`${today().slice(0, 4)}-01-01`);
@@ -35,7 +38,7 @@ export function Reports({ base, entities }: { base: string; entities: EntityAcce
   const domains = [...new Set(list.items.map((r) => r.domain))];
   return (
     <>
-      <div className="title-row"><h1>Rapports</h1><button className="secondary" disabled={busy || !data?.rows.length} onClick={() => run(() => download(`${base}/reports/${report.code}/csv${query}`, `${report.code}.csv`))}>Exporter pour Excel (CSV)</button></div>
+      <div className="title-row"><span /><button className="secondary" disabled={busy || !data?.rows.length} onClick={() => run(() => download(`${base}/reports/${report.code}/csv${query}`, `${report.code}.csv`))}>Exporter pour Excel (CSV)</button></div>
       <section className="panel"><div className="fields">
         <Field label="Rapport"><select value={report.code} onChange={(e) => setChosen(e.target.value)}>{domains.map((d) => <optgroup key={d} label={d}>{list.items.filter((r) => r.domain === d).map((r) => <option key={r.code} value={r.code}>{r.title}</option>)}</optgroup>)}</select></Field>
         {readable.length > 1 && <Field label="Société"><select value={place} onChange={(e) => setEntity(e.target.value)}><option value="">Toutes</option>{readable.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></Field>}

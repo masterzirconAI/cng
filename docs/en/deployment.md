@@ -4,7 +4,7 @@ The images and `docker-compose.yml` run on one server. The database, the account
 
 ## 1. Database
 
-1. Apply the files of `supabase/migrations/` in order, for example with `supabase db push`. **Back up first** and try on a copy: the AI and workflow migrations drop empty draft tables.
+1. Apply the files of `supabase/migrations/` in order, for example with `supabase db push`. **Back up first** and try on a copy: the AI and workflow migrations drop empty draft tables. The `vector` extension is created by them.
 2. In the Data API settings, expose only: `platform`, `iam`, `licensing`, `audit`, `billing`, `core`, `documents`, `hr`, `procurement`, `inventory`, `finance`, `crm`, `projects`, `reports`, `payroll`, `ai` and `workflow`.
 3. In the Auth settings, set the site URL and the redirect URL to the address of the application, configure an SMTP server, enable TOTP and disable public sign-up.
 

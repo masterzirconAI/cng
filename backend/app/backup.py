@@ -149,6 +149,7 @@ def restore(name: str, sb) -> int:
         if not present:
             storage.put(file["storage_key"], copies.get(file["storage_key"]), file["mime_type"])
     tool("pg_restore", "--exit-on-error", "--no-owner", "--data-only", "--single-transaction", f"--dbname={base}", str(folder / name / "accounts.dump"))
+    tool("psql", "-v", "ON_ERROR_STOP=1", "-c", "create schema if not exists extensions", "-c", "create extension if not exists vector with schema extensions")
     tool("pg_restore", "--exit-on-error", "--no-owner", "--single-transaction", f"--dbname={base}", str(folder / name / "cng.dump"))
     tool("psql", "-v", "ON_ERROR_STOP=1", "-c", AFTER, "-c", "notify pgrst, 'reload schema'")
     # Every file is now in the storage of the new project, wherever it was before.

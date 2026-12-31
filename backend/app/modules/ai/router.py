@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, StringConstraints, field_validator, model
 
 from ...auth import CurrentUser, Operator, Supabase
 from ...tenants import Access, call, tenant_access
+from .embeddings import embed
 from .providers import ProviderError, has_key, open_conversation
 from .runner import explain
 from .tools import TOOLS, Context
@@ -41,6 +42,7 @@ class ModelInput(BaseModel):
     provider_id: UUID
     model: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     name: Name
+    purpose: Literal["chat", "embedding"] = Field("chat", description="`embedding`: only serves the search by meaning")
     is_free: bool
     input_price: Price = 0
     output_price: Price = 0
@@ -58,6 +60,7 @@ class AgentInput(BaseModel):
     purpose: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=300)]
     instructions: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=10_000)]
     tools: list[str] = []
+    helpers: Annotated[list[UUID], Field(max_length=10)] = Field([], description="The agents it can question")
     strategy: Literal["free_first", "cheapest", "quality"] = "free_first"
     min_quality: Annotated[int, Field(ge=1, le=3)] = 1
     model_id: UUID | None = None
@@ -135,9 +138,12 @@ def check_model(model_id: UUID, admin: Operator, sb: Supabase):
         raise HTTPException(422, "Autorisez d'abord les modèles payants dans Réglages.")
     started, problem = time.monotonic(), ""
     try:
-        talk = open_conversation(model, "Réponds par un seul mot.", [], 500)
-        talk.say("user", "Réponds OK.")
-        problem = talk.ask().problem
+        if model["purpose"] == "embedding":
+            embed(model, ["Bonjour"])
+        else:
+            talk = open_conversation(model, "Réponds par un seul mot.", [], 500)
+            talk.say("user", "Réponds OK.")
+            problem = talk.ask().problem
     except ProviderError as exc:
         problem = str(exc)
     result = {"ok": not problem, "ms": int((time.monotonic() - started) * 1000), "message": problem}

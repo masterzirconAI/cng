@@ -40,8 +40,8 @@ export async function api<T = void>(path: string, body?: unknown, method: Method
 }
 
 /** Without a name, uses the one given by the server. */
-export async function download(path: string, name?: string) {
-  const response = await send(path, "GET");
+export async function download(path: string, name?: string, body?: unknown) {
+  const response = await send(path, body ? "POST" : "GET", body);
   const filename = name ?? /filename=([\w.-]+)/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "export";
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement("a");

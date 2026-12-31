@@ -25,7 +25,7 @@ const unique = (values: string[]) => [...new Set(values)];
 
 export function Files({ tenantId, entities, licensed, admin, target }: { tenantId: string; entities: EntityAccess[]; licensed: boolean; admin: boolean; target: string | null }) {
   const path = `/api/v1/tenants/${tenantId}/documents`;
-  const places = useLoad<{ items: Place[] }>(`${path}/modules`);
+  const places = useLoad<{ items: Place[]; meaning: boolean }>(`${path}/modules`);
   const [filter, setFilter] = useState({ search: "", module: "", entity_id: "", archived: false, to_review: false });
   const [open, setOpen] = useState<string | null>(target);
   const [adding, setAdding] = useState(false);
@@ -44,6 +44,7 @@ export function Files({ tenantId, entities, licensed, admin, target }: { tenantI
       {!licensed && <div className="notice banner">L'offre de votre entreprise ne comprend pas les documents. Ceux qui existent restent consultables.</div>}
       <Alert>{places.error}</Alert>
       {adding && <Upload path={path} places={writable} entities={entities} onDone={setOpen} onCancel={() => setAdding(false)} />}
+      {places.data?.meaning && <Meaning path={path} onOpen={setOpen} />}
       <section className="panel">
         <div className="filters">
           <input type="search" aria-label="Rechercher un document" placeholder="Titre ou texte du document" value={filter.search} onChange={(e) => set({ search: e.target.value })} />
@@ -61,6 +62,32 @@ export function Files({ tenantId, entities, licensed, admin, target }: { tenantI
         <List key={query.toString()} path={`${path}?${query}`} entities={entities} onOpen={setOpen} />
       </section>
     </>
+  );
+}
+
+type Close = { id: string; title: string; module: string; classification: Classification; passage: string; closeness: number };
+
+/** The start of the passage, on one line and without the title that precedes it. */
+const extract = (d: Close) => {
+  const text = d.passage.replace(`${d.title}\n`, "").replace(/\s+/g, " ");
+  return text.length > 320 ? `${text.slice(0, 320)}…` : text;
+};
+
+/** Finds documents that say the same thing with other words. */
+function Meaning({ path, onOpen }: { path: string; onOpen: (id: string) => void }) {
+  const [found, setFound] = useState<Close[] | null>(null);
+  const { busy, error, run } = useAction();
+  return (
+    <section className="panel" aria-label="Recherche par le sens">
+      <form className="filters" onSubmit={(e) => { e.preventDefault(); const query = new FormData(e.currentTarget).get("query"); run(async () => setFound((await api<{ items: Close[] }>(`${path}/meaning`, { query })).items)); }}>
+        <input type="search" name="query" required maxLength={500} aria-label="Ce que dit le document" placeholder="Décrivez ce que vous cherchez : qui paie les réparations du local ?" />
+        <button className="secondary" disabled={busy}>{busy ? "Recherche…" : "Chercher par le sens"}</button>
+        {found && <button type="button" className="link-button" onClick={() => setFound(null)}>Effacer</button>}
+      </form>
+      <Alert>{error}</Alert>
+      {found && <ul className="talk">{found.map((d) => <li key={d.id}><header><button className="link-button" onClick={() => onOpen(d.id)}>{d.title}</button> <span>{MODULES[d.module]}</span>{d.classification === "confidential" && <span className="status bad">Confidentiel</span>}</header><p>{extract(d)}</p></li>)}
+        {!found.length && <li>Aucun document proche.</li>}</ul>}
+    </section>
   );
 }
 

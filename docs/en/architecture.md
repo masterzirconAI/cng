@@ -45,5 +45,5 @@ Each one has a folder in `backend/app/modules/`, a schema in the database and a 
 | `crm`, `projects` | `crm`, `projects` | Leads, opportunities, projects, tasks |
 | `documents` | `documents` | Files, versions, OCR, search, sharing, guests, approvals |
 | `workflow` | `workflow` | Approval circuits |
-| `ai` | `ai` | Providers, models, agents, runs, budgets |
-| `reports`, `notifications` | `reports`, `core` | Reports, CSV export, notifications |
+| `ai` | `ai` | Providers, models, agents that consult each other, runs, budgets, embeddings (vectors are in `documents.chunks`, with pgvector) |
+| `reports`, `notifications` | `reports`, `core` | Ready reports, reports built by users (views `reports.src_*`, listed in `reports.fields`), CSV export, notifications |

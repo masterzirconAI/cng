@@ -146,7 +146,7 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
         {tab === "suppliers" && <Suppliers base={root} canWrite={buyers.length > 0} />}
         {tab === "stock" && <Stock base={root} entities={access.entities.filter((e) => e.permissions.includes("inventory.read"))} licensed={features.includes("inventory")} />}
         {tab === "documents" && <Files tenantId={tenant.id} entities={access.entities} licensed={features.includes("documents")} admin={access.permissions.includes("tenant.manage")} target={target} />}
-        {tab === "reports" && <Reports base={root} entities={access.entities} />}
+        {tab === "reports" && <Reports base={root} entities={access.entities} canManage={access.permissions.includes("tenant.manage")} />}
         {tab === "approvals" && <Approvals base={root} target={target} />}
         {tab === "circuits" && <Circuits base={root} />}
         {tab === "agents" && <Agents base={root} target={target} />}

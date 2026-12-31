@@ -5,11 +5,11 @@ import { euros, STATUSES } from "./labels";
 
 type Provider = { id?: string; code: string; name: string; protocol: string; base_url: string; allows_confidential: boolean; is_active: boolean; has_key?: boolean };
 type Model = {
-  id?: string; provider_id: string; model: string; name: string; is_free: boolean; input_price: number; output_price: number; context_tokens: number; supports_tools: boolean;
+  id?: string; purpose: "chat" | "embedding"; provider_id: string; model: string; name: string; is_free: boolean; input_price: number; output_price: number; context_tokens: number; supports_tools: boolean;
   quality: number; priority: number; daily_requests: number | null; is_active: boolean; checked_at?: string | null; check_ok?: boolean | null; check_message?: string | null; requests_today?: number;
 };
 type Agent = {
-  id?: string; code: string; name: string; purpose: string; instructions: string; tools: string[]; strategy: string; min_quality: number; model_id: string | null;
+  id?: string; code: string; name: string; purpose: string; instructions: string; tools: string[]; helpers: string[]; strategy: string; min_quality: number; model_id: string | null;
   max_steps: number; max_output_tokens: number; is_active: boolean; version?: number;
 };
 type Registry = {
@@ -22,8 +22,8 @@ const PROTOCOLS = { openai: "Compatible OpenAI (Mistral, Gemini, Groq, Ollama…
 const QUALITIES = { 1: "Simple", 2: "Bonne", 3: "La meilleure" };
 const STRATEGIES = { free_first: "Gratuit d'abord", cheapest: "Le moins cher", quality: "La meilleure qualité" };
 const NEW_PROVIDER: Provider = { code: "", name: "", protocol: "openai", base_url: "", allows_confidential: false, is_active: false };
-const NEW_MODEL: Model = { provider_id: "", model: "", name: "", is_free: true, input_price: 0, output_price: 0, context_tokens: 128000, supports_tools: true, quality: 2, priority: 100, daily_requests: null, is_active: false };
-const NEW_AGENT: Agent = { code: "", name: "", purpose: "", instructions: "", tools: [], strategy: "free_first", min_quality: 1, model_id: null, max_steps: 8, max_output_tokens: 8000, is_active: false };
+const NEW_MODEL: Model = { purpose: "chat", provider_id: "", model: "", name: "", is_free: true, input_price: 0, output_price: 0, context_tokens: 128000, supports_tools: true, quality: 2, priority: 100, daily_requests: null, is_active: false };
+const NEW_AGENT: Agent = { code: "", name: "", purpose: "", instructions: "", tools: [], helpers: [], strategy: "free_first", min_quality: 1, model_id: null, max_steps: 8, max_output_tokens: 8000, is_active: false };
 const number = (n: number) => n.toLocaleString("fr-FR");
 const State = ({ on }: { on: boolean }) => <span className={`status ${on ? "" : "neutral"}`}>{on ? "Actif" : "Inactif"}</span>;
 type FormProps<T> = { value: T; busy: boolean; onSave: (value: T) => void; onCancel: () => void };
@@ -90,7 +90,7 @@ export function AgentsAdmin() {
           <thead><tr><th>Modèle</th><th>Prix du million de jetons</th><th>Qualité</th><th className="num">Appels du jour</th><th>Dernier essai</th><th>État</th><th /></tr></thead>
           <tbody>
             {data?.models.map((m) => <tr key={m.id}><td className="text">{m.name}<small className="sub muted">{m.model}, {providerName(m.provider_id)}</small></td>
-              <td className="text">{m.is_free ? "Gratuit" : `${euros(m.input_price)} lus, ${euros(m.output_price)} écrits`}</td><td>{QUALITIES[m.quality as 1]}</td>
+              <td className="text">{m.is_free ? "Gratuit" : `${euros(m.input_price)} lus, ${euros(m.output_price)} écrits`}</td><td>{m.purpose === "embedding" ? "Recherche par le sens" : QUALITIES[m.quality as 1]}</td>
               <td className="num">{number(m.requests_today ?? 0)}{m.daily_requests && ` / ${number(m.daily_requests)}`}</td>
               <td className="text">{!m.checked_at ? "Jamais" : m.check_ok ? "Réussi" : m.check_message}</td><td><State on={m.is_active} /></td>
               <td className="row-actions"><button className="link-button" disabled={busy} aria-label={`Essayer ${m.name}`} onClick={() => check(m)}>Essayer</button>
@@ -106,7 +106,7 @@ export function AgentsAdmin() {
         <div className="table-wrap"><table>
           <thead><tr><th>Agent</th><th>Outils</th><th>Choix du modèle</th><th className="num">Version</th><th>État</th><th /></tr></thead>
           <tbody>{data?.agents.map((a) => <tr key={a.id}><td className="text">{a.name}<small className="sub muted">{a.purpose}</small></td>
-            <td className="text">{a.tools.map((t) => data.tools.find((x) => x.code === t)?.label ?? t).join(", ") || "Aucun"}</td>
+            <td className="text">{a.tools.map((t) => data.tools.find((x) => x.code === t)?.label ?? t).join(", ") || "Aucun"}{a.helpers.length > 0 && <small className="sub muted">Consulte : {a.helpers.map((h) => data.agents.find((x) => x.id === h)?.name).join(", ")}</small>}</td>
             <td>{a.model_id ? data.models.find((m) => m.id === a.model_id)?.name : STRATEGIES[a.strategy as "quality"]}</td><td className="num">{a.version}</td><td><State on={a.is_active} /></td>
             <td><button className="link-button" aria-label={`Modifier l'agent ${a.name}`} onClick={() => setAgent(a)}>Modifier</button></td></tr>)}</tbody>
         </table></div>
@@ -168,6 +168,7 @@ function ModelForm(props: FormProps<Model> & { providers: Provider[] }) {
     <form onSubmit={submit} aria-label="Modèle">
       <div className="fields">
         <Field label="Fournisseur du modèle"><select value={form.provider_id} onChange={(e) => set({ provider_id: e.target.value })}>{props.providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+        <Field label="Usage"><select value={form.purpose} onChange={(e) => set({ purpose: e.target.value as Model["purpose"] })}><option value="chat">Répondre aux questions</option><option value="embedding">Recherche par le sens dans les documents</option></select></Field>
         <Field label="Identifiant chez le fournisseur"><input required maxLength={200} value={form.model} onChange={(e) => set({ model: e.target.value })} /></Field>
         <Field label="Nom affiché"><input required minLength={2} maxLength={80} value={form.name} onChange={(e) => set({ name: e.target.value })} /></Field>
         <Field label="Tarif"><select value={form.is_free ? "free" : "paid"} onChange={(e) => set({ is_free: e.target.value === "free" })}><option value="free">Gratuit</option><option value="paid">Payant</option></select></Field>
@@ -176,11 +177,12 @@ function ModelForm(props: FormProps<Model> & { providers: Provider[] }) {
           <Field label="Prix d'un million de jetons écrits (€)"><input type="number" required min={0} max={10000} step="0.0001" value={form.output_price} onChange={(e) => set({ output_price: Number(e.target.value) })} /></Field>
         </>}
         <Field label="Contexte maximal (jetons)"><input type="number" required min={1000} max={10000000} value={form.context_tokens} onChange={(e) => set({ context_tokens: Number(e.target.value) })} /></Field>
-        <Field label="Qualité"><select value={form.quality} onChange={(e) => set({ quality: Number(e.target.value) })}>{Object.entries(QUALITIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+        {form.purpose === "chat" && <Field label="Qualité"><select value={form.quality} onChange={(e) => set({ quality: Number(e.target.value) })}>{Object.entries(QUALITIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>}
         <Field label="Priorité (1 passe en premier)"><input type="number" required min={1} max={1000} value={form.priority} onChange={(e) => set({ priority: Number(e.target.value) })} /></Field>
         <Field label="Appels par jour au maximum (vide : sans limite)"><input type="number" min={1} max={10000000} value={form.daily_requests ?? ""} onChange={(e) => set({ daily_requests: e.target.value ? Number(e.target.value) : null })} /></Field>
       </div>
-      <label className="check"><input type="checkbox" checked={form.supports_tools} onChange={(e) => set({ supports_tools: e.target.checked })} /> Sait utiliser des outils</label>
+      {form.purpose === "embedding" && <p className="muted">Un seul modèle sert à la fois : le premier par priorité. En changer relit tous les documents.</p>}
+      {form.purpose === "chat" && <label className="check"><input type="checkbox" checked={form.supports_tools} onChange={(e) => set({ supports_tools: e.target.checked })} /> Sait utiliser des outils</label>}
       <label className="check"><input type="checkbox" checked={form.is_active} onChange={(e) => set({ is_active: e.target.checked })} /> Utiliser ce modèle</label>
       <Buttons {...props} />
     </form>
@@ -200,8 +202,11 @@ function AgentForm(props: FormProps<Agent> & { registry: Registry }) {
       <fieldset className="choices"><legend>Outils</legend>
         {props.registry.tools.map((t) => <label className="check" key={t.code}><input type="checkbox" checked={form.tools.includes(t.code)} onChange={(e) => set({ tools: e.target.checked ? [...form.tools, t.code] : form.tools.filter((x) => x !== t.code) })} /> {t.label}{t.writes && " (avec l'accord de la personne)"}</label>)}
       </fieldset>
+      <fieldset className="choices"><legend>Autres agents qu'il peut consulter</legend>
+        {props.registry.agents.filter((a) => a.id !== form.id).map((a) => <label className="check" key={a.id}><input type="checkbox" checked={form.helpers.includes(a.id!)} onChange={(e) => set({ helpers: e.target.checked ? [...form.helpers, a.id!] : form.helpers.filter((x) => x !== a.id) })} /> {a.name}{!a.is_active && " (inactif)"}</label>)}
+      </fieldset>
       <div className="fields">
-        <Field label="Modèle"><select value={form.model_id ?? ""} onChange={(e) => set({ model_id: e.target.value || null })}><option value="">Choix automatique</option>{props.registry.models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Field>
+        <Field label="Modèle"><select value={form.model_id ?? ""} onChange={(e) => set({ model_id: e.target.value || null })}><option value="">Choix automatique</option>{props.registry.models.filter((m) => m.purpose === "chat").map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Field>
         {!form.model_id && <Field label="Choix automatique"><select value={form.strategy} onChange={(e) => set({ strategy: e.target.value })}>{Object.entries(STRATEGIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>}
         <Field label="Qualité minimale"><select value={form.min_quality} onChange={(e) => set({ min_quality: Number(e.target.value) })}>{Object.entries(QUALITIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
         <Field label="Étapes par demande"><input type="number" required min={1} max={30} value={form.max_steps} onChange={(e) => set({ max_steps: Number(e.target.value) })} /></Field>

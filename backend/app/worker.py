@@ -8,6 +8,7 @@ import time
 from . import mail, platform_settings
 from .backup import run_due
 from .config import get_settings
+from .modules.ai.embeddings import index_next
 from .modules.ai.runner import run_next
 from .modules.billing.router import document_pdf
 from .modules.documents.reading import Unreadable, read
@@ -87,7 +88,7 @@ def run_agents(url: str, key: str, stop: threading.Event) -> None:
             if time.monotonic() >= next_schedules:
                 next_schedules = time.monotonic() + SCHEDULES
                 sb.schema("ai").rpc("run_schedules", {}).execute()
-            busy = run_next(sb)
+            busy = run_next(sb) or index_next(sb)
         except Exception:
             log.exception("Agents error")
             busy = False

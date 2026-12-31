@@ -31,6 +31,7 @@
 
 - Off by default. It needs the Pilot, the tenant and a licence for the person.
 - An agent has the rights of the person who asks. It cannot write: it proposes, and the person approves.
+- Search by meaning sends the text of documents to the provider of the embedding model. The tenant turns it on separately, and its vectors are erased when it turns it off.
 - Confidential data goes only to a provider approved for it by both the tenant and the Pilot.
 
 ## Secrets
@@ -39,6 +40,6 @@
 
 ## Known gaps
 
-- No antivirus on uploaded files, no single sign-on, no recovery codes for the second factor.
+- No single sign-on, no recovery codes for the second factor.
 - No external penetration test.
 - Pillow 13.0.0 is reported for CVE-2026-137940 (`ImageMath`). No fixed version existed on 30 December 2026. CNG does not use `ImageMath`.

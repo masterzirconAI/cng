@@ -12,7 +12,7 @@ type Overview = {
 };
 type Run = {
   id: string; agent_id: string; agent: string; status: Status; question: string; answer: string | null; error: string | null; model: string | null; provider: string | null;
-  history: { question: string; answer: string }[]; steps: { kind: string; name: string; ok: boolean; cost: number }[];
+  history: { question: string; answer: string }[]; steps: { kind: string; agent: string | null; name: string; ok: boolean; cost: number }[];
   proposals: { id: string; summary: string; status: keyof typeof PROPOSALS; message: string | null }[];
 };
 const PROPOSALS = { pending: "Attend votre accord", running: "En cours", done: "Fait", refused: "Refusée", failed: "Échec" };
@@ -126,7 +126,8 @@ function Exchange({ path, id, onOpen }: { path: string; id: string; onOpen: (id:
   }, [data]);
   const decide = (proposal: string, approved: boolean) => run(async () => { try { await api(`${path}/proposals/${proposal}/decision`, { approved }); } finally { reload(); } });
   const cost = data?.steps.reduce((sum, s) => sum + Number(s.cost), 0) ?? 0;
-  const tools = data?.steps.filter((s) => s.kind === "tool").length ?? 0;
+  const tools = data?.steps.filter((s) => s.kind === "tool" && s.name !== "ask_agent").length ?? 0;
+  const others = [...new Set(data?.steps.map((s) => s.agent).filter((a) => a && a !== data.agent))];
   return (
     <>
       <button className="link-button back" onClick={() => onOpen(null)}>← Agents IA</button>
@@ -143,7 +144,7 @@ function Exchange({ path, id, onOpen }: { path: string; id: string; onOpen: (id:
           {[...data.history, { question: data.question, answer: data.answer }].map((x, i) => <div key={i}><p className="question text">{x.question}</p>{x.answer && <p className="text">{x.answer}</p>}</div>)}
           {waiting && <p className="muted">L'agent prépare sa réponse…</p>}
           {data.error && <Alert>{data.error}</Alert>}
-          {data.model && <p className="muted">Réponse de {data.model} ({data.provider}){tools > 0 && `, ${tools} recherche${tools > 1 ? "s" : ""}`}{cost > 0 && `, ${euros(cost)}`}. Une IA peut se tromper : vérifiez ce qui compte.</p>}
+          {data.model && <p className="muted">Réponse de {data.model} ({data.provider}){tools > 0 && `, ${tools} recherche${tools > 1 ? "s" : ""}`}{others.length > 0 && `, après avoir consulté ${others.join(", ")}`}{cost > 0 && `, ${euros(cost)}`}. Une IA peut se tromper : vérifiez ce qui compte.</p>}
         </section>
         {!!data.proposals.length && <section className="panel" aria-label="Propositions">
           <h2>Propositions</h2>

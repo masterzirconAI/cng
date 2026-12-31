@@ -14,6 +14,8 @@ from supabase import Client
 from ...auth import CurrentUser
 from ...tenants import call
 from ..reports.router import REPORTS
+from .embeddings import available, search
+from .providers import ProviderError
 
 SENSITIVE_MODULES = ("HR", "PAYROLL")
 SENSITIVE_REPORTS = [code for code, report in REPORTS.items() if report[0].startswith("hr.")]
@@ -40,7 +42,7 @@ class NoInput(Input):
 
 
 class Search(Input):
-    query: Annotated[str, Field(max_length=100, description="Un ou deux mots du titre ou du texte. Vide : les plus récents")]
+    query: Annotated[str, Field(max_length=100, description="Des mots du titre ou du texte, ou ce que le document doit dire. Vide : les plus récents")]
 
 
 class DocumentId(Input):
@@ -72,7 +74,18 @@ class NewComment(Input):
 def search_documents(c: Context, given: Search):
     rows = call(c.sb, "documents", "list", c.tenant_id, c.user, entity=None, module=None, search=given.query.strip(), archived=False, to_review=False, offset=0, limit=30)
     rows = [r for r in rows if c.confidential or (r["classification"] == "internal" and r["module"] not in SENSITIVE_MODULES)]
-    return [{k: r[k] for k in ("id", "title", "file_name", "module", "updated_at")} for r in rows[:15]]
+    found = [{k: r[k] for k in ("id", "title", "file_name", "module", "updated_at")} for r in rows[:15]]
+    model = given.query.strip() and available(c.sb, c.tenant_id, c.user)
+    if not model or (c.confidential and not model["confidential"]):  # the question itself may repeat something confidential
+        return found
+    try:
+        close = search(c.sb, c.tenant_id, c.user, model, given.query, c.confidential, 8)
+    except ProviderError:
+        return found
+    passages = {r["id"]: r["passage"] for r in close}
+    found = [r | ({"passage": passages[r["id"]]} if r["id"] in passages else {}) for r in found]
+    known = {r["id"] for r in found}
+    return found + [{k: r[k] for k in ("id", "title", "file_name", "module", "updated_at", "passage")} for r in close if r["id"] not in known]
 
 
 def read_document(c: Context, given: DocumentId):
