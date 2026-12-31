@@ -7,12 +7,12 @@ import { Alert, Badge, useAction, useLoad } from "../lib/ui";
 
 type Page = { items: DocumentRow[]; has_more: boolean };
 
-type Props = { base: string; kind: "quote" | "invoice"; entity: string; entities: EntityAccess[]; writable: EntityAccess[] };
+type Props = { base: string; kind: "quote" | "invoice"; entity: string; entities: EntityAccess[]; writable: EntityAccess[]; target?: string | null };
 
 /** `kind` is the tab: quotes, or invoices together with their credit notes. `entity` is empty for all the entities. */
 export function Documents(props: Props) {
   const { base, kind, entity, writable } = props;
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(props.target ?? null);
   if (open === "new") return <Editor base={base} kind={kind} entities={writable.filter((e) => e.is_active && (!entity || e.id === entity))} onSaved={setOpen} onCancel={() => setOpen(null)} />;
   if (open) return <DocumentView key={open} base={base} id={open} entities={props.entities} writable={writable} onOpen={setOpen} onClose={() => setOpen(null)} />;
   return <List {...props} onOpen={setOpen} />;

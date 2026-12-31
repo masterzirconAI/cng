@@ -14,7 +14,9 @@ from datetime import date
 from decimal import Decimal
 
 import pypdfium2
+from lxml import etree
 from PIL import Image, ImageOps, UnidentifiedImageError
+from pypdf import PdfReader
 
 from ..billing.schemas import _siren
 from ..procurement.schemas import _iban
@@ -56,10 +58,74 @@ def read(content: bytes, mime_type: str, languages: str = "fra+eng", max_pages: 
     else:
         reading = Reading(decode(content), 1, 1, "text")
     reading.text = reading.text.replace("\x00", "").strip()[:MAX_TEXT]
+    if found := electronic_invoice(content, mime_type):
+        reading.document_type, reading.fields, reading.engine = *found, "xml"
+        return reading
     reading.document_type = classify(reading.text)
     if reading.document_type in ("invoice", "credit_note"):
         reading.fields = {k: (v, round(c * reading.confidence, 2)) for k, (v, c) in invoice_fields(reading.text).items()}
     return reading
+
+
+# Electronic invoices -----------------------------------------------------------------------------
+
+EMBEDDED = ("factur-x.xml", "zugferd-invoice.xml", "xrechnung.xml")
+SYNTAXES = {  # root element: (path of the type, then of each field). The names are those of EN 16931
+    "CrossIndustryInvoice": ("ExchangedDocument/TypeCode", {
+        "number": "ExchangedDocument/ID", "invoice_date": "ExchangedDocument/IssueDateTime/DateTimeString",
+        "due_date": "ApplicableHeaderTradeSettlement/SpecifiedTradePaymentTerms/DueDateDateTime/DateTimeString",
+        "total_ht": "SpecifiedTradeSettlementHeaderMonetarySummation/TaxBasisTotalAmount", "total_vat": "SpecifiedTradeSettlementHeaderMonetarySummation/TaxTotalAmount",
+        "total_ttc": "SpecifiedTradeSettlementHeaderMonetarySummation/GrandTotalAmount", "siren": "SellerTradeParty/SpecifiedLegalOrganization/ID",
+        "iban": "PayeePartyCreditorFinancialAccount/IBANID"}),
+    "Invoice": ("InvoiceTypeCode", {
+        "number": "Invoice/ID", "invoice_date": "Invoice/IssueDate", "due_date": "Invoice/DueDate", "total_ht": "LegalMonetaryTotal/TaxExclusiveAmount", "total_vat": "Invoice/TaxTotal/TaxAmount",
+        "total_ttc": "LegalMonetaryTotal/TaxInclusiveAmount", "siren": "AccountingSupplierParty/Party/PartyLegalEntity/CompanyID", "iban": "PayeeFinancialAccount/ID"}),
+}
+SYNTAXES["CreditNote"] = ("CreditNoteTypeCode", {k: v.replace("Invoice/", "CreditNote/") for k, v in SYNTAXES["Invoice"][1].items()})
+CREDIT_NOTES = {"261", "262", "381", "396", "502", "503"}
+
+
+def electronic_invoice(content: bytes, mime_type: str) -> tuple[str, dict[str, tuple[str, float]]] | None:
+    """Type and exact fields of an invoice in Factur-X, CII or UBL. Nothing for any other file."""
+    if mime_type == "application/pdf":
+        try:
+            attached = PdfReader(io.BytesIO(content)).attachments
+            content = next((attached[name][0] for name in EMBEDDED if name in attached), b"")
+        except Exception:  # a PDF that pypdf refuses can still be read as text
+            return None
+    elif mime_type != "application/xml":
+        return None
+    if not content or len(content) > MAX_UNZIPPED // 10:
+        return None
+    try:
+        root = etree.fromstring(content, etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False, huge_tree=False))
+    except (etree.XMLSyntaxError, ValueError):
+        return None
+    name = etree.QName(root).localname
+    if name not in SYNTAXES:
+        return None
+
+    def value(path: str) -> str:
+        steps = "/".join(f"*[local-name()='{step}']" for step in path.split("/"))
+        found = root.xpath(f"(//{steps})[1]")
+        return (found[0].text or "").strip() if found else ""
+
+    type_path, paths = SYNTAXES[name]
+    fields = {}
+    for key, path in paths.items():
+        try:
+            fields[key] = CLEAN[key](value(path)) if key in CLEAN else value(path)[:100]
+        except (ValueError, ArithmeticError):
+            pass  # one wrong field does not hide the others
+    return "credit_note" if value(type_path) in CREDIT_NOTES else "invoice", {k: (v, 1.0) for k, v in fields.items() if v}
+
+
+def _exact_date(text: str) -> str:
+    return date.fromisoformat(text).isoformat() if text else ""  # 2026-12-30 or 20261230
+
+
+def _exact_amount(text: str) -> str:
+    return f"{Decimal(text):.2f}" if text else ""
 
 
 # Text ------------------------------------------------------------------------------------------
@@ -266,3 +332,7 @@ def ibans(text: str) -> list[str]:
         if iban not in found:
             found.append(iban)
     return found
+
+
+CLEAN = {"invoice_date": _exact_date, "due_date": _exact_date, "total_ht": _exact_amount, "total_vat": _exact_amount, "total_ttc": _exact_amount,
+         "siren": lambda text: _siren(text[:9]) if text else "", "iban": lambda text: _iban(text) if text else ""}

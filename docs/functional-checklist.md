@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000` et `20261230360000`, `20261231000000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000` et `20261231020000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -59,7 +59,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 226 points d'accès, dont 224 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 233 points d'accès, dont 231 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -145,8 +145,10 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Paiements partiels et annulation | Fait | Remboursements | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | PDF | Fait | Logo, relecture par un expert-comptable | API et contrôle visuel : réussi | VERIFIED_OPERATIONAL |
 | Tableau de bord | Données réelles | Choix de l'année à l'écran | API : réussi | VERIFIED_OPERATIONAL |
-| Envoi par e-mail et relances | | Tout, service d'envoi à choisir | Aucun | BLOCKED_BY_DEPENDENCY |
-| Facturation électronique | Données obligatoires déjà saisies | Factur-X, plateforme agréée | Aucun | BLOCKED_BY_DEPENDENCY |
+| Envoi par e-mail et relances | Fait : devis, factures et avoirs en pièce jointe, textes modifiables par société, relances automatiques en trois temps (éteintes par défaut), pause par facture, historique | Service d'envoi réel, suivi des e-mails refusés par le destinataire | Navigateur et API avec un serveur d'e-mails local : réussi | IMPLEMENTED_NEEDS_TESTING |
+| Factures électroniques émises | Factur-X (PDF/A-3 et XML), avec autoliquidation, export et livraison dans l'Union | Acomptes, factures aux particuliers | Règles EN 16931 et règles françaises publiées, veraPDF, navigateur et API : réussi | IMPLEMENTED_NEEDS_TESTING |
+| Factures électroniques reçues | Factur-X, CII et UBL lus sans OCR, facture fournisseur préremplie | Lignes de facture | API, avec des factures fabriquées : réussi | IMPLEMENTED_NEEDS_TESTING |
+| Transmission par une plateforme agréée | | Tout, plateforme à choisir | Aucun | BLOCKED_BY_DEPENDENCY |
 
 ## Documents
 
@@ -334,6 +336,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 ## Priorités
 
-1. Facturation : envoi par e-mail, relances et format électronique.
-2. Comptabilité : TVA à l'encaissement, déclaration, bilan et rapprochement bancaire.
-3. Agents IA : essai avec un vrai fournisseur.
+1. Comptabilité : TVA à l'encaissement, déclaration, bilan et rapprochement bancaire.
+2. RH : acquisition des congés, signature électronique.
+3. Documents : antivirus, conservation, sauvegarde.
+4. Avec le propriétaire du projet : base en ligne, plateforme agréée, vrai service d'e-mails et vrai fournisseur d'IA.

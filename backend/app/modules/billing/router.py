@@ -8,9 +8,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from ...auth import Supabase, UserDb
 from ...tenants import Access, require
 from ...tenants import call as call_database
+from .einvoice import build_xml, embed, obstacle
 from .pdf import render_document
 from .schemas import (
-    CompanyProfile, Customer, DocumentCreate, DocumentUpdate, Payment, Product, QuoteAnswer,
+    CompanyProfile, Customer, DocumentCreate, DocumentUpdate, Hold, Mailing, MailTemplate, Payment, Product, QuoteAnswer, TemplateCode,
 )
 
 router = APIRouter(prefix="/api/v1/tenants/{tenant_id}/billing", tags=["billing"])
@@ -117,6 +118,18 @@ def load_document(db, tenant_id: UUID, document_id: UUID) -> dict:
     return document
 
 
+def document_pdf(db, tenant_id: UUID | str, document_id: UUID | str) -> tuple[str, bytes]:
+    """Number and PDF of an issued document."""
+    document = load_document(db, tenant_id, document_id)
+    if document["status"] == "draft":
+        raise HTTPException(409, "Émettez le document avant de télécharger le PDF.")
+    source = load_document(db, tenant_id, document["source_id"]) if document["kind"] == "credit_note" else None
+    content = render_document(document, source)
+    if not obstacle(document):
+        content = embed(content, build_xml(document, source), document)
+    return document["number"], content
+
+
 @router.get("/documents", dependencies=[Reader])
 def list_documents(
     tenant_id: UUID, db: UserDb,
@@ -135,7 +148,9 @@ def list_documents(
 
 @router.get("/documents/{document_id}", dependencies=[Reader])
 def get_document(tenant_id: UUID, document_id: UUID, db: UserDb):
-    return load_document(db, tenant_id, document_id)
+    document = load_document(db, tenant_id, document_id)
+    # Why the PDF has no electronic data (Factur-X), or null when it has.
+    return document | {"einvoice_obstacle": None if document["status"] == "draft" else obstacle(document)}
 
 
 @router.post("/documents", status_code=201)
@@ -185,13 +200,54 @@ def void_payment(tenant_id: UUID, payment_id: UUID, user: Writer, sb: Supabase):
 
 @router.get("/documents/{document_id}/pdf", dependencies=[Reader])
 def download_pdf(tenant_id: UUID, document_id: UUID, db: UserDb):
+    number, content = document_pdf(db, tenant_id, document_id)
+    return Response(content, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{number}.pdf"'})
+
+
+@router.get("/documents/{document_id}/xml", dependencies=[Reader])
+def download_xml(tenant_id: UUID, document_id: UUID, db: UserDb):
+    """The electronic data alone (EN 16931, CII syntax). The PDF of the same invoice contains it."""
     document = load_document(db, tenant_id, document_id)
-    if document["status"] == "draft":
-        raise HTTPException(409, "Émettez le document avant de télécharger le PDF.")
+    if reason := obstacle(document):
+        raise HTTPException(409, reason)
     source = load_document(db, tenant_id, document["source_id"]) if document["kind"] == "credit_note" else None
-    return Response(render_document(document, source), media_type="application/pdf", headers={
-        "Content-Disposition": f'attachment; filename="{document["number"]}.pdf"',
-    })
+    return Response(build_xml(document, source), media_type="application/xml", headers={"Content-Disposition": f'attachment; filename="{document["number"]}.xml"'})
+
+
+# E-mails to customers
+
+@router.get("/documents/{document_id}/mails")
+def list_mails(tenant_id: UUID, document_id: UUID, reader: Annotated[Access, Reader], sb: Supabase):
+    """What was sent, and the texts proposed for the document and for its next reminder."""
+    return call(sb, "document_mails", tenant_id, reader, id=str(document_id))
+
+
+@router.post("/documents/{document_id}/mails", status_code=202)
+def send_mail(tenant_id: UUID, document_id: UUID, payload: Mailing, user: Writer, sb: Supabase):
+    """Queues the document, with its PDF. Level 0 is the document itself, 1 to 3 a reminder."""
+    return {"id": call(sb, "send_document", tenant_id, user, id=str(document_id), **payload.model_dump())}
+
+
+@router.put("/documents/{document_id}/reminders", status_code=204)
+def hold_reminders(tenant_id: UUID, document_id: UUID, payload: Hold, user: Writer, sb: Supabase):
+    """Suspends the automatic reminders of an invoice, for example during a disagreement."""
+    call(sb, "hold_reminders", tenant_id, user, id=str(document_id), held=payload.held)
+
+
+@router.get("/mail-templates")
+def list_mail_templates(tenant_id: UUID, reader: Annotated[Access, Reader], sb: Supabase):
+    return {"items": call(sb, "list_mail_templates", tenant_id, reader)}
+
+
+@router.put("/mail-templates/{code}", status_code=204)
+def save_mail_template(tenant_id: UUID, code: TemplateCode, payload: MailTemplate, user: Writer, sb: Supabase):
+    call(sb, "save_mail_template", tenant_id, user, code=code, **payload.model_dump())
+
+
+@router.delete("/mail-templates/{code}", status_code=204)
+def reset_mail_template(tenant_id: UUID, code: TemplateCode, user: Writer, sb: Supabase):
+    """Back to the text of CNG."""
+    call(sb, "save_mail_template", tenant_id, user, code=code, subject=None, body=None, days=None)
 
 
 @router.get("/dashboard", dependencies=[Reader])

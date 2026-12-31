@@ -8,6 +8,7 @@ import time
 from . import mail, platform_settings
 from .config import get_settings
 from .modules.ai.runner import run_next
+from .modules.billing.router import document_pdf
 from .modules.documents.reading import Unreadable, read
 from .modules.documents.service import fetch
 
@@ -56,6 +57,23 @@ def send_next(sb, settings: dict) -> bool:
     return True
 
 
+def send_next_document(sb, settings: dict) -> bool:
+    """Sends one quote, invoice or reminder to a customer. False when there is nothing to send."""
+    db = sb.schema("billing")
+    job = db.rpc("claim_mailing", {}).execute().data
+    if not job:
+        return False
+    try:
+        number, content = document_pdf(sb, job["tenant_id"], job["document_id"])
+        mail.send(settings, job["recipient"], job["subject"], job["body"], sender=job["sender"], reply_to=job["reply_to"] or "",
+                  copy=job["reply_to"] if job["copy"] else "", pdf=(f"{number}.pdf", content))
+    except Exception:  # tried again later, five times
+        log.exception("Mailing %s was not sent", job["id"])
+    else:
+        db.rpc("finish_mailing", {"p_id": job["id"], "p_attempt": job["attempt"]}).execute()
+    return True
+
+
 def run_agents(url: str, key: str, stop: threading.Event) -> None:
     """In its own thread and with its own connection: an answer can take minutes, and documents must not wait."""
     from supabase import create_client
@@ -94,8 +112,9 @@ def main() -> None:
                 next_reminders = time.monotonic() + REMINDERS
                 sb.schema("core").rpc("run_reminders", {}).execute()
                 sb.schema("workflow").rpc("run_reminders", {}).execute()
+                sb.schema("billing").rpc("run_reminders", {}).execute()
             chosen = platform_settings.load(sb)
-            busy = chosen["mail.enabled"] and send_next(sb, chosen)
+            busy = chosen["mail.enabled"] and (send_next_document(sb, chosen) or send_next(sb, chosen))
             busy = read_next(sb) or busy
         except Exception:  # database unreachable: the job will be taken again
             log.exception("Worker error")

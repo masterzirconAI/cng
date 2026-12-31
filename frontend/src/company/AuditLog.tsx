@@ -17,6 +17,7 @@ const ACTIONS: Record<string, string> = {
   "document.reader_added": "Document partagé avec un collègue", "document.reader_removed": "Partage avec un collègue retiré", "document.commented": "Document commenté", "document.comment_deleted": "Commentaire supprimé",
   "document.approval_requested": "Validation demandée", "document.approved": "Document validé", "document.rejected": "Document refusé", "document.approval_cancelled": "Demande de validation annulée",
   "document.guest_added": "Document partagé avec un invité", "document.guest_removed": "Lien d'un invité retiré", "document.guest_opened": "Document ouvert par un invité", "document.guest_downloaded": "Document téléchargé par un invité",
+  "document.mailed": "Document envoyé au client", "invoice.reminded": "Client relancé", "reminders.held": "Relances suspendues", "reminders.resumed": "Relances reprises", "mail_template.saved": "Texte d'e-mail modifié",
   "account.mfa_removed": "Double authentification retirée",
   "circuit.saved": "Circuit de validation enregistré", "circuit.deleted": "Circuit de validation supprimé", "approval.approved": "Étape de validation acceptée", "approval.rejected": "Étape de validation refusée",
   "ai_provider.saved": "Fournisseur d'IA enregistré", "ai_model.saved": "Modèle d'IA enregistré", "ai_agent.saved": "Agent IA enregistré", "ai_run.started": "Question posée à un agent IA",

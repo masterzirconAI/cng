@@ -5,7 +5,7 @@ import { Alert, Field, useAction, useLoad } from "../lib/ui";
 
 const defaults: Profile = {
   legal_name: "", legal_form: "", share_capital: "", siren: "", rcs: "", vat_number: "", address: "", postal_code: "", city: "",
-  country_code: "FR", email: "", phone: "", iban: "", vat_exempt: false, vat_exempt_note: "TVA non applicable, art. 293 B du CGI",
+  country_code: "FR", email: "", phone: "", iban: "", einvoice_address: "", vat_exempt: false, vat_exempt_note: "TVA non applicable, art. 293 B du CGI",
   vat_on_debits: false, payment_terms_days: 30, late_penalty: "Taux de refinancement de la BCE majoré de 10 points",
 };
 
@@ -56,6 +56,7 @@ export function Settings({ base, canWrite, entity }: { base: string; canWrite: b
           {form.vat_exempt ? text("vat_exempt_note", "Mention de franchise", true) : text("vat_number", "N° de TVA", true)}
           <Field label="Délai de paiement (jours)"><input type="number" required min={0} max={60} value={form.payment_terms_days} onChange={(e) => set({ payment_terms_days: Number(e.target.value) })} /></Field>
           {text("iban", "IBAN")}
+          {text("einvoice_address", "Adresse de facturation électronique (vide : le SIREN)")}
           {text("late_penalty", "Pénalités de retard", true)}
         </div>
         {canWrite && <div className="actions"><button>Enregistrer</button></div>}

@@ -1,11 +1,11 @@
 export type Profile = {
   legal_name: string; legal_form: string; share_capital: string; siren: string; rcs: string; vat_number: string;
   address: string; postal_code: string; city: string; country_code: string; email: string; phone: string; iban: string;
-  vat_exempt: boolean; vat_exempt_note: string; vat_on_debits: boolean; payment_terms_days: number; late_penalty: string;
+  einvoice_address: string; vat_exempt: boolean; vat_exempt_note: string; vat_on_debits: boolean; payment_terms_days: number; late_penalty: string;
 };
 export type CustomerInput = {
   kind: "company" | "individual"; name: string; email: string; phone: string; siren: string; vat_number: string;
-  address: string; postal_code: string; city: string; country_code: string; delivery_address: string;
+  address: string; postal_code: string; city: string; country_code: string; delivery_address: string; einvoice_address: string;
   payment_terms_days: number | null; archived: boolean;
 };
 export type Customer = CustomerInput & { id: string };
@@ -25,13 +25,18 @@ export type DocumentRow = {
 };
 export type Payment = { id: string; amount: number; paid_on: string; method: string; reference: string; voided_at: string | null };
 export type Document = DocumentRow & {
-  customer_id: string; source_id: string | null; service_date: string | null; purchase_order: string; vat_note: string; notes: string;
+  customer_id: string; source_id: string | null; service_date: string | null; purchase_order: string; vat_category: string; vat_note: string; einvoice_obstacle: string | null; notes: string;
   total_vat: number; paid: number; credited: number; vat_breakdown: { rate: number; base: number; vat: number }[];
   lines: (Line & { id: string; total_ht: number })[]; payments: Payment[];
   related: { id: string; kind: Kind; status: Status; number: string | null; total_ttc: number }[];
 };
 
 export const VAT_RATES = [20, 10, 5.5, 2.1, 0];
+/** Reasons of the lines without VAT, with the note usually written on the invoice. */
+export const NO_VAT: Record<string, [label: string, note: string]> = {
+  E: ["Exonération prévue par la loi", ""], AE: ["Autoliquidation par le client", "Autoliquidation"],
+  K: ["Livraison dans l'Union européenne", "Exonération de TVA, art. 262 ter I du CGI"], G: ["Exportation hors de l'Union européenne", "Exonération de TVA, art. 262 I du CGI"],
+};
 export const KINDS: Record<Kind, string> = { quote: "Devis", invoice: "Facture", credit_note: "Avoir" };
 export const METHODS: Record<string, string> = {
   transfer: "Virement", card: "Carte", check: "Chèque", cash: "Espèces", direct_debit: "Prélèvement", other: "Autre",

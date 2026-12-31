@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api, type EntityAccess } from "../lib/api";
-import { decimal, KINDS, money, percent, VAT_RATES, type Customer, type Document, type ItemKind, type Kind, type Line, type Product, type Profile } from "./types";
+import { decimal, KINDS, money, NO_VAT, percent, VAT_RATES, type Customer, type Document, type ItemKind, type Kind, type Line, type Product, type Profile } from "./types";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
 
 type Row = Line & { key: number };
@@ -30,7 +30,7 @@ export function Editor({ base, kind, document, entities, onSaved, onCancel }: {
   const profile = useLoad<Profile | null>(`${base}/profile?entity_id=${entity}`);
   const [form, setForm] = useState({
     customer_id: document?.customer_id ?? "", service_date: document?.service_date ?? "", purchase_order: document?.purchase_order ?? "",
-    vat_note: document?.vat_note ?? "", notes: document?.notes ?? "",
+    vat_category: document?.vat_category ?? "E", vat_note: document?.vat_note ?? "", notes: document?.notes ?? "",
   });
   const [rows, setRows] = useState<Row[]>(() => document?.lines.length
     ? document.lines.map(({ description, item_kind, quantity, unit, unit_price, discount_percent, vat_rate }) => row({ description, item_kind, quantity, unit, unit_price, discount_percent, vat_rate }))
@@ -101,6 +101,7 @@ export function Editor({ base, kind, document, entities, onSaved, onCancel }: {
       </section>
       <section className="panel">
         <div className="fields">
+          {!exempt && rows.some((r) => r.vat_rate === 0) && <Field label="Raison des lignes sans TVA"><select value={form.vat_category} onChange={(e) => set({ vat_category: e.target.value, vat_note: NO_VAT[e.target.value][1] })}>{Object.entries(NO_VAT).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}</select></Field>}
           {!exempt && rows.some((r) => r.vat_rate === 0) && <Field label="Motif d'exonération (lignes sans TVA)" wide><input value={form.vat_note} onChange={(e) => set({ vat_note: e.target.value })} /></Field>}
           <Field label="Note affichée sur le document" wide><textarea rows={2} value={form.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
         </div>

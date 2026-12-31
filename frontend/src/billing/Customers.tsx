@@ -5,7 +5,7 @@ import { Alert, Field, useAction, useLoad } from "../lib/ui";
 
 const empty: CustomerInput = {
   kind: "company", name: "", email: "", phone: "", siren: "", vat_number: "", address: "", postal_code: "", city: "",
-  country_code: "FR", delivery_address: "", payment_terms_days: null, archived: false,
+  country_code: "FR", delivery_address: "", einvoice_address: "", payment_terms_days: null, archived: false,
 };
 const pick = (c: Customer) => Object.fromEntries(Object.keys(empty).map((k) => [k, c[k as keyof CustomerInput]])) as CustomerInput;
 
@@ -42,6 +42,7 @@ export function Customers({ base, canWrite }: { base: string; canWrite: boolean 
           <Field label="Adresse de livraison, si différente"><input value={form.delivery_address} onChange={(e) => set({ delivery_address: e.target.value })} /></Field>
           {company && <Field label="SIREN"><input inputMode="numeric" value={form.siren} onChange={(e) => set({ siren: e.target.value })} /></Field>}
           {company && <Field label="N° de TVA"><input value={form.vat_number} onChange={(e) => set({ vat_number: e.target.value })} /></Field>}
+          {company && <Field label="Adresse de facturation électronique (vide : le SIREN)"><input value={form.einvoice_address} onChange={(e) => set({ einvoice_address: e.target.value })} /></Field>}
           <Field label="Email"><input type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} /></Field>
           <Field label="Téléphone"><input type="tel" value={form.phone} onChange={(e) => set({ phone: e.target.value })} /></Field>
           <Field label="Délai de paiement en jours (vide : délai habituel)"><input type="number" min={0} max={60} value={form.payment_terms_days ?? ""} onChange={(e) => set({ payment_terms_days: e.target.value === "" ? null : Number(e.target.value) })} /></Field>

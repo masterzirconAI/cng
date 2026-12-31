@@ -112,7 +112,10 @@ def read_invoice(tenant_id: UUID, buyer: Buyer, sb: Supabase, file: Annotated[Up
     except (subprocess.TimeoutExpired, OSError, RuntimeError) as exc:
         log.exception("Reading an invoice failed")
         raise HTTPException(422, "La lecture automatique a échoué. Saisissez la facture.") from exc
-    numbers, accounts = sirens(found.text), ibans(found.text)
+    if found.engine == "xml":  # the electronic data names the seller
+        numbers, accounts = ([found.fields[key][0]] if key in found.fields else [] for key in ("siren", "iban"))
+    else:
+        numbers, accounts = sirens(found.text), ibans(found.text)
     suppliers = [s["id"] for s in call(sb, "procurement", "list_suppliers", tenant_id, buyer.user) if s["is_active"] and (s["siren"] in numbers or s["iban"] in accounts)]
     return {"document_type": found.document_type, "confidence": found.confidence, "supplier_id": suppliers[0] if len(suppliers) == 1 else None,
             "fields": {k: {"value": v, "confidence": c} for k, (v, c) in found.fields.items()}}

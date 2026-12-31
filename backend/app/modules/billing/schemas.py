@@ -3,11 +3,12 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
 Required = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 Country = Annotated[str, StringConstraints(to_upper=True, pattern=r"^[A-Za-z]{2}$")]
+EinvoiceAddress = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[A-Za-z0-9_.-]{0,125}$"), Field(description="On the network of approved platforms. Empty: the SIREN")]
 Terms = Annotated[int, Field(ge=0, le=60)]
 Money = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
 
@@ -57,6 +58,7 @@ class CompanyProfile(Input):
     vat_exempt_note: Required = "TVA non applicable, art. 293 B du CGI"
     vat_on_debits: bool = False
     payment_terms_days: Terms = 30
+    einvoice_address: EinvoiceAddress = ""
     late_penalty: Required = "Taux de refinancement de la BCE majoré de 10 points"
 
 
@@ -72,6 +74,7 @@ class Customer(Input):
     city: Text = ""
     country_code: Country = "FR"
     delivery_address: Text = ""
+    einvoice_address: EinvoiceAddress = ""
     payment_terms_days: Terms | None = None
     archived: bool = False
 
@@ -99,6 +102,7 @@ class DocumentUpdate(Input):
     customer_id: UUID
     service_date: date | None = None
     purchase_order: Text = ""
+    vat_category: Literal["E", "AE", "K", "G"] = Field(default="E", description="Lines without VAT: E exempt, AE reverse charge, K delivery inside the European Union, G export")
     vat_note: Text = ""
     notes: Text = ""
     lines: Annotated[list[Line], Field(max_length=200)] = []
@@ -118,3 +122,25 @@ class Payment(Input):
     paid_on: date
     method: Literal["transfer", "card", "check", "cash", "direct_debit", "other"] = "transfer"
     reference: Text = ""
+
+
+TemplateCode = Literal["quote", "invoice", "credit_note", "reminder_1", "reminder_2", "reminder_3"]
+Subject = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=r"^[^\r\n]+$")]
+MailBody = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)]
+
+
+class MailTemplate(BaseModel):
+    subject: Subject
+    body: MailBody = Field(description="{numero}, {montant}, {reste}, {echeance}, {retard}, {client} and {societe} are replaced")
+    days: Annotated[int, Field(ge=1, le=365)] | None = Field(default=None, description="Reminders: days after the due date. Null: not used")
+
+
+class Mailing(BaseModel):
+    level: Annotated[int, Field(ge=0, le=3)] = 0
+    recipient: EmailStr
+    subject: Subject
+    body: MailBody
+
+
+class Hold(BaseModel):
+    held: bool

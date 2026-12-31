@@ -2,6 +2,7 @@
 from datetime import date
 from decimal import Decimal
 from io import BytesIO
+from pathlib import Path
 from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
@@ -9,14 +10,21 @@ from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+# Same widths as Helvetica, but included in the file, as the electronic invoice asks (PDF/A-3).
+FONT, BOLD = "Liberation", "Liberation-Bold"
+for _name, _file in ((FONT, "LiberationSans-Regular.ttf"), (BOLD, "LiberationSans-Bold.ttf")):
+    pdfmetrics.registerFont(TTFont(_name, Path(__file__).parents[2] / "fonts" / _file))
 
 TITLES = {"quote": "Devis", "invoice": "Facture", "credit_note": "Avoir"}
 INK, GREY, RULE = colors.HexColor("#17233c"), colors.HexColor("#5d6b84"), colors.HexColor("#d9e0ec")
-BODY = ParagraphStyle("body", fontName="Helvetica", fontSize=9, leading=12.5, textColor=INK)
+BODY = ParagraphStyle("body", fontName=FONT, fontSize=9, leading=12.5, textColor=INK)
 SMALL = ParagraphStyle("small", BODY, fontSize=8, leading=11, textColor=GREY)
 RIGHT = ParagraphStyle("right", BODY, alignment=TA_RIGHT)
-TITLE = ParagraphStyle("title", BODY, fontName="Helvetica-Bold", fontSize=18, leading=22)
+TITLE = ParagraphStyle("title", BODY, fontName=BOLD, fontSize=18, leading=22)
 
 
 def number(value, decimals=2) -> str:
@@ -91,7 +99,7 @@ def render_document(doc: dict, source: dict | None = None) -> bytes:
         p = block(identity, style=SMALL)
         _, height = p.wrap(pdf.width - 25 * mm, 20 * mm)
         p.drawOn(canvas, pdf.leftMargin, 20 * mm - height)
-        canvas.setFont("Helvetica", 8)
+        canvas.setFont(FONT, 8)
         canvas.setFillColor(GREY)
         canvas.drawRightString(A4[0] - pdf.rightMargin, 20 * mm - 9, f"{title} · page {pdf.page}")
         canvas.restoreState()
@@ -134,7 +142,7 @@ def render_document(doc: dict, source: dict | None = None) -> bytes:
     totals.append(["Total TTC" if doc["kind"] != "credit_note" else "Total TTC de l'avoir", money(doc["total_ttc"])])
     total_table = Table(totals, colWidths=[58 * mm, 30 * mm], hAlign="RIGHT")
     total_table.setStyle(TableStyle([
-        ("FONT", (0, 0), (-1, -1), "Helvetica", 9), ("FONT", (0, -1), (-1, -1), "Helvetica-Bold", 11),
+        ("FONT", (0, 0), (-1, -1), FONT, 9), ("FONT", (0, -1), (-1, -1), BOLD, 11),
         ("TEXTCOLOR", (0, 0), (-1, -1), INK), ("ALIGN", (1, 0), (1, -1), "RIGHT"), ("LINEABOVE", (0, -1), (-1, -1), 0.8, INK),
     ]))
 

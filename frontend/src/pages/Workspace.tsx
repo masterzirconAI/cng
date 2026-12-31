@@ -3,6 +3,7 @@ import { Accounting } from "../accounting/Accounting";
 import { Customers } from "../billing/Customers";
 import { Dashboard } from "../billing/Dashboard";
 import { Documents } from "../billing/Documents";
+import { MailTemplates } from "../billing/Mails";
 import { Products } from "../billing/Products";
 import { Settings } from "../billing/Settings";
 import { ApiKeys } from "../company/ApiKeys";
@@ -35,7 +36,7 @@ import { followed, link } from "../lib/link";
 import { SettingsForm } from "../lib/SettingsForm";
 import type { Access, Membership } from "../lib/api";
 
-const BILLING = { dashboard: "Tableau de bord", invoices: "Factures", quotes: "Devis", customers: "Clients", products: "Produits", accounting: "Comptabilité", settings: "Paramètres" };
+const BILLING = { dashboard: "Tableau de bord", invoices: "Factures", quotes: "Devis", customers: "Clients", products: "Produits", accounting: "Comptabilité", mails: "E-mails", settings: "Paramètres" };
 const CRM = { opportunities: "Opportunités", leads: "Prospects", activities: "Activités", relations: "Relation client" };
 const PROJECTS = { projects: "Projets" };
 const PEOPLE = { employees: "Salariés", contracts: "Contrats", leave: "Congés", time: "Temps", payroll: "Paie", expenses: "Notes de frais" };
@@ -122,11 +123,12 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
       )}
       <div key={visit}>
         {tab === "dashboard" && <Dashboard base={base} entity={entity} />}
-        {tab === "invoices" && <Documents {...documents} kind="invoice" />}
-        {tab === "quotes" && <Documents {...documents} kind="quote" />}
+        {tab === "invoices" && <Documents {...documents} kind="invoice" target={target} />}
+        {tab === "quotes" && <Documents {...documents} kind="quote" target={target} />}
         {tab === "customers" && <Customers base={base} canWrite={canWrite} />}
         {tab === "products" && <Products base={base} canWrite={canWrite} />}
         {tab === "accounting" && <Accounting base={root} entities={readable} licensed={licensed} />}
+        {tab === "mails" && <MailTemplates base={base} canWrite={licensed && access.permissions.includes("finance.manage")} />}
         {tab === "settings" && <Settings base={base} canWrite={writable.includes(chosen)} entity={chosen} />}
         {tab === "opportunities" && <Opportunities base={root} entities={sells} writable={sellers} userId={userId} />}
         {tab === "leads" && <Leads base={root} writable={sellers} userId={userId} />}

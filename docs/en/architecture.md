@@ -38,7 +38,7 @@ Each one has a folder in `backend/app/modules/`, a schema in the database and a 
 |---|---|---|
 | `platform`, `settings`, `integrations` | `platform`, `licensing`, `core` | Tenants, packages, licences, settings, API keys, usage |
 | `accounts`, `members`, `entities` | `iam`, `core` | Profile, members, roles, legal entities, audit log |
-| `billing` | `billing` | Customers, products, quotes, invoices, credit notes, payments, PDF |
+| `billing` | `billing` | Customers, products, quotes, invoices, credit notes, payments, Factur-X PDF, e-mails and reminders |
 | `procurement`, `inventory` | `procurement`, `inventory` | Suppliers, orders, receipts, supplier invoices, stock |
 | `accounting` | `finance` | Ledger, trial balance, statements, closing, FEC export |
 | `people`, `payroll` | `hr`, `payroll` | Employees, contracts, leave, time, expenses, payroll preparation |

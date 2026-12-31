@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api, download, type EntityAccess } from "../lib/api";
 import { Editor } from "./Editor";
+import { DocumentMails } from "./Mails";
 import { day, decimal, KINDS, METHODS, money, percent, type Document } from "./types";
 import { Alert, Badge, Field, useAction, useLoad } from "../lib/ui";
 
@@ -31,6 +32,7 @@ export function DocumentView({ base, id, entities, writable, onOpen, onClose }: 
         <h1>{KINDS[doc.kind]} {doc.number ?? "(brouillon)"} <Badge doc={doc} /></h1>
         <div className="actions">
           {!draft && <button className="primary" disabled={busy} onClick={() => run(() => download(`${path}/pdf`, `${doc.number}.pdf`))}>Télécharger le PDF</button>}
+          {!draft && doc.kind !== "quote" && !doc.einvoice_obstacle && <button className="secondary" disabled={busy} onClick={() => run(() => download(`${path}/xml`, `${doc.number}.xml`))}>Télécharger le XML</button>}
           {canWrite && draft && <>
             <button className="primary" disabled={busy} onClick={() => setConfirming(true)}>Émettre</button>
             <button className="secondary" onClick={() => setEditing(true)}>Modifier</button>
@@ -74,7 +76,9 @@ export function DocumentView({ base, id, entities, writable, onOpen, onClose }: 
         </div>
         <p className="total">{money(doc.total_ht)} HT · TVA {money(doc.total_vat)} · <b>{money(doc.total_ttc)} TTC</b></p>
         {doc.notes && <p className="text">{doc.notes}</p>}
+        {!draft && doc.kind !== "quote" && <p className="muted">{doc.einvoice_obstacle ?? "Le PDF contient les données de la facture électronique, au format Factur-X."}</p>}
       </section>
+      {!draft && <DocumentMails key={doc.balance} path={path} doc={doc} canWrite={canWrite} />}
       {doc.kind === "invoice" && !draft && <Payments base={base} path={path} doc={doc} canWrite={canWrite} onChange={reload} />}
     </>
   );
