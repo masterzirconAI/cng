@@ -171,7 +171,7 @@ def test_contract_describes_every_endpoint():
     assert yaml.safe_load(http.get("/openapi.yaml").text) == schema
     for path, operations in schema["paths"].items():
         for method, operation in operations.items():
-            if path in ("/health", "/ready", "/api/v1/token") or path.startswith(("/api/v1/shared/", "/api/v1/signing/")):  # the key or the link is the proof
+            if path in ("/health", "/ready", "/api/v1/token", "/api/v1/legal") or path.startswith(("/api/v1/shared/", "/api/v1/signing/")):  # the key or the link is the proof
                 assert "security" not in operation
             else:
                 assert path.startswith("/api/v1/") and operation["security"] and operation["tags"]
@@ -179,3 +179,21 @@ def test_contract_describes_every_endpoint():
                 assert operation["responses"]["403"]["content"]["application/json"]["schema"]["$ref"].endswith("/Error")
     issue = schema["paths"]["/api/v1/tenants/{tenant_id}/billing/documents/{document_id}/issue"]["post"]
     assert (issue["x-permission"], issue["x-feature"]) == ("finance.manage", "finance")
+
+
+def test_large_requests_are_refused_even_without_their_size(sb, client):
+    from app.http import MAX_BODY
+
+    def parts():  # sent by pieces: no Content-Length
+        for _ in range(MAX_BODY // 65536 + 2):
+            yield b"x" * 65536
+    for body in (parts(), b"x" * (MAX_BODY + 1)):
+        response = client.post("/api/v1/tenants", content=body, headers={"Content-Type": "application/json"})
+        assert (response.status_code, response.json()["code"]) == (413, "too_large"), response.text
+        assert response.json()["request_id"] == response.headers["X-Request-ID"]
+
+
+def test_an_outage_of_the_accounts_is_not_a_fault(sb, client):
+    from supabase import AuthRetryableError
+    sb.auth_error = AuthRetryableError("unreachable", 0)
+    assert client.get("/api/v1/me").status_code == 503

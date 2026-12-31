@@ -2,6 +2,7 @@
 import json
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from postgrest.exceptions import APIError
@@ -16,6 +17,10 @@ from .tools import TOOLS, Context, ToolError, definitions
 log = logging.getLogger("cng.ai")
 MAX_RESULT = 40_000  # characters of one tool result
 MAX_CONSULTATIONS = 8  # of other agents, for one request
+AT_ONCE = 4  # agents that work at the same time for one request
+
+
+TOO_MANY = "Trop d'agents ont déjà été consultés pour cette demande. Réponds avec ce que tu sais."
 
 
 class Stopped(Exception):
@@ -37,7 +42,7 @@ def consultation(helpers: list[dict]) -> dict:
     schema = Question.model_json_schema()
     schema["properties"]["agent"]["enum"] = [h["code"] for h in helpers]
     who = " ; ".join(f"{h['code']} : {h['purpose']}" for h in helpers)
-    return {"name": "ask_agent", "description": f"Pose une question à un autre agent, qui répond avec ses propres outils. Il ne voit pas cet échange : donne-lui tout ce qu'il doit savoir. {who}", "schema": schema}
+    return {"name": "ask_agent", "description": f"Pose une question à un autre agent, qui répond avec ses propres outils. Il ne voit pas cet échange : donne-lui tout ce qu'il doit savoir. Des questions indépendantes, posées dans la même réponse, sont traitées en même temps. {who}", "schema": schema}
 
 
 def quotes(agent: dict) -> bool:
@@ -99,9 +104,6 @@ def consult(sb: Client, job: dict, asking: dict, given, progress: Progress) -> t
     helper = next((h for h in job["helpers"] if h["code"] == asked.agent), None)
     if not helper:
         return "Agent ou question inconnus.", False
-    if progress.consultations >= MAX_CONSULTATIONS:
-        return "Trop d'agents ont déjà été consultés pour cette demande. Réponds avec ce que tu sais.", False
-    progress.consultations += 1
     error = "Aucun modèle n'est disponible pour cet agent."
     for model in helper["models"]:
         if asking["confidential"] and not model["confidential"]:
@@ -153,17 +155,33 @@ def attempt(sb: Client, job: dict, model: dict, progress: Progress, helper: dict
             if not reply.text.strip():
                 raise ProviderError("Le modèle a donné une réponse vide.")
             return reply.text.strip()
-        results = []
-        for asked in reply.calls:
+
+        def answer(asked: Call, allowed: bool) -> tuple[Call, str, bool]:
             started = time.monotonic()
             if asked.name == "ask_agent" and helpers:
-                text, ok = consult(sb, job, model, asked.input, progress)
+                text, ok = consult(sb, job, model, asked.input, progress) if allowed else (TOO_MANY, False)
             else:
                 text, ok = use_tool(context, job["id"], agent["tools"], asked)
                 progress.wrote = progress.wrote or (ok and bool(TOOLS[asked.name].execute))
             record("tool", asked.name if asked.name in TOOLS or asked.name == "ask_agent" else "inconnu", started, ok)
-            results.append((asked, text, ok))
-        talk.results(results)
+            return asked, text, ok
+
+        # The other agents work at the same time. The rest keeps its order.
+        done: dict[int, tuple[Call, str, bool]] = {}
+        with ThreadPoolExecutor(AT_ONCE) as pool:
+            waiting = {}
+            for i, asked in enumerate(reply.calls):
+                if asked.name == "ask_agent" and helpers:
+                    allowed = progress.consultations < MAX_CONSULTATIONS
+                    progress.consultations += allowed
+                    waiting[i] = pool.submit(answer, asked, allowed)
+            try:
+                for i, asked in enumerate(reply.calls):
+                    done[i] = waiting[i].result() if i in waiting else answer(asked, True)
+            except BaseException:  # cancelled, or a fault: those that have not started must not
+                pool.shutdown(wait=True, cancel_futures=True)
+                raise
+        talk.results([done[i] for i in range(len(reply.calls))])
     raise Stopped("L'agent n'a pas terminé dans le nombre d'étapes prévu.")
 
 

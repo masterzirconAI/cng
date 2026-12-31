@@ -58,6 +58,7 @@ export function Login() {
         {error && <p className="error" role="alert">{error}</p>}
         <button disabled={busy}>{busy ? "Connexion…" : "Se connecter"}</button>
         <button type="button" className="link-button" onClick={() => { setForgotten(true); setError(""); }}>Mot de passe oublié ?</button>
+        <a className="link-button" href="/legal">Mentions légales et données personnelles</a>
       </form>
     </main>
   );

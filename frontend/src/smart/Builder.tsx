@@ -32,7 +32,7 @@ export function Builder({ base }: { base: string }) {
       {data?.licensed && <Prompt base={base} data={data} onOpen={setExchange} onChange={reload} />}
       {data && <section className="panel" aria-label="Vos objets">
         <div className="title-row"><h2>Vos objets</h2>{data.licensed && <button className="secondary" onClick={() => setForm("new")}>Créer à la main</button>}</div>
-        <p className="muted">Chaque objet devient un formulaire dans l'onglet Formulaires. Les circuits se retrouvent dans l'onglet Circuits.</p>
+        <p className="muted">Chaque objet devient un formulaire dans la page Formulaires. Les circuits se retrouvent dans la page Circuits de validation.</p>
         <div className="table-wrap"><table>
           <thead><tr><th>Objet</th><th className="num">Champs</th><th className="num">Fiches</th><th>Validation</th><th /></tr></thead>
           <tbody>

@@ -170,3 +170,8 @@ td.row-actions{display:table-cell}.row-actions .link-button+.link-button{margin-
 .reference{display:inline-block;min-width:18px;padding:0 5px;margin:0 2px;border-radius:9px;background:#e6edfb;color:#1d4ed8;font-size:11px;font-weight:700;line-height:18px;text-align:center;text-decoration:none;vertical-align:text-top}
 .passage{margin-top:8px;padding-left:10px;border-left:3px solid #e6edfb}.passage p{margin-top:2px}
 ol.talk li{scroll-margin-top:80px}ol.talk li:target{background:#f6f8fc}
+
+/* Legal page */
+.legal{max-width:820px;margin:0 auto;padding:32px 20px 60px}.legal p{line-height:1.6}.legal dl{margin:0}.legal dl div{display:grid;grid-template-columns:220px 1fr;gap:4px 16px;padding:8px 0;border-top:1px solid #edf0f5}.legal dl div:first-child{border:0}.legal dt{color:#5d6b84}.legal dd{margin:0;overflow-wrap:anywhere}
+.auth-card a.link-button{display:block;font-size:13px}
+@media(max-width:650px){.legal dl div{grid-template-columns:1fr}}

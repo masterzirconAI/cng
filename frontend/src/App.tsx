@@ -5,6 +5,7 @@ import { usePlace } from "./lib/link";
 import { mustSetPassword, supabase } from "./lib/supabase";
 import { AboutApi } from "./pages/AboutApi";
 import { Account } from "./pages/Account";
+import { Legal } from "./pages/Legal";
 import { Login, SecondFactor, SetPassword } from "./pages/Auth";
 import { Platform } from "./pages/Platform";
 import { Shared } from "./pages/Shared";
@@ -17,6 +18,7 @@ const PLATFORM = "platform";
 export default function App() {
   if (window.location.pathname === "/shared") return <Shared />;
   if (window.location.pathname === "/sign") return <Sign />;
+  if (window.location.pathname === "/legal") return <Legal />;
   return window.location.pathname === "/about-api" ? <AboutApi /> : <Session />;
 }
 

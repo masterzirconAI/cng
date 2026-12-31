@@ -114,3 +114,7 @@ i.invoiced{background:var(--accent)}i.collected{background:#12a07c}
   .search li{min-height:48px}
 }
 @media(prefers-reduced-motion:reduce){.sidebar,.nav>.icon{transition:none!important}}
+
+/* Under every page of the console */
+.legal-link{margin-top:auto;padding:14px 36px;font-size:12px}.legal-link a{color:var(--soft)}
+@media(max-width:900px){.legal-link{padding:10px 16px}}

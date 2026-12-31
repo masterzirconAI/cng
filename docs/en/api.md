@@ -25,6 +25,11 @@ A key follows the same rights and isolation as a person. It cannot manage access
 | 403 | Missing right, module not in the package, or second factor needed |
 | 404 | Not found, or belongs to another tenant |
 | 422 | Refused by a business rule or invalid field |
-| 429 | Too many requests. The limit per minute is a platform setting |
+| 413 | Larger than 1 MB, or 26 MB with a file |
+| 429 | Too many requests. Wait for the time given in `Retry-After` |
 
 Every answer has an `X-Request-ID` header. The same identifier is in the logs and in the audit log.
+
+## Taking the data away
+
+`POST /api/v1/tenants/{id}/export` gives a ZIP archive with one JSON Lines file for each table and a manifest. `GET /api/v1/tenants/{id}/export/files` gives the files of the documents by parts: ask again with `after` set to the `X-Next` header until there is none. Both need every right on the whole tenant and refuse API keys.

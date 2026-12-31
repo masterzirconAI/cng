@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import AwareDatetime, BaseModel, Field, SecretStr, StringConstraints
 from supabase import Client
 
@@ -39,9 +39,10 @@ class Token(BaseModel):
 
 
 @router.post("/token")
-def exchange_key(payload: KeyExchange, response: Response, sb: Supabase, auth: Annotated[Client, Depends(get_supabase, use_cache=False)]) -> Token:
+def exchange_key(payload: KeyExchange, request: Request, response: Response, sb: Supabase, auth: Annotated[Client, Depends(get_supabase, use_cache=False)]) -> Token:
     """Exchanges an API key for an access token, sent as a Bearer token to every other endpoint."""
     key = payload.api_key.get_secret_value()
+    limits.visitor(request)
     limits.check(f"key:{key[:36]}", 30)
     response.headers["Cache-Control"] = "no-store"
     return Token(**keys.exchange(sb, auth, key))

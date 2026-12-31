@@ -181,7 +181,8 @@ def ask(tenant_id: UUID, payload: Ask, member: Member, sb: Supabase):
 @mine.get("/runs/{run_id}")
 def get_run(tenant_id: UUID, run_id: UUID, member: Member, sb: Supabase):
     """Only for the person who asked."""
-    return call(sb, "ai", "get_run", tenant_id, member.user, id=str(run_id))
+    # Said to people on the screen, and here to machines (article 50 of the European AI Act).
+    return call(sb, "ai", "get_run", tenant_id, member.user, id=str(run_id)) | {"ai_generated": True}
 
 
 @mine.post("/runs/{run_id}/cancel", status_code=204)

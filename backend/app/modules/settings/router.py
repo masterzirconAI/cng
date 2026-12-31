@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, EmailStr, Field, StrictBool, StrictFloat, StrictInt, StringConstraints
 from supabase import Client
 
-from ... import mail, platform_settings
+from ... import limits, mail, platform_settings
 from ...auth import CurrentUser, Operator, Supabase
 from ...tenants import Access, call, require
 
@@ -43,6 +43,12 @@ class MailTest(BaseModel):
 
 def save(sb: Client, tenant_id: UUID | None, actor: CurrentUser, key: str, value) -> None:
     sb.schema("core").rpc("save_setting", {"p_tenant": tenant_id and str(tenant_id), "p_actor": actor.id, "p_key": key, "p_value": value}).execute()
+
+
+@router.get("/legal", dependencies=[Depends(limits.visitor)])
+def legal_notice(sb: Supabase) -> dict[str, str]:
+    """Who publishes and hosts this service. Public, as the law requires."""
+    return {k.removeprefix("legal."): v for k, v in platform_settings.load(sb).items() if k.startswith("legal.")}
 
 
 @router.get("/settings")

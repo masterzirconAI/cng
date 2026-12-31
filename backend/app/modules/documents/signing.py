@@ -6,7 +6,7 @@ from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field, SecretStr, StringConstraints
 
 from ... import limits, mail, platform_settings
@@ -22,7 +22,7 @@ from .viewing import count_pages, page_picture
 
 log = logging.getLogger("cng.signing")
 router = APIRouter(prefix="/api/v1/tenants/{tenant_id}/documents/{document_id}/signatures", tags=["electronic signature"])
-signers = APIRouter(prefix="/api/v1/signing", tags=["signers"])
+signers = APIRouter(prefix="/api/v1/signing", tags=["signers"], dependencies=[Depends(limits.visitor)])
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=120, pattern=r"^[^\r\n]+$")]
 
 

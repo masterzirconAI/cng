@@ -34,6 +34,7 @@ import { Reports } from "../reports/Reports";
 import { Builder } from "../smart/Builder";
 import { Forms } from "../smart/Forms";
 import { Stock } from "../stock/Stock";
+import { ExportData } from "../company/ExportData";
 import type { Place } from "../lib/link";
 import { Frame, type Console } from "../shell/Frame";
 import { Home } from "../shell/Home";
@@ -118,7 +119,7 @@ export function Workspace({ console, place, visit, membership, access, userId, o
         {tab === "team" && <Team tenantId={tenant.id} userId={userId} canManage={access.permissions.includes("users.manage")} />}
         {tab === "roles" && <Roles tenantId={tenant.id} canManage={access.permissions.includes("roles.manage")} />}
         {tab === "entities" && <Entities tenantId={tenant.id} onChange={onAccessChange} />}
-        {tab === "rules" && <><h1>Réglages</h1><p className="muted">Les règles de votre entreprise. Tant que vous ne changez rien, celles de CNG s'appliquent.</p><SettingsForm path={`${root}/settings`} /></>}
+        {tab === "rules" && <><h1>Réglages</h1><p className="muted">Les règles de votre entreprise. Tant que vous ne changez rien, celles de CNG s'appliquent.</p><SettingsForm path={`${root}/settings`} /><ExportData base={root} /></>}
         {tab === "api" && <ApiKeys tenantId={tenant.id} canManage={access.permissions.includes("users.manage")} canAudit={access.permissions.includes("audit.read")} />}
         {tab === "audit" && <AuditLog tenantId={tenant.id} />}
       </div>

@@ -83,6 +83,7 @@ export function Frame({ console: { spaces, space, email, go }, sections = [], pa
           {company && <button className="icon-button" aria-label={unread ? `Notifications, ${unread} non lues` : "Notifications"} onClick={() => open(INBOX)}><Icon name="bell" />{unread > 0 && <i className="dot" />}</button>}
         </header>
         <main className="content" id="page" tabIndex={-1}>{children}</main>
+        <footer className="legal-link"><a href="/legal">Mentions légales et données personnelles</a></footer>
       </div>
       <nav className="bottombar" aria-label="Raccourcis" inert={drawer}>
         {company && <button className={page === HOME ? "active" : ""} aria-current={page === HOME ? "page" : undefined} onClick={() => open(HOME)}><Icon name="home" />Accueil</button>}

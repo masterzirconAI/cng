@@ -18,6 +18,7 @@ from .modules.documents.sharing import router as sharing_router
 from .modules.documents.signing import router as signing_router
 from .modules.documents.signing import signers as signers_router
 from .modules.entities.router import router as entities_router
+from .modules.exports.router import router as exports_router
 from .modules.integrations.router import router as integrations_router
 from .modules.inventory.router import router as inventory_router
 from .modules.members.router import router as members_router
@@ -47,13 +48,14 @@ app.add_middleware(
     allow_origins=[o.strip() for o in get_settings().cors_origins.split(",") if o.strip()],
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
-    expose_headers=["X-Request-ID", "Content-Disposition", "Retry-After"],
+    expose_headers=["X-Request-ID", "Content-Disposition", "Retry-After", "X-Next"],
 )
 app.include_router(accounts_router)
 app.include_router(platform_router)
 app.include_router(entities_router)
 app.include_router(settings_router)
 app.include_router(members_router)
+app.include_router(exports_router)
 app.include_router(notifications_router)
 app.include_router(integrations_router)
 app.include_router(billing_router)
