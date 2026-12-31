@@ -20,7 +20,7 @@ export function Builder({ base }: { base: string }) {
   const [exchange, setExchange] = useState<string | null>(null);
   const [form, setForm] = useState<SavedStructure | "new" | null>(null);
   const { busy, error: actionError, run } = useAction();
-  if (exchange) return <Exchange key={exchange} path={`${base}/ai`} id={exchange} back="Créateur" onOpen={(id) => { setExchange(id); if (!id) reload(); }} />;
+  if (exchange) return <Exchange key={exchange} path={`${base}/ai`} company={base.split("/").pop()!} id={exchange} back="Créateur" onOpen={(id) => { setExchange(id); if (!id) reload(); }} />;
   if (form && data) return <StructureForm base={base} start={form === "new" ? null : form} roles={data.roles} structures={data.structures} onClose={() => { setForm(null); reload(); }} />;
   return (
     <>

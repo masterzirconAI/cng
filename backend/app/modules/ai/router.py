@@ -20,6 +20,7 @@ Member = Annotated[Access, Depends(tenant_access)]
 Code = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{1,29}$")]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
 Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+Prefix = Annotated[str, Field(max_length=500)]
 Price = Annotated[float, Field(ge=0, le=10_000, description="Euros for a million tokens")]
 
 
@@ -51,6 +52,9 @@ class ModelInput(BaseModel):
     quality: Annotated[int, Field(ge=1, le=3)]
     priority: Annotated[int, Field(ge=1, le=1000)] = 100
     daily_requests: Annotated[int, Field(ge=1, le=10_000_000)] | None = None
+    query_prefix: Prefix = Field("", description="What an `embedding` model expects before a question, such as `query: `")
+    document_prefix: Prefix = Field("", description="The same before a passage, such as `passage: `")
+    min_closeness: Annotated[float, Field(ge=0, le=1, description="Under it, a passage is not related to the question")] = 0
     is_active: bool = False
 
 

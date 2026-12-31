@@ -10,6 +10,7 @@ from ...auth import Supabase
 from ...tenants import Access, call, require_feature, tenant_access
 from ..ai import embeddings
 from ..ai.providers import ProviderError
+from .quality import measure
 from .service import send, store
 from .storage import MissingFile, open_storage
 
@@ -44,22 +45,59 @@ def list_documents(
 
 @router.get("/modules")
 def list_modules(tenant_id: UUID, member: Member, sb: Supabase):
-    """The entities and modules whose documents the caller can read, and those they can add to. `meaning`: they can also search by meaning."""
+    """The entities and modules whose documents the caller can read, and those they can add to. `meaning`: their searches in passages also look at the meaning."""
     return {"items": call(sb, "documents", "list_modules", tenant_id, member.user), "meaning": embeddings.available(sb, tenant_id, member.user) is not None}
 
 
-class MeaningSearch(BaseModel):
-    query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=500)]
+Wording = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=500)]
 
 
-@router.post("/meaning")
-def search_by_meaning(tenant_id: UUID, body: MeaningSearch, member: Member, sb: Supabase):
-    """The documents whose text is closest to the query, even with other words. The query is sent to the provider of the search model."""
-    model = embeddings.available(sb, tenant_id, member.user)
-    if not model:
-        raise HTTPException(422, "La recherche par le sens n'est pas disponible.")
+class PassageSearch(BaseModel):
+    query: Wording
+
+
+@router.post("/passages")
+def search_passages(tenant_id: UUID, body: PassageSearch, member: Member, sb: Supabase):
+    """The passages that answer the query, best first. `meaning`: they were also searched by meaning, and the query was sent to the provider of the search model."""
+    items, meaning = embeddings.search(sb, tenant_id, member.user, body.query, embeddings.available(sb, tenant_id, member.user), True, 20, embeddings.settings(sb)["per_document"])
+    return {"items": items, "meaning": meaning}
+
+
+class SearchQuestion(BaseModel):
+    question: Wording
+    document_id: UUID | None = None  # none: nothing should be found
+
+
+@router.get("/search-quality")
+def get_search_quality(tenant_id: UUID, member: Member, sb: Supabase):
+    """How many documents can be searched, and the questions that measure the search."""
+    return call(sb, "documents", "search_status", tenant_id, member.user)
+
+
+@router.post("/search-quality/retry", status_code=204)
+def retry_passages(tenant_id: UUID, member: Writer, sb: Supabase):
+    """Prepares again the documents that failed."""
+    call(sb, "documents", "retry_passages", tenant_id, member.user)
+
+
+@router.post("/search-quality/questions", status_code=201)
+def add_search_question(tenant_id: UUID, body: SearchQuestion, member: Writer, sb: Supabase):
+    return {"id": call(sb, "documents", "add_search_question", tenant_id, member.user, question=body.question, document=body.document_id and str(body.document_id))}
+
+
+@router.delete("/search-quality/questions/{question_id}", status_code=204)
+def delete_search_question(tenant_id: UUID, question_id: UUID, member: Writer, sb: Supabase):
+    call(sb, "documents", "delete_search_question", tenant_id, member.user, id=str(question_id))
+
+
+@router.post("/search-quality/measure")
+def measure_search(tenant_id: UUID, member: Member, sb: Supabase):
+    """Asks every question by words, by meaning and by both. The questions are sent to the provider of the search model, if there is one."""
+    questions = call(sb, "documents", "search_status", tenant_id, member.user)["questions"]
+    if not questions:
+        raise HTTPException(422, "Ajoutez d'abord une question.")
     try:
-        return {"items": embeddings.search(sb, tenant_id, member.user, model, body.query, True, 10)}
+        return measure(sb, tenant_id, member.user, questions, embeddings.available(sb, tenant_id, member.user))
     except ProviderError as exc:
         raise HTTPException(502, str(exc)) from exc
 

@@ -6,7 +6,7 @@ import { euros, STATUSES } from "./labels";
 type Provider = { id?: string; code: string; name: string; protocol: string; base_url: string; allows_confidential: boolean; is_active: boolean; has_key?: boolean };
 type Model = {
   id?: string; purpose: "chat" | "embedding"; provider_id: string; model: string; name: string; is_free: boolean; input_price: number; output_price: number; context_tokens: number; supports_tools: boolean;
-  quality: number; priority: number; daily_requests: number | null; is_active: boolean; checked_at?: string | null; check_ok?: boolean | null; check_message?: string | null; requests_today?: number;
+  quality: number; priority: number; daily_requests: number | null; query_prefix: string; document_prefix: string; min_closeness: number; is_active: boolean; checked_at?: string | null; check_ok?: boolean | null; check_message?: string | null; requests_today?: number;
 };
 type Agent = {
   id?: string; code: string; name: string; purpose: string; instructions: string; tools: string[]; helpers: string[]; strategy: string; min_quality: number; model_id: string | null;
@@ -22,7 +22,7 @@ const PROTOCOLS = { openai: "Compatible OpenAI (Mistral, Gemini, Groq, Ollama…
 const QUALITIES = { 1: "Simple", 2: "Bonne", 3: "La meilleure" };
 const STRATEGIES = { free_first: "Gratuit d'abord", cheapest: "Le moins cher", quality: "La meilleure qualité" };
 const NEW_PROVIDER: Provider = { code: "", name: "", protocol: "openai", base_url: "", allows_confidential: false, is_active: false };
-const NEW_MODEL: Model = { purpose: "chat", provider_id: "", model: "", name: "", is_free: true, input_price: 0, output_price: 0, context_tokens: 128000, supports_tools: true, quality: 2, priority: 100, daily_requests: null, is_active: false };
+const NEW_MODEL: Model = { purpose: "chat", provider_id: "", model: "", name: "", is_free: true, input_price: 0, output_price: 0, context_tokens: 128000, supports_tools: true, quality: 2, priority: 100, daily_requests: null, query_prefix: "", document_prefix: "", min_closeness: 0, is_active: false };
 const NEW_AGENT: Agent = { code: "", name: "", purpose: "", instructions: "", tools: [], helpers: [], strategy: "free_first", min_quality: 1, model_id: null, max_steps: 8, max_output_tokens: 8000, is_active: false };
 const number = (n: number) => n.toLocaleString("fr-FR");
 const State = ({ on }: { on: boolean }) => <span className={`status ${on ? "" : "neutral"}`}>{on ? "Actif" : "Inactif"}</span>;
@@ -181,7 +181,14 @@ function ModelForm(props: FormProps<Model> & { providers: Provider[] }) {
         <Field label="Priorité (1 passe en premier)"><input type="number" required min={1} max={1000} value={form.priority} onChange={(e) => set({ priority: Number(e.target.value) })} /></Field>
         <Field label="Appels par jour au maximum (vide : sans limite)"><input type="number" min={1} max={10000000} value={form.daily_requests ?? ""} onChange={(e) => set({ daily_requests: e.target.value ? Number(e.target.value) : null })} /></Field>
       </div>
-      {form.purpose === "embedding" && <p className="muted">Un seul modèle sert à la fois : le premier par priorité. En changer relit tous les documents.</p>}
+      {form.purpose === "embedding" && <>
+        <div className="fields">
+          <Field label="Texte ajouté avant une question"><input maxLength={500} value={form.query_prefix} onChange={(e) => set({ query_prefix: e.target.value })} /></Field>
+          <Field label="Texte ajouté avant un passage"><input maxLength={500} value={form.document_prefix} onChange={(e) => set({ document_prefix: e.target.value })} /></Field>
+          <Field label="Proximité minimale (0 à 1)"><input type="number" required min={0} max={1} step="0.001" value={form.min_closeness} onChange={(e) => set({ min_closeness: Number(e.target.value) })} /></Field>
+        </div>
+        <p className="muted">Certains modèles demandent ces textes : « query: » et « passage: » pour la famille E5, avec une espace à la fin. La proximité minimale écarte ce qui n'a rien à voir : elle dépend du modèle, et l'écran « Qualité de la recherche » d'une entreprise aide à la choisir. Un seul modèle sert à la fois : le premier par priorité. En changer prépare à nouveau tous les documents.</p>
+      </>}
       {form.purpose === "chat" && <label className="check"><input type="checkbox" checked={form.supports_tools} onChange={(e) => set({ supports_tools: e.target.checked })} /> Sait utiliser des outils</label>}
       <label className="check"><input type="checkbox" checked={form.is_active} onChange={(e) => set({ is_active: e.target.checked })} /> Utiliser ce modèle</label>
       <Buttons {...props} />

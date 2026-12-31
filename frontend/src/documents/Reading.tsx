@@ -57,7 +57,7 @@ export function Reading({ path, canManage }: { path: string; canManage: boolean 
           <thead><tr><th>Champ</th><th>Valeur</th><th>Confiance</th></tr></thead>
           <tbody>{data.fields.map((f) => <tr key={f.key}><td>{FIELDS[f.key] ?? f.key}</td><td>{show(f.key, f.value)}{f.corrected && f.read_value && <div className="muted">Lu : {show(f.key, f.read_value)}</div>}</td><td>{f.corrected ? "Corrigé" : percent(Math.round((f.confidence ?? 0) * 100))}</td></tr>)}</tbody>
         </table></div>}
-        {data.text && <details><summary>Texte lu</summary><p className="text read-text">{data.text}</p></details>}
+        {data.text && <details><summary>Texte lu</summary><p className="text read-text">{data.text.split("\f").map((page, i, all) => (all.length > 1 ? `— Page ${i + 1} —\n${page.trim()}` : page)).join("\n\n")}</p></details>}
       </>}
     </section>
   );

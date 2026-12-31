@@ -4,6 +4,8 @@ import { Alert, Field, useAction, useLoad } from "../lib/ui";
 import { Collaboration } from "./Collaboration";
 import { Signatures } from "./Signatures";
 import { MODULES } from "./labels";
+import { Passages } from "./Passages";
+import { Quality } from "./Quality";
 import { Reading } from "./Reading";
 import { Keeping, Retention } from "./Retention";
 
@@ -30,8 +32,10 @@ export function Files({ tenantId, entities, licensed, admin, target }: { tenantI
   const [open, setOpen] = useState<string | null>(target);
   const [adding, setAdding] = useState(false);
   const [keeping, setKeeping] = useState(false);
+  const [measuring, setMeasuring] = useState(false);
   if (open) return <FileDetails path={path} id={open} entities={entities} licensed={licensed} onClose={() => setOpen(null)} />;
 
+  if (measuring) return <Quality path={path} canChange={licensed} onOpen={setOpen} onClose={() => setMeasuring(false)} />;
   if (keeping) return <Retention path={path} onOpen={setOpen} onClose={() => setKeeping(false)} />;
   const query = new URLSearchParams({ search: filter.search, archived: String(filter.archived), to_review: String(filter.to_review) });
   if (filter.module) query.set("module", filter.module);
@@ -40,11 +44,11 @@ export function Files({ tenantId, entities, licensed, admin, target }: { tenantI
   const set = (change: Partial<typeof filter>) => setFilter({ ...filter, ...change });
   return (
     <>
-      <div className="title-row"><h1>Documents</h1><div className="actions">{admin && licensed && <button className="secondary" onClick={() => setKeeping(true)}>Conservation</button>}{writable.length > 0 && !adding && <button className="primary" onClick={() => setAdding(true)}>Ajouter un document</button>}</div></div>
+      <div className="title-row"><h1>Documents</h1><div className="actions">{admin && <button className="secondary" onClick={() => setMeasuring(true)}>Qualité de la recherche</button>}{admin && licensed && <button className="secondary" onClick={() => setKeeping(true)}>Conservation</button>}{writable.length > 0 && !adding && <button className="primary" onClick={() => setAdding(true)}>Ajouter un document</button>}</div></div>
       {!licensed && <div className="notice banner">L'offre de votre entreprise ne comprend pas les documents. Ceux qui existent restent consultables.</div>}
       <Alert>{places.error}</Alert>
       {adding && <Upload path={path} places={writable} entities={entities} onDone={setOpen} onCancel={() => setAdding(false)} />}
-      {places.data?.meaning && <Meaning path={path} onOpen={setOpen} />}
+      {places.data && <Passages path={path} meaning={places.data.meaning} onOpen={setOpen} />}
       <section className="panel">
         <div className="filters">
           <input type="search" aria-label="Rechercher un document" placeholder="Titre ou texte du document" value={filter.search} onChange={(e) => set({ search: e.target.value })} />
@@ -62,32 +66,6 @@ export function Files({ tenantId, entities, licensed, admin, target }: { tenantI
         <List key={query.toString()} path={`${path}?${query}`} entities={entities} onOpen={setOpen} />
       </section>
     </>
-  );
-}
-
-type Close = { id: string; title: string; module: string; classification: Classification; passage: string; closeness: number };
-
-/** The start of the passage, on one line and without the title that precedes it. */
-const extract = (d: Close) => {
-  const text = d.passage.replace(`${d.title}\n`, "").replace(/\s+/g, " ");
-  return text.length > 320 ? `${text.slice(0, 320)}…` : text;
-};
-
-/** Finds documents that say the same thing with other words. */
-function Meaning({ path, onOpen }: { path: string; onOpen: (id: string) => void }) {
-  const [found, setFound] = useState<Close[] | null>(null);
-  const { busy, error, run } = useAction();
-  return (
-    <section className="panel" aria-label="Recherche par le sens">
-      <form className="filters" onSubmit={(e) => { e.preventDefault(); const query = new FormData(e.currentTarget).get("query"); run(async () => setFound((await api<{ items: Close[] }>(`${path}/meaning`, { query })).items)); }}>
-        <input type="search" name="query" required maxLength={500} aria-label="Ce que dit le document" placeholder="Décrivez ce que vous cherchez : qui paie les réparations du local ?" />
-        <button className="secondary" disabled={busy}>{busy ? "Recherche…" : "Chercher par le sens"}</button>
-        {found && <button type="button" className="link-button" onClick={() => setFound(null)}>Effacer</button>}
-      </form>
-      <Alert>{error}</Alert>
-      {found && <ul className="talk">{found.map((d) => <li key={d.id}><header><button className="link-button" onClick={() => onOpen(d.id)}>{d.title}</button> <span>{MODULES[d.module]}</span>{d.classification === "confidential" && <span className="status bad">Confidentiel</span>}</header><p>{extract(d)}</p></li>)}
-        {!found.length && <li>Aucun document proche.</li>}</ul>}
-    </section>
   );
 }
 

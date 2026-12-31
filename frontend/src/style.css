@@ -165,3 +165,8 @@ td.row-actions{display:table-cell}.row-actions .link-button+.link-button{margin-
 .smart-sheet{margin:0}.smart-sheet div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:4px 16px;padding:10px 0;border-top:1px solid #edf0f5;font-size:14px}.smart-sheet div:first-child{border:0}
 .smart-sheet dt{color:#5d6b84}.smart-sheet dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .smart-field legend{font-weight:700;font-size:12px;padding:0 6px}.smart-field .check{margin-top:10px}
+
+/* Sources of an answer */
+.reference{display:inline-block;min-width:18px;padding:0 5px;margin:0 2px;border-radius:9px;background:#e6edfb;color:#1d4ed8;font-size:11px;font-weight:700;line-height:18px;text-align:center;text-decoration:none;vertical-align:text-top}
+.passage{margin-top:8px;padding-left:10px;border-left:3px solid #e6edfb}.passage p{margin-top:2px}
+ol.talk li{scroll-margin-top:80px}ol.talk li:target{background:#f6f8fc}

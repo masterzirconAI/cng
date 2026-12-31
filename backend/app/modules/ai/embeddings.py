@@ -1,4 +1,7 @@
-"""Search by meaning: texts become lists of numbers, close to each other when they say the same thing."""
+"""Search in the passages of documents, by words and by meaning.
+
+For the meaning, texts become lists of numbers, close to each other when they say the same thing.
+"""
 import json
 import logging
 import time
@@ -7,30 +10,11 @@ import httpx
 from supabase import Client
 
 from ...tenants import call
+from ..documents.passages import CUTTER, cut, to_embed
 from .providers import TIMEOUT, ProviderError, explain_status, secret
 
 log = logging.getLogger("cng.meaning")
-SIZE, OVERLAP, MAX_CHUNKS, BATCH = 1200, 150, 500, 32  # characters, passages of one document, passages sent together
-
-
-def cut(text: str) -> list[str]:
-    """Passages of about SIZE characters that end with a paragraph, a sentence or a word, and share a few words."""
-    text, passages, start = "\n".join(" ".join(line.split()) for line in text.splitlines()).strip(), [], 0
-    while start < len(text) and len(passages) < MAX_CHUNKS:
-        end = min(start + SIZE, len(text))
-        if end < len(text):
-            for mark in ("\n\n", "\n", ". ", " "):
-                found = text.rfind(mark, start + SIZE // 2, end)
-                if found > 0:
-                    end = found + len(mark)
-                    break
-        if passage := text[start:end].strip():
-            passages.append(passage)
-        if end >= len(text):
-            break
-        next_word = text.find(" ", max(start + 1, end - OVERLAP), end)
-        start = next_word + 1 if next_word > 0 else end
-    return passages
+BATCH = 32  # passages sent together
 
 
 def embed(model: dict, texts: list[str]) -> tuple[list[list[float]], int]:
@@ -64,23 +48,27 @@ def counted(sb: Client, tenant_id: str, model: dict, texts: list[str]) -> list[l
 
 
 def index_next(sb: Client) -> bool:
-    """Prepares one document for the search by meaning. False when there is none."""
+    """Cuts one document into passages, and computes their vectors if its company searches by meaning. False when there is none."""
     db = sb.schema("documents")
-    job = db.rpc("claim_meaning", {}).execute().data
+    job = db.rpc("claim_passages", {"p_cutter": CUTTER}).execute().data
     if not job:
         return False
-    chunks = None
+    model, passages, vectors, error = job["model"], None, None, None
     try:
-        passages = [f"{job['title']}\n{p}" for p in cut(job["text"])]
-        rows = []
-        for i in range(0, len(passages), BATCH):
-            rows += counted(sb, job["tenant_id"], job["model"], passages[i:i + BATCH])
-        chunks = [{"body": p, "embedding": json.dumps(r)} for p, r in zip(passages, rows)]
-    except ProviderError as exc:
-        log.warning("Document %s was not prepared: %s", job["document_id"], exc)
+        passages = cut(job["text"], job["size"], job["overlap"])
+        if model:
+            texts, vectors = [model["document_prefix"] + to_embed(job["title"], p) for p in passages], []
+            for i in range(0, len(texts), BATCH):
+                vectors += counted(sb, job["tenant_id"], model, texts[i:i + BATCH])
+    except ProviderError as exc:  # the search by words works meanwhile
+        log.warning("Document %s has no vectors: %s", job["document_id"], exc)
+        vectors, error = None, str(exc)
     except Exception:
         log.exception("Document %s was not prepared", job["document_id"])
-    db.rpc("finish_meaning", {"p_document": job["document_id"], "p_attempt": job["attempt"], "p_chunks": chunks}).execute()
+        vectors, error = None, "La préparation a échoué."
+    rows = passages and [{"page": p.page, "heading": p.heading, "body": p.body, "embedding": json.dumps(v) if v else None} for p, v in zip(passages, vectors or [None] * len(passages))]
+    db.rpc("finish_passages", {"p_document": job["document_id"], "p_attempt": job["attempt"], "p_wanted": job["wanted"], "p_cutting": job["cutting"], "p_key": model["key"] if model and vectors is not None else None,
+                               "p_passages": rows, "p_error": error}).execute()
     return True
 
 
@@ -88,6 +76,27 @@ def available(sb: Client, tenant_id, user) -> dict | None:
     return call(sb, "ai", "meaning_model", tenant_id, user)
 
 
-def search(sb: Client, tenant_id, user, model: dict, query: str, sensitive: bool, limit: int) -> list[dict]:
-    row = counted(sb, str(tenant_id), model, [query])[0]
-    return call(sb, "documents", "search_meaning", tenant_id, user, model=model["id"], embedding=json.dumps(row), sensitive=sensitive, limit=limit)
+def settings(sb: Client) -> dict:
+    return sb.schema("documents").rpc("search_settings", {}).execute().data
+
+
+def vectors_of(sb: Client, tenant_id, model: dict, queries: list[str]) -> list[list[float]]:
+    return [v for i in range(0, len(queries), BATCH) for v in counted(sb, str(tenant_id), model, [model["query_prefix"] + q for q in queries[i:i + BATCH]])]
+
+
+def search(sb: Client, tenant_id, user, query: str, model: dict | None, sensitive: bool, limit: int, per_document: int, document_id=None) -> tuple[list[dict], bool]:
+    """The best passages, and whether meaning was used. Without a model, or when its provider fails, the words alone are searched."""
+    vector = None
+    if model:
+        try:
+            vector = vectors_of(sb, tenant_id, model, [query])[0]
+        except ProviderError as exc:
+            log.warning("The search by meaning failed: %s", exc)
+    return find(sb, tenant_id, user, query, model, vector, sensitive, limit, per_document, document_id), vector is not None
+
+
+def find(sb: Client, tenant_id, user, query: str, model: dict | None, vector: list[float] | None, sensitive: bool, limit: int, per_document: int, document_id=None) -> list[dict]:
+    """`query` empty: by meaning only. `vector` empty: by words only."""
+    by_meaning = model if vector else None
+    return call(sb, "documents", "search_passages", tenant_id, user, query=query, key=by_meaning and by_meaning["key"], embedding=json.dumps(vector) if by_meaning else None,
+                min_closeness=by_meaning["min_closeness"] if by_meaning else 0, sensitive=sensitive, document=document_id and str(document_id), limit=limit, per_document=per_document)
