@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000`, `20261231020000`, `20261231030000`, `20261231040000`, `20261231050000`, `20261231060000`, `20261231070000` et `20261231080000`, `20261231090000`, `20261231100000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000`, `20261231020000`, `20261231030000`, `20261231040000`, `20261231050000`, `20261231060000`, `20261231070000` et `20261231080000`, `20261231090000`, `20261231100000`, `20261231200000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -31,6 +31,7 @@ Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEM
 | Documents | `documents` | PARTIALLY_IMPLEMENTED |
 | OCR et recherche | `documents` | PARTIALLY_IMPLEMENTED |
 | Circuits de validation | `workflows` | PARTIALLY_IMPLEMENTED |
+| Smart Workflow et Smart Structure | `workflows`, et `ai` pour les prompts | IMPLEMENTED_NEEDS_TESTING |
 | Agents IA | `ai` | PARTIALLY_IMPLEMENTED, jamais essayé avec un vrai fournisseur (aucune clé) |
 | Notifications | toutes | PARTIALLY_IMPLEMENTED |
 
@@ -59,7 +60,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 276 points d'accès, dont 267 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 290 points d'accès, dont 288 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -324,6 +325,20 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Décision | Étape par étape, refus motivé, notification avec lien. Le module reçoit le résultat et sa règle habituelle s'efface | Délégation pendant une absence | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Protection | Personne ne valide sa demande. Une étape vide revient à un administrateur. Une facture corrigée recommence le circuit | Aucun | API : réussi | VERIFIED_OPERATIONAL |
 | Relances | Délai réglable par entreprise | Escalade vers une autre personne | API : réussi | PARTIALLY_IMPLEMENTED |
+
+## Smart Workflow et Smart Structure
+
+- Fichiers : `backend/app/modules/workflow/structures.py`, `backend/app/modules/ai/builder.py`, `frontend/src/smart/`. Base : `workflow.structures`, `workflow.records`, `workflow.prompt_models`. API : `/structures`, `/prompt-models`
+- Droits : `workflow.manage` et module `workflows` pour créer, avec la licence « Agents IA » pour passer par un prompt. Les droits de chaque objet décident qui remplit et qui voit les fiches
+- Les deux agents sont éteints par défaut. Ils ont été testés avec un faux fournisseur, **jamais avec un vrai modèle**
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Circuit créé ou modifié par un prompt | Fait. Le détail complet est montré, rien n'est créé sans accord | Conditions par catégorie, étapes en parallèle, déclenchement d'actions | Navigateur et API, avec un faux fournisseur : réussi | IMPLEMENTED_NEEDS_TESTING |
+| Objet, champs, droits et validation créés par un prompt | Fait, en une seule proposition. Modification possible | Qualité à mesurer avec un vrai modèle | Navigateur et API, avec un faux fournisseur : réussi | IMPLEMENTED_NEEDS_TESTING |
+| Objet créé ou modifié à la main | 10 types de champs, dont liste, personne et lien vers un autre objet | Pièces jointes, calculs, lien avec les clients et fournisseurs | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Fiches : saisie, recherche, correction, validation | Fait, par société et selon les droits de l'objet. Une fiche validée ne change plus | Export, import, rapports sur mesure | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Modèles de prompts à compléter | 8 modèles de CNG, et ceux de chaque entreprise | Modèles de CNG modifiables par le Pilote, partage entre entreprises | Navigateur (utilisation) et API : réussi | PARTIALLY_IMPLEMENTED |
 
 ## Déploiement et documentation
 

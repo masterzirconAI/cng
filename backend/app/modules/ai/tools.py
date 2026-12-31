@@ -14,6 +14,7 @@ from supabase import Client
 from ...auth import CurrentUser
 from ...tenants import call
 from ..reports.router import REPORTS
+from . import builder
 from .embeddings import available, search
 from .providers import ProviderError
 
@@ -29,8 +30,7 @@ class Context:
     confidential: bool = False  # the company and the provider both allow it
 
 
-class ToolError(Exception):
-    """Told to the model, which can try something else."""
+ToolError = builder.Refused  # told to the model, which can try something else
 
 
 class Input(BaseModel):
@@ -148,6 +148,9 @@ TOOLS = {
     "my_notifications": Tool("Lire ses notifications", "Donne les notifications non lues de la personne.", NoInput, my_notifications),
     "propose_task": Tool("Proposer une tâche", "Propose d'ajouter une tâche à un projet. La personne devra l'approuver.", NewTask, describe_task, add_task),
     "propose_comment": Tool("Proposer un commentaire", "Propose un commentaire sur un document. La personne devra l'approuver.", NewComment, describe_comment, add_comment),
+    "read_company_setup": Tool("Lire l'organisation (rôles, personnes, circuits, objets)", "Donne les rôles, les personnes, les sociétés, les circuits de validation et les objets qui existent, avec leurs identifiants.", NoInput, builder.company_setup),
+    "propose_circuit": Tool("Proposer un circuit de validation", "Propose de créer ou de remplacer un circuit de validation. La personne devra l'approuver.", builder.CircuitProposal, builder.describe_circuit, builder.save_circuit),
+    "propose_structure": Tool("Proposer un objet métier", "Propose de créer ou de modifier un objet métier avec ses champs, ses droits et sa validation. La personne devra l'approuver.", builder.StructureProposal, builder.describe_structure, builder.create_structure),
 }
 
 

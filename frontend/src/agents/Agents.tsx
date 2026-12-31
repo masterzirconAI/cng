@@ -114,7 +114,7 @@ function Schedules({ path, data, onChange }: { path: string; data: Overview; onC
   );
 }
 
-function Exchange({ path, id, onOpen }: { path: string; id: string; onOpen: (id: string | null) => void }) {
+export function Exchange({ path, id, back = "Agents IA", onOpen }: { path: string; id: string; back?: string; onOpen: (id: string | null) => void }) {
   const { data, error, reload } = useLoad<Run>(`${path}/runs/${id}`);
   const [question, setQuestion] = useState("");
   const { busy, error: actionError, run } = useAction();
@@ -130,7 +130,7 @@ function Exchange({ path, id, onOpen }: { path: string; id: string; onOpen: (id:
   const others = [...new Set(data?.steps.map((s) => s.agent).filter((a) => a && a !== data.agent))];
   return (
     <>
-      <button className="link-button back" onClick={() => onOpen(null)}>← Agents IA</button>
+      <button className="link-button back" onClick={() => onOpen(null)}>← {back}</button>
       <Alert>{error || actionError}</Alert>
       {!data && !error && <p>Chargement…</p>}
       {data && <>

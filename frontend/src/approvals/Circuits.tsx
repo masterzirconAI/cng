@@ -4,11 +4,11 @@ import { Alert, Field, useAction, useLoad } from "../lib/ui";
 import { roleName } from "../company/labels";
 
 type Step = { name: string; kind: "manager" | "role" | "person"; role_id: string | null; user_id: string | null };
-type Circuit = { id?: string; name: string; subject: string; entity_id: string | null; minimum: number; is_active: boolean; steps: Step[]; pending?: number };
-type Data = { licensed: boolean; circuits: Circuit[]; roles: { id: string; name: string; code: string }[]; people: { id: string; email: string }[]; entities: { id: string; name: string }[] };
+type Circuit = { id?: string; name: string; subject: string; entity_id: string | null; structure_id: string | null; minimum: number; is_active: boolean; steps: Step[]; pending?: number };
+type Data = { licensed: boolean; circuits: Circuit[]; roles: { id: string; name: string; code: string }[]; people: { id: string; email: string }[]; entities: { id: string; name: string }[]; structures: { id: string; name: string; has_amount: boolean }[] };
 const SUBJECTS: Record<string, string> = { purchase_order: "Commandes fournisseurs", supplier_invoice: "Factures fournisseurs", expense: "Notes de frais", leave: "Congés" };
 const STEP: Step = { name: "", kind: "manager", role_id: null, user_id: null };
-const NEW: Circuit = { name: "", subject: "purchase_order", entity_id: null, minimum: 0, is_active: true, steps: [STEP] };
+const NEW: Circuit = { name: "", subject: "purchase_order", entity_id: null, structure_id: null, minimum: 0, is_active: true, steps: [STEP] };
 
 /** Who must approve what. The order of the steps is the order of the decisions. */
 export function Circuits({ base }: { base: string }) {
@@ -19,13 +19,13 @@ export function Circuits({ base }: { base: string }) {
   const set = (change: Partial<Circuit>) => form && setForm({ ...form, ...change });
   const step = (i: number, change: Partial<Step>) => form && set({ steps: form.steps.map((s, n) => (n === i ? { ...s, ...change } : s)) });
   const save = (c: Circuit) => run(async () => {
-    const { id, name, subject, entity_id, minimum, is_active, steps } = c;
-    await api(id ? `${path}/${id}` : path, { name, subject, entity_id, minimum, is_active, steps }, id ? "PUT" : "POST");
+    const { id, name, subject, entity_id, structure_id, minimum, is_active, steps } = c;
+    await api(id ? `${path}/${id}` : path, { name, subject, entity_id, structure_id, minimum, is_active, steps }, id ? "PUT" : "POST");
     setForm(null);
     reload();
   });
   const who = (s: Step) => s.kind === "manager" ? "responsable direct" : s.kind === "role" ? roleName(data!.roles.find((r) => r.id === s.role_id) ?? { code: "" }) : data!.people.find((p) => p.id === s.user_id)?.email ?? "personne partie";
-  const from = (c: Circuit) => !Number(c.minimum) ? "Toujours" : `À partir de ${Number(c.minimum).toLocaleString("fr-FR")} ${c.subject === "leave" ? "jour(s)" : "€"}`;
+  const from = (c: Circuit) => !Number(c.minimum) ? "Toujours" : `À partir de ${Number(c.minimum).toLocaleString("fr-FR")} ${c.subject === "leave" ? "jour(s)" : c.structure_id ? "" : "€"}`;
   return (
     <>
       <div className="title-row"><h1>Circuits de validation</h1>{data?.licensed && !form && <button className="primary" onClick={() => setForm(NEW)}>Nouveau circuit</button>}</div>
@@ -37,9 +37,9 @@ export function Circuits({ base }: { base: string }) {
         {!!form.pending && <div className="notice banner">{form.pending} demande{form.pending > 1 ? "s" : ""} en cours garde{form.pending > 1 ? "nt" : ""} les anciennes étapes.</div>}
         <div className="fields">
           <Field label="Nom du circuit"><input required maxLength={200} value={form.name} onChange={(e) => set({ name: e.target.value })} /></Field>
-          <Field label="Pour"><select value={form.subject} onChange={(e) => set({ subject: e.target.value })}>{Object.entries(SUBJECTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+          <Field label="Pour"><select value={form.structure_id ?? form.subject} onChange={(e) => { const s = data.structures.find((x) => x.id === e.target.value); set(s ? { subject: "record", structure_id: s.id, minimum: s.has_amount ? form.minimum : 0 } : { subject: e.target.value, structure_id: null }); }}>{Object.entries(SUBJECTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}{!!data.structures.length && <optgroup label="Vos objets">{data.structures.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>}</select></Field>
           <Field label="Société"><select value={form.entity_id ?? ""} onChange={(e) => set({ entity_id: e.target.value || null })}><option value="">Toutes</option>{data.entities.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
-          <Field label={form.subject === "leave" ? "À partir de (jours)" : form.subject === "expense" ? "À partir de (€)" : "À partir de (€ HT)"}><input type="number" required min={0} max={999999999} step={form.subject === "leave" ? 0.5 : 0.01} value={form.minimum} onChange={(e) => set({ minimum: Number(e.target.value) })} /></Field>
+          {(!form.structure_id || data.structures.find((s) => s.id === form.structure_id)?.has_amount) && <Field label={form.structure_id ? "À partir de" : form.subject === "leave" ? "À partir de (jours)" : form.subject === "expense" ? "À partir de (€)" : "À partir de (€ HT)"}><input type="number" required min={0} max={999999999} step={form.subject === "leave" ? 0.5 : 0.01} value={form.minimum} onChange={(e) => set({ minimum: Number(e.target.value) })} /></Field>}
         </div>
         {form.steps.map((s, i) => <fieldset className="choices" key={i}><legend>Étape {i + 1}</legend>
           <div className="fields">
@@ -58,7 +58,7 @@ export function Circuits({ base }: { base: string }) {
         <thead><tr><th>Circuit</th><th>Pour</th><th>Seuil</th><th>Étapes</th><th className="num">En cours</th><th /></tr></thead>
         <tbody>
           {data?.circuits.map((c) => <tr key={c.id}><td className="text">{c.name}{!c.is_active && <> <span className="status neutral">Inactif</span></>}</td>
-            <td>{SUBJECTS[c.subject]}{c.entity_id && <small className="sub muted">{data.entities.find((x) => x.id === c.entity_id)?.name}</small>}</td><td>{from(c)}</td>
+            <td>{c.structure_id ? data.structures.find((s) => s.id === c.structure_id)?.name : SUBJECTS[c.subject]}{c.entity_id && <small className="sub muted">{data.entities.find((x) => x.id === c.entity_id)?.name}</small>}</td><td>{from(c)}</td>
             <td className="text">{c.steps.map((s, i) => `${i + 1}. ${s.name} (${who(s)})`).join("\n")}</td><td className="num">{c.pending}</td>
             <td className="row-actions">{data.licensed && <button className="link-button" aria-label={`Modifier le circuit ${c.name}`} onClick={() => setForm(c)}>Modifier</button>}
               <button className="link-button" disabled={busy} aria-label={`Supprimer le circuit ${c.name}`} onClick={() => run(async () => { await api(`${path}/${c.id}`, undefined, "DELETE"); reload(); })}>Supprimer</button></td></tr>)}

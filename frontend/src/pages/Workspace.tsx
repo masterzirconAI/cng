@@ -31,6 +31,8 @@ import { Circuits } from "../approvals/Circuits";
 import { Agents } from "../agents/Agents";
 import { Suppliers } from "../purchasing/Suppliers";
 import { Reports } from "../reports/Reports";
+import { Builder } from "../smart/Builder";
+import { Forms } from "../smart/Forms";
 import { Stock } from "../stock/Stock";
 import { followed, link } from "../lib/link";
 import { SettingsForm } from "../lib/SettingsForm";
@@ -45,10 +47,10 @@ const STOCK = { stock: "Stock" };
 const REPORTS = { reports: "Rapports" };
 const REPORT_RIGHTS = ["finance.read", "procurement.read", "inventory.read", "hr.employee.manage", "crm.read", "projects.read"];
 const OTHER = { documents: "Documents" };
-const APPROVALS = { approvals: "Validations" };
+const APPROVALS = { approvals: "Validations", forms: "Formulaires" };
 const AGENTS = { agents: "Agents IA" };
-const ADMIN = { team: "Équipe", roles: "Rôles", entities: "Sociétés", circuits: "Circuits", rules: "Réglages", api: "API", audit: "Journal d'audit" };
-const ADMIN_RIGHTS: Record<keyof typeof ADMIN, string> = { team: "users.read", roles: "users.read", entities: "entities.manage", circuits: "workflow.manage", rules: "tenant.manage", api: "users.manage", audit: "audit.read" };
+const ADMIN = { team: "Équipe", roles: "Rôles", entities: "Sociétés", circuits: "Circuits", smart: "Créateur", rules: "Réglages", api: "API", audit: "Journal d'audit" };
+const ADMIN_RIGHTS: Record<keyof typeof ADMIN, string> = { team: "users.read", roles: "users.read", entities: "entities.manage", circuits: "workflow.manage", smart: "workflow.manage", rules: "tenant.manage", api: "users.manage", audit: "audit.read" };
 // Each module's documents follow the rights of that module. The API gives the exact list.
 const FILE_RIGHTS = ["documents.read", "documents.manage", "hr.contract.read", "payroll.read", "finance.read", "procurement.read", "workflow.read", "crm.read", "inventory.manage", "projects.read"];
 const PER_ENTITY: string[] = ["dashboard", "invoices", "quotes", "settings"];
@@ -60,7 +62,7 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
   const licensed = features.includes("finance");
   const readable = access.entities.filter((e) => e.permissions.includes("finance.read"));
   const writable = licensed ? readable.filter((e) => e.permissions.includes("finance.manage")) : [];
-  const admin = Object.fromEntries(Object.entries(ADMIN).filter(([t]) => access.permissions.includes(ADMIN_RIGHTS[t as keyof typeof ADMIN]) && (t !== "circuits" || features.includes("workflows"))));
+  const admin = Object.fromEntries(Object.entries(ADMIN).filter(([t]) => access.permissions.includes(ADMIN_RIGHTS[t as keyof typeof ADMIN]) && (!["circuits", "smart"].includes(t) || features.includes("workflows"))));
   const hasRight = (rights: string[]) => access.entities.some((e) => e.permissions.some((p) => rights.includes(p)));
   // Every member can ask for leave, enter their hours and their expenses. Existing data stays readable without the module.
   const people = {
@@ -149,6 +151,8 @@ export function Workspace({ membership, access, userId, onAccessChange }: { memb
         {tab === "reports" && <Reports base={root} entities={access.entities} canManage={access.permissions.includes("tenant.manage")} />}
         {tab === "approvals" && <Approvals base={root} target={target} />}
         {tab === "circuits" && <Circuits base={root} />}
+        {tab === "smart" && <Builder base={root} />}
+        {tab === "forms" && <Forms base={root} />}
         {tab === "agents" && <Agents base={root} target={target} />}
         {tab === "team" && <Team tenantId={tenant.id} userId={userId} canManage={access.permissions.includes("users.manage")} />}
         {tab === "roles" && <Roles tenantId={tenant.id} canManage={access.permissions.includes("roles.manage")} />}
