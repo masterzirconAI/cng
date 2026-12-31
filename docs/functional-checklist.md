@@ -1,10 +1,10 @@
 # Liste de contrôle fonctionnelle
 
-État au 30 décembre 2026, branche `dev`. La référence est le CNG Master Prompt V5.
+État au 31 décembre 2026, branche `dev`. La référence est le CNG Master Prompt V5.
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000` et `20261230350000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000` et `20261230360000`, `20261231000000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -30,7 +30,7 @@ Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEM
 | Rapports | celle du module lu | PARTIALLY_IMPLEMENTED |
 | Documents | `documents` | PARTIALLY_IMPLEMENTED |
 | OCR et recherche | `documents` | PARTIALLY_IMPLEMENTED |
-| Workflows | `workflows` | NOT_IMPLEMENTED (tables seules) |
+| Circuits de validation | `workflows` | PARTIALLY_IMPLEMENTED |
 | Agents IA | `ai` | PARTIALLY_IMPLEMENTED, jamais essayé avec un vrai fournisseur (aucune clé) |
 | Notifications | toutes | PARTIALLY_IMPLEMENTED |
 
@@ -46,9 +46,12 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 |---|---|---|---|---|
 | Connexion par e-mail et mot de passe | Écran et session réels | | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | Invitation, puis choix du mot de passe | E-mail Supabase et écran dédié | Modèle d'e-mail en français | Navigateur avec un vrai e-mail local : réussi | VERIFIED_OPERATIONAL |
-| Mot de passe oublié | L'écran de nouveau mot de passe existe | Bouton d'envoi du lien | Aucun | PARTIALLY_IMPLEMENTED |
+| Mot de passe oublié | Lien par e-mail, puis choix d'un nouveau mot de passe | | Navigateur avec un vrai e-mail local : réussi | VERIFIED_OPERATIONAL |
+| Changement du mot de passe | Page « Mon compte », avec le mot de passe actuel | | Navigateur : réussi | VERIFIED_OPERATIONAL |
 | Profil (nom, téléphone, langue) | Table `iam.profiles` | API et écran | Aucun | NOT_IMPLEMENTED |
-| Double authentification | | Tout | Aucun | NOT_IMPLEMENTED |
+| Double authentification | Code d'une application du téléphone. Chacun peut l'activer. Le Pilote peut l'imposer à son équipe, chaque entreprise à ses membres. L'API et la base refusent une session sans code | Codes de secours, passkeys | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Téléphone perdu | Le Pilote retire la protection d'un compte, avec une trace dans le journal | | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Connexion par Google, Microsoft ou SSO | | Tout, et des accès chez le fournisseur | Aucun | BLOCKED_BY_ACCESS |
 
 ## API
 
@@ -56,7 +59,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 219 points d'accès, dont 217 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 226 points d'accès, dont 224 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -300,13 +303,27 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Planification | Chaque jour, lundi ou premier du mois, pause, notification avec lien | Déclenchement par événement, heures libres, tableau de bord du Pilote, reprise après échec | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Suivi du Pilote | Coûts par entreprise et 50 dernières demandes, sans leur contenu | Évaluation de la qualité, alertes | Navigateur : réussi | PARTIALLY_IMPLEMENTED |
 
-## Modules où seules les tables existent
+## Circuits de validation
 
-Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de l'offre, l'audit et les tests. Aucun de ces schémas n'est exposé par l'API.
+- Fichiers : `backend/app/modules/workflow/`, `frontend/src/approvals/`. Base : `workflow.*`. API : `/tenants/{id}/approvals`
+- Droits : `workflow.manage` et module `workflows` pour les circuits. Chaque membre voit ce qui attend sa décision et ses propres demandes.
 
-| Module | Tables existantes | Défauts à corriger avant de les ouvrir |
-|---|---|---|
-| Workflows | `workflow.*` | Aucun moteur d'exécution |
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Circuits par entreprise | Commandes, factures fournisseurs, notes de frais et congés, par société et à partir d'un montant ou d'un nombre de jours. 10 étapes au maximum : responsable direct, rôle ou personne | Conditions par catégorie, étapes en parallèle, devis, documents et temps | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Décision | Étape par étape, refus motivé, notification avec lien. Le module reçoit le résultat et sa règle habituelle s'efface | Délégation pendant une absence | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Protection | Personne ne valide sa demande. Une étape vide revient à un administrateur. Une facture corrigée recommence le circuit | Aucun | API : réussi | VERIFIED_OPERATIONAL |
+| Relances | Délai réglable par entreprise | Escalade vers une autre personne | API : réussi | PARTIALLY_IMPLEMENTED |
+
+## Déploiement et documentation
+
+- Fichiers : `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf.template`, `docs/en/`
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Images de l'API, du lecteur de documents et du site | Construites et démarrées ensemble, sans compte administrateur, avec les en-têtes de sécurité | Certificat HTTPS, hébergement | Navigateur sur ces images : connexion et QR code réussis | IMPLEMENTED_NEEDS_TESTING |
+| Vérifications de GitHub | Tests, dépendances vulnérables, construction des images | Déploiement automatique, volontairement absent | Voir la dernière exécution sur GitHub | VERIFIED_OPERATIONAL |
+| Documentation technique en anglais | Architecture, sécurité, API, développement, déploiement, exploitation | Dictionnaire de données, guide des utilisateurs | Relecture | PARTIALLY_IMPLEMENTED |
 
 ## Défauts corrigés dans ce cycle
 
@@ -317,6 +334,6 @@ Pour chacun, il manque l'API, les écrans, les règles métier, le contrôle de 
 
 ## Priorités
 
-1. Durcissement.
-2. Workflows.
+1. Facturation : envoi par e-mail, relances et format électronique.
+2. Comptabilité : TVA à l'encaissement, déclaration, bilan et rapprochement bancaire.
 3. Agents IA : essai avec un vrai fournisseur.

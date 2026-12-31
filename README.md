@@ -5,7 +5,8 @@ Mini ERP multi-entreprise : Python (FastAPI), React et Supabase. En développeme
 - `backend/` : API FastAPI
 - `frontend/` : application React
 - `supabase/` : configuration et migrations SQL
-- `docs/` : décisions, feuille de route, premier administrateur
+- `docs/` : décisions, feuille de route, premier administrateur. [Technical documentation in English](docs/en/README.md)
+- `docker-compose.yml` : l'application sur un serveur, voir le [guide de déploiement](docs/en/deployment.md)
 
 ## Démarrer en local
 

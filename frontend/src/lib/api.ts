@@ -1,15 +1,16 @@
 import { supabase } from "./supabase";
 
-export const baseUrl = (import.meta.env.VITE_API_URL as string | undefined) || "http://localhost:8000";
+export const baseUrl = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8000";
 
 export type Tenant = { id: string; legal_name: string; slug: string; status: string; country_code: string };
 export type EntityAccess = { id: string; code: string; name: string; is_active: boolean; permissions: string[] };
 /** Permissions for the whole company, and for each legal entity the user has access to. */
 export type Access = { permissions: string[]; entities: EntityAccess[] };
-export type Membership = { tenant: Tenant; access: Access | null; membership_status: "invited" | "active" | "suspended" | "revoked"; features: string[] };
+export type Membership = { tenant: Tenant; access: Access | null; membership_status: "invited" | "active" | "suspended" | "revoked"; features: string[]; needs_two_factor: boolean };
 export type Me = {
   user: { id: string; email: string | null };
   is_operator: boolean;
+  operator_needs_two_factor: boolean;
   memberships: Membership[];
 };
 

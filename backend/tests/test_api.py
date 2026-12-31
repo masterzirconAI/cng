@@ -10,6 +10,7 @@ from app.auth import get_supabase
 from app.main import app
 
 TENANT = "00000000-0000-0000-0000-000000000001"
+TOKEN = "header.eyJhYWwiOiAiYWFsMSJ9.signature"  # {"aal": "aal1"}
 NEW_TENANT = {"legal_name": "Exemple SAS", "slug": "exemple-sas", "package_code": "STARTER"}
 
 
@@ -51,9 +52,9 @@ class FakeSupabase:
     def get_user(self, token):
         if self.auth_error:
             raise self.auth_error
-        if token != "good":
+        if token != TOKEN:
             raise AuthApiError("bad token", 403, "bad_jwt")
-        return SimpleNamespace(user=SimpleNamespace(id="u1", email="u1@example.fr"))
+        return SimpleNamespace(user=SimpleNamespace(id="u1", email="u1@example.fr", factors=None))
 
     def schema(self, name): return SimpleNamespace(table=lambda t: Query(self, f"{name}.{t}"), rpc=self.rpc)
 
@@ -61,6 +62,8 @@ class FakeSupabase:
         def execute():
             if name == "platform_settings":
                 return SimpleNamespace(data={})
+            if name == "access":
+                return SimpleNamespace(data={"permissions": {}, "mfa_required": False})
             if name == "tenant_license":
                 return SimpleNamespace(data={"features": ["finance"]})
             if self.rpc_error:
@@ -79,7 +82,7 @@ def sb():
 
 @pytest.fixture
 def client(sb):
-    return TestClient(app, headers={"Authorization": "Bearer good"})
+    return TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"})
 
 
 def operator(sb, active=True):

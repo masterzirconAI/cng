@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import Depends, HTTPException
 from supabase import Client
 
-from .auth import CurrentUser, Supabase, User
+from .auth import TWO_FACTOR_SETUP, CurrentUser, Supabase, User
 
 
 @dataclass(frozen=True)
@@ -27,6 +27,8 @@ def tenant_access(tenant_id: UUID, user: User, sb: Supabase) -> Access:
     data = load_access(sb, tenant_id, user)
     if data is None:
         raise HTTPException(403, "Accès refusé.")
+    if data["mfa_required"] and not user.two_factor:
+        raise HTTPException(403, TWO_FACTOR_SETUP)
     return Access(tenant_id, user, frozenset(data["permissions"]), {e["id"]: frozenset(e["permissions"]) for e in data["entities"]})
 
 

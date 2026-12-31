@@ -1,0 +1,34 @@
+# The application, for one server. The database, the accounts and the files stay on Supabase.
+# Put HTTPS in front of port 8080. See docs/runbooks/deployment.md
+services:
+  api:
+    build: backend
+    image: cng-backend
+    env_file: .env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+  worker:
+    image: cng-backend
+    command: python -m app.worker
+    env_file: .env
+    restart: unless-stopped
+    depends_on: [api]
+  web:
+    image: cng-web
+    build:
+      context: frontend
+      args:
+        VITE_SUPABASE_URL: ${SUPABASE_URL:?}
+        VITE_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:?}
+    environment:
+      SUPABASE_URL: ${SUPABASE_URL:?}
+      API_UPSTREAM: http://api:8000
+      NGINX_ENVSUBST_FILTER: "^(SUPABASE_URL|API_UPSTREAM)$$"
+    ports: ["${WEB_PORT:-8080}:8080"]
+    restart: unless-stopped
+    depends_on:
+      api: {condition: service_healthy}

@@ -24,7 +24,7 @@ export function Platform() {
       </nav>
       {tab === "companies" && <Companies />}
       {tab === "packages" && <Packages />}
-      {tab === "settings" && <><h1>Réglages</h1><p className="muted">Ce que CNG applique à toutes les entreprises.</p><SettingsForm path="/api/v1/settings" platform /><MailTest /></>}
+      {tab === "settings" && <><h1>Réglages</h1><p className="muted">Ce que CNG applique à toutes les entreprises.</p><SettingsForm path="/api/v1/settings" platform /><MailTest /><LostTelephone /></>}
       {tab === "agents" && <AgentsAdmin />}
       {tab === "activity" && <><h1>Activité</h1><DocumentReading /><Usage path="/api/v1/api-usage" /></>}
     </>
@@ -41,6 +41,21 @@ function MailTest() {
       {sent && <div className="success banner" role="status">Message envoyé à {sent}.</div>}
       <Field label="Adresse qui reçoit l'essai"><input type="email" name="to" required /></Field>
       <div className="actions"><button className="secondary" disabled={busy}>Envoyer un essai</button></div>
+    </form>
+  );
+}
+
+function LostTelephone() {
+  const [done, setDone] = useState("");
+  const { busy, error, run } = useAction();
+  return (
+    <form className="panel" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget, email = String(new FormData(form).get("email")); run(async () => { setDone(""); await api("/api/v1/accounts/two-factor-reset", { email }); form.reset(); setDone(email); }); }}>
+      <h2>Téléphone perdu</h2>
+      <p className="muted">Retire la double authentification d'un compte. Vérifiez d'abord, par un autre moyen que l'e-mail, que la demande vient bien de cette personne.</p>
+      <Alert>{error}</Alert>
+      {done && <div className="success banner" role="status">{done} peut se connecter avec son seul mot de passe.</div>}
+      <Field label="E-mail du compte"><input type="email" name="email" required /></Field>
+      <div className="actions"><button className="secondary" disabled={busy}>Retirer la double authentification</button></div>
     </form>
   );
 }

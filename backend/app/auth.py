@@ -3,6 +3,8 @@
 The service-role key bypasses Row Level Security, so every route using it must
 check the caller through one of the dependencies below.
 """
+import base64
+import json
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -18,6 +20,7 @@ from .config import get_settings
 class CurrentUser:
     id: str
     email: str | None
+    two_factor: bool = False  # this session used a second factor
 
 
 def get_supabase(request: Request) -> Client:
@@ -31,6 +34,16 @@ def get_supabase(request: Request) -> Client:
 
 
 Supabase = Annotated[Client, Depends(get_supabase)]
+
+
+TWO_FACTOR = "Entrez le code de votre application d'authentification pour continuer."
+TWO_FACTOR_SETUP = "La double authentification est obligatoire ici. Activez-la dans Mon compte."
+
+
+def assurance(token: str) -> str | None:
+    """The level written in a token that Supabase Auth has already accepted."""
+    payload = token.split(".")[1]
+    return json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))).get("aal")
 
 
 session_token = HTTPBearer(auto_error=False, bearerFormat="JWT", description="Access token of a Supabase Auth session")
@@ -53,9 +66,12 @@ def current_user(request: Request, token: Annotated[str, Depends(bearer_token)],
         raise HTTPException(503, "Authentication service unavailable") from exc
     if not response or not response.user:
         raise HTTPException(401, "Invalid session")
+    two_factor = assurance(token) == "aal2"
+    if not two_factor and any(f.status == "verified" for f in response.user.factors or []):
+        raise HTTPException(403, TWO_FACTOR)
     request.state.user_id = response.user.id  # for the usage figures
     limits.check(response.user.id, platform_settings.load(sb).get("api.requests_per_minute", 600))
-    return CurrentUser(id=response.user.id, email=response.user.email)
+    return CurrentUser(id=response.user.id, email=response.user.email, two_factor=two_factor)
 
 
 User = Annotated[CurrentUser, Depends(current_user)]
@@ -68,9 +84,16 @@ def is_operator(sb: Client, user_id: str) -> bool:
     )
 
 
+def needs_two_factor(sb: Client, user: CurrentUser) -> bool:
+    """For the operators of CNG. Companies have their own setting."""
+    return not user.two_factor and bool(platform_settings.load(sb).get("security.mfa_operators"))
+
+
 def require_operator(user: User, sb: Supabase) -> CurrentUser:
     if not is_operator(sb, user.id):
         raise HTTPException(403, "Pilot operator access required")
+    if needs_two_factor(sb, user):
+        raise HTTPException(403, TWO_FACTOR_SETUP)
     return user
 
 

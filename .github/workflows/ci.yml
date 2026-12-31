@@ -19,6 +19,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm run build
   backend:
     runs-on: ubuntu-latest
@@ -44,6 +45,20 @@ jobs:
       - run: pytest -q
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      # Pillow: ImageMath only, which CNG does not use, and no fixed version yet
+      - run: pipx run pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940 --ignore-vuln GHSA-rr9w-vmjp-9cg9
+  images:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: http://localhost:54321
+      SUPABASE_ANON_KEY: for-the-build-only
+      SUPABASE_SERVICE_ROLE_KEY: for-the-build-only
+    steps:
+      - uses: actions/checkout@v4
+      - run: env | grep ^SUPABASE_ > .env
+      - run: docker compose up -d --build --wait api web
+      - run: curl --fail http://localhost:8080/ && curl --fail http://localhost:8080/ready
+      - run: docker compose run --rm api tesseract --list-langs | grep fra
   billing-on-supabase:
     runs-on: ubuntu-latest
     steps:

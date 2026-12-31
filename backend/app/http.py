@@ -67,6 +67,12 @@ async def request_context(request: Request, call_next):
         log.exception("Unhandled error, request %s", request.state.request_id)
         response = error(request, 500, "Une erreur inattendue est survenue.")
     response.headers["X-Request-ID"] = request.state.request_id
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Frame-Options"] = "DENY"
+    if request.url.path.startswith("/api/"):  # not for the pages of the documentation
+        response.headers.setdefault("Cache-Control", "no-store")
+        response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
     route = getattr(request.scope.get("route"), "path", None)
     ms = round((time.perf_counter() - start) * 1000, 1)
     if route and (user_id := getattr(request.state, "user_id", None)):

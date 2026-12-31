@@ -2,12 +2,13 @@
 
 Une seule application FastAPI, découpée en modules dans `app/modules/`. Chaque module a son `router.py` et ses `schemas.py`.
 
-- `accounts` : utilisateur connecté et ses entreprises
+- `accounts` : utilisateur connecté, ses entreprises et la double authentification
 - `billing` : clients, produits, devis, factures, avoirs, paiements, PDF et tableau de bord
 - `payroll` : éléments de paie du mois, export et bulletins
 - `notifications` : notifications de chacun
 - `integrations` : clés d'API et suivi de la consommation
 - `settings` : réglages de la plateforme et des entreprises, offres et licences
+- `workflow` : circuits de validation
 - `ai` : agents IA, avec les fournisseurs (`providers.py`), les outils (`tools.py`) et l'exécution (`runner.py`)
 - `documents` : stockage central des fichiers, lecture automatique (`reading.py`) et partage (`sharing.py`)
 - `accounting` : comptabilité générale, clôture et export FEC

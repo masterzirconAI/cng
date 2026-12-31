@@ -1,0 +1,44 @@
+# Security
+
+## Signing in
+
+- Supabase Auth keeps the passwords. Its server checks each session, on every API call.
+- Two-factor authentication uses codes from a telephone application (TOTP). Anyone can enable it in « Mon compte ».
+- The Pilot can require it for operators (`security.mfa_operators`) and each tenant for its members (`security.mfa_required`). Both are off by default.
+- Once enabled or required, a session without the second factor is refused by the API **and** by a restrictive RLS policy, so a direct call to the database gives nothing either.
+- When a telephone is lost, an operator removes the factor. The audit log keeps a trace.
+
+## Rights
+
+- Code checks permissions, never role names. A role is a set of permissions, given for a whole tenant or for one entity.
+- Nobody can give more rights than they have, change their own access or approve their own request.
+- The package of the tenant is enforced by the server. Without a module, its data stays readable but no longer changes.
+
+## Isolation
+
+- RLS is enabled on every business table, with the tenant of the row.
+- The `service_role` key bypasses RLS. Only the API and the worker have it. Every route that uses it checks the caller first, and SQL functions check again.
+- `backend/tests/db` and `backend/tests/integration` try to cross tenants, entities and roles.
+
+## Data
+
+- Issued invoices, posted entries and audit events cannot change. Triggers refuse it, even for the API.
+- Files are private. The API checks the rights and the SHA-256 fingerprint at every read. The type is checked from the content, not from the name.
+- A guest link holds a 256-bit secret, stored as a hash only, with an expiry date. The guest sees pages as watermarked images. This discourages copying but does not prevent it.
+- Salaries are never written in the audit log or in e-mails.
+
+## AI
+
+- Off by default. It needs the Pilot, the tenant and a licence for the person.
+- An agent has the rights of the person who asks. It cannot write: it proposes, and the person approves.
+- Confidential data goes only to a provider approved for it by both the tenant and the Pilot.
+
+## Secrets
+
+`SUPABASE_SERVICE_ROLE_KEY`, `SMTP_PASSWORD` and `AI_KEYS` stay in the environment of the server. They are never in Git, in the browser, in a setting or in an API answer. To replace one, change it at its provider, update the environment, then restart the API and the worker.
+
+## Known gaps
+
+- No antivirus on uploaded files, no single sign-on, no recovery codes for the second factor.
+- No external penetration test.
+- Pillow 13.0.0 is reported for CVE-2026-137940 (`ImageMath`). No fixed version existed on 30 December 2026. CNG does not use `ImageMath`.
