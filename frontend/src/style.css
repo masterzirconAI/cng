@@ -107,7 +107,7 @@ td .row-actions{flex-wrap:wrap;gap:4px 14px}
 .entry{border-top:1px solid #edf0f5;padding:12px 0 4px}
 .entry header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px}
 .entry td:nth-child(1){width:90px}.entry td:nth-child(3){width:60px}.entry td.num{width:120px}
-.entry-line{grid-template-columns:repeat(4,minmax(90px,1fr)) auto}
+.entry-line{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
 .panel td input[type=checkbox]{width:auto}
 tfoot th{text-align:left}tfoot th.num{text-align:right}
 @media(max-width:650px){.entry-line{grid-template-columns:repeat(2,1fr)}}
@@ -149,3 +149,4 @@ td.row-actions{display:table-cell}.row-actions .link-button+.link-button{margin-
 .exchange{font-size:14px;line-height:1.55}
 .qr{background:#fff;border:1px solid #dfe5ef;border-radius:10px;padding:8px;margin:12px 0}
 .auth-card .link-button{background:none;color:#3d5ea6;margin-top:12px;padding:4px 0}
+.choices{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}

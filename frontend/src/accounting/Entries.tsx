@@ -3,13 +3,13 @@ import { day, decimal } from "../billing/types";
 import { api } from "../lib/api";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
 import { today } from "../purchasing/types";
-import { amount, cents, type Entry, type Setup, type Year } from "./types";
+import { amount, cents, taxChoices, type Entry, type Setup, type Year } from "./types";
 
-type Row = { key: number; account: string; debit: string; credit: string; label: string; aux_code: string; aux_name: string };
+type Row = { key: number; account: string; debit: string; credit: string; label: string; aux_code: string; aux_name: string; tax_code: string | null };
 type Form = { id?: string; journal_id: string; entry_date: string; piece_ref: string; description: string; lines: Row[] };
 type Page = { items: Entry[]; has_more: boolean };
 let nextKey = 0;
-const row = (line: Partial<Row> = {}): Row => ({ account: "", debit: "", credit: "", label: "", aux_code: "", aux_name: "", ...line, key: nextKey++ });
+const row = (line: Partial<Row> = {}): Row => ({ account: "", debit: "", credit: "", label: "", aux_code: "", aux_name: "", tax_code: null, ...line, key: nextKey++ });
 const comma = (n: number) => (n ? String(n).replace(".", ",") : "");
 
 export function Entries({ path, year, setup, can, onChange }: { path: string; year: Year; setup: Setup; can: { manage: boolean; post: boolean }; onChange: () => void }) {
@@ -102,7 +102,7 @@ function Edit({ path, year, setup, initial, onClose }: { path: string; year: Yea
   return (
     <form className="panel" onSubmit={(e) => { e.preventDefault(); run(async () => {
       const { id, lines, journal_id, entry_date, piece_ref, description } = form;
-      const body = { entity_id: year.entity_id, journal_id, entry_date, piece_ref, description, lines: lines.map(({ account, debit, credit, label, aux_code, aux_name }) => ({ account: account.split(" ")[0], debit: decimal(debit) || "0", credit: decimal(credit) || "0", label, aux_code, aux_name })) };
+      const body = { entity_id: year.entity_id, journal_id, entry_date, piece_ref, description, lines: lines.map(({ account, debit, credit, label, aux_code, aux_name, tax_code }) => ({ account: account.split(" ")[0], tax_code: tax_code && taxChoices(account)[tax_code] ? tax_code : null, debit: decimal(debit) || "0", credit: decimal(credit) || "0", label, aux_code, aux_name })) };
       await api(`${path}/entries${id ? `/${id}` : ""}`, body, id ? "PUT" : "POST");
       onClose(true);
     }); }}>
@@ -119,6 +119,7 @@ function Edit({ path, year, setup, initial, onClose }: { path: string; year: Yea
         <fieldset className="line entry-line" key={l.key} aria-label={`Ligne ${i + 1}`}>
           <Field label="Compte"><input required list="accounts" value={l.account} onChange={(e) => update(l.key, { account: e.target.value })} /></Field>
           <Field label="Tiers"><input value={l.aux_name} onChange={(e) => update(l.key, { aux_name: e.target.value, aux_code: l.aux_code || e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) })} /></Field>
+          {Object.keys(taxChoices(l.account)).length > 0 && <Field label={l.account.startsWith("7") ? "Vente sans TVA" : "Taux de TVA"}><select value={l.tax_code ?? ""} onChange={(e) => update(l.key, { tax_code: e.target.value || null })}><option value="">{l.account.startsWith("7") ? "Non" : "À choisir"}</option>{Object.entries(taxChoices(l.account)).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>}
           <Field label="Débit"><input inputMode="decimal" value={l.debit} onChange={(e) => update(l.key, { debit: e.target.value, credit: "" })} /></Field>
           <Field label="Crédit"><input inputMode="decimal" value={l.credit} onChange={(e) => update(l.key, { credit: e.target.value, debit: "" })} /></Field>
           <button type="button" className="link-button" aria-label={`Supprimer la ligne ${i + 1}`} onClick={() => set({ lines: form.lines.filter((x) => x.key !== l.key) })}>Supprimer</button>

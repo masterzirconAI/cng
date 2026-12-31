@@ -39,7 +39,7 @@ const ACTIONS: Record<string, string> = {
   "purchase_order.cancelled": "Commande annulée", "purchase_order.closed": "Commande close", "supplier_invoice.saved": "Facture fournisseur enregistrée",
   "supplier_invoice.approved": "Facture fournisseur validée", "supplier_invoice.rejected": "Facture fournisseur refusée", "supplier_invoice.paid": "Facture fournisseur payée",
   "account.saved": "Compte enregistré", "fiscal_year.created": "Exercice créé", "entries.posted": "Écritures validées", "period.locked": "Période verrouillée",
-  "fiscal_year.closed": "Exercice clos", "fec.exported": "FEC exporté",
+  "fiscal_year.closed": "Exercice clos", "bank_account.saved": "Compte bancaire enregistré", "bank_statement.imported": "Relevé bancaire chargé", "vat_return.closed": "Déclaration de TVA arrêtée", "vat_return.cancelled": "Déclaration de TVA annulée", "fec.exported": "FEC exporté",
   "lead.saved": "Prospect enregistré", "lead.converted": "Prospect devenu client", "contact.saved": "Contact enregistré", "opportunity.saved": "Opportunité enregistrée",
   "opportunity.won": "Opportunité gagnée", "opportunity.lost": "Opportunité perdue", "opportunity.quoted": "Devis créé depuis une opportunité",
   "project.saved": "Projet enregistré", "task.deleted": "Tâche supprimée", "milestone.deleted": "Jalon supprimé",

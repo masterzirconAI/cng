@@ -47,3 +47,7 @@
 45. **Une facture part de l'adresse de CNG, les réponses vont à l'entreprise.** Envoyer depuis le domaine de chaque client demanderait une configuration chez chacun. Activer les relances ne relance pas les anciennes factures d'un coup.
 46. **Le fichier électronique vient toujours de la facture figée.** Il est reconstruit à la demande avec les données de l'émission, jamais avec la fiche actuelle du client. S'il manque une donnée obligatoire, CNG dit laquelle et remet un PDF simple.
 47. **Une facture électronique reçue est lue, pas devinée.** Quand le fichier contient des données, CNG les prend et n'utilise pas l'OCR. La personne vérifie quand même avant l'enregistrement.
+48. **La TVA d'une prestation est due quand le client paie.** Elle attend sur le compte 445800, puis passe en TVA collectée au prorata de chaque règlement. Chaque étape compare ce qui est dû avant et après, les arrondis ne s'accumulent donc pas. L'option pour les débits et les ventes de biens restent dues à la facture.
+49. **Une déclaration de TVA prend toutes les lignes que nulle autre n'a prises.** Une écriture saisie en retard va dans la suivante au lieu d'être oubliée. CNG calcule et passe l'écriture, il n'envoie rien à l'administration.
+50. **Le bilan range un tiers selon le sens de son solde.** Un client créditeur va au passif, un fournisseur débiteur à l'actif. Un compte sans rubrique est signalé, jamais caché.
+51. **Le rapprochement automatique n'agit que sans ambiguïté.** Même montant, dates proches, une seule possibilité des deux côtés. Sinon, la personne choisit.

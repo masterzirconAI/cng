@@ -40,7 +40,7 @@ Each one has a folder in `backend/app/modules/`, a schema in the database and a 
 | `accounts`, `members`, `entities` | `iam`, `core` | Profile, members, roles, legal entities, audit log |
 | `billing` | `billing` | Customers, products, quotes, invoices, credit notes, payments, Factur-X PDF, e-mails and reminders |
 | `procurement`, `inventory` | `procurement`, `inventory` | Suppliers, orders, receipts, supplier invoices, stock |
-| `accounting` | `finance` | Ledger, trial balance, statements, closing, FEC export |
+| `accounting` | `finance` | Ledger, VAT returns, balance sheet, bank reconciliation, closing, FEC export |
 | `people`, `payroll` | `hr`, `payroll` | Employees, contracts, leave, time, expenses, payroll preparation |
 | `crm`, `projects` | `crm`, `projects` | Leads, opportunities, projects, tasks |
 | `documents` | `documents` | Files, versions, OCR, search, sharing, guests, approvals |

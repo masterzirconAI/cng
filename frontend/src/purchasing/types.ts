@@ -1,6 +1,6 @@
 export type Supplier = {
   id: string; code: string; name: string; email: string; phone: string; siren: string; vat_number: string; iban: string; address: string;
-  postal_code: string; city: string; country_code: string; payment_terms_days: number; is_active: boolean;
+  postal_code: string; city: string; country_code: string; payment_terms_days: number; vat_on_payment: boolean; is_active: boolean;
 };
 export type OrderStatus = "draft" | "submitted" | "approved" | "rejected" | "ordered" | "partially_received" | "received" | "cancelled";
 export type OrderRow = {

@@ -104,10 +104,10 @@ def test_entries_from_billing(books, company):
     assert books("POST", "/import", body, status=200) == {"created": 3, "outside_open_periods": 0}
     assert books("POST", "/import", body, status=200)["created"] == 0
     books.post(year)
-    assert books.balance(year) == {"411000": 0, "445710": -241.48, "512000": TTC, "706000": -1200, "707000": -26.97}
+    assert books.balance(year) == {"411000": 0, "445710": -241.48, "445800": 0, "512000": TTC, "706000": -1200, "707000": -26.97}
     assert round(1200 + 26.97, 2) == HT
     lines = books.account(year, "411000")
-    assert {r["letter"] for r in lines} == {"AAA"} and {r["aux_name"] for r in lines} == {CUSTOMER["name"]}
+    assert len({r["letter"] for r in lines}) == 1 and lines[0]["letter"] and {r["aux_name"] for r in lines} == {CUSTOMER["name"]}
 
     # A payment cancelled after its entry gives the opposite entry.
     payment = seller("GET", f"/documents/{invoice}")["payments"][0]["id"]
@@ -127,7 +127,8 @@ def test_credit_note_settles_its_invoice(books, company):
     books("POST", "/import", {"entity_id": books.entity}, status=200)
     books.post(year)
     assert set(books.balance(year).values()) == {0}
-    assert [r["letter"] for r in books.account(year, "411000")] == ["AAA", "AAA"]
+    letters = {r["letter"] for r in books.account(year, "411000")}
+    assert len(letters) == 1 and letters != {None}
 
 
 def test_entries_from_purchases_and_expenses(books, company, staff):

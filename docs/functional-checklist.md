@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000` et `20261231020000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000`, `20261231020000`, `20261231030000`, `20261231040000` et `20261231050000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -59,7 +59,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 233 points d'accès, dont 231 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 252 points d'accès, dont 250 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -222,9 +222,12 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 |---|---|---|---|---|
 | Plan comptable français et journaux | 57 comptes de base, ajout libre | Import d'un plan existant | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Écritures équilibrées, validation définitive, annulation par écriture inverse | Fait. Une écriture validée est bloquée aussi dans la base | | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
-| Reprise des factures, avoirs, règlements, achats et frais | Fait, en brouillons à relire | TVA sur les encaissements, TVA des notes de frais, stocks, amortissements, paie | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Balance, grand livre, résultat | Fait | Bilan et compte de résultat officiels, export Excel, déclaration de TVA | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Lettrage | Automatique pour les opérations reprises, manuel sinon | Rapprochement bancaire | API : réussi | PARTIALLY_IMPLEMENTED |
+| Reprise des factures, avoirs, règlements, achats et frais | Fait, en brouillons à relire. TVA des services due au paiement du client, sauf option pour les débits | TVA des notes de frais, stocks, amortissements, paie | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Balance, grand livre, résultat | Fait | Export Excel | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Déclaration de TVA | Lignes de la 3310-CA3 calculées, crédit reporté ou remboursé, écriture de fin de période, annulation de la dernière | Envoi à l'administration (à recopier sur impots.gouv.fr), déclaration annuelle CA12, Corse et outre-mer | Navigateur et API : réussi. Relecture par un expert-comptable à faire | IMPLEMENTED_NEEDS_TESTING |
+| Bilan et compte de résultat | Fait, avec l'exercice précédent et un PDF | Annexe, liasse fiscale, affectation du résultat | Navigateur et API : réussi, équilibre contrôlé sur 200 comptabilités tirées au hasard. Relecture par un expert-comptable à faire | IMPLEMENTED_NEEDS_TESTING |
+| Rapprochement bancaire | Relevés OFX, CAMT.053 et CSV, rapprochement automatique (écart de dates réglable), règlement d'une facture ou écriture depuis la banque, comptes proposés, état de rapprochement | Connexion directe à la banque, essai avec de vrais relevés | Navigateur et API avec des relevés fabriqués : réussi | IMPLEMENTED_NEEDS_TESTING |
+| Lettrage | Automatique pour les opérations reprises, manuel sinon | | API : réussi | VERIFIED_OPERATIONAL |
 | Exercices, verrouillage, clôture et à-nouveaux | Fait | Affectation du résultat guidée | API : réussi. La clôture n'a pas été jouée dans le navigateur | PARTIALLY_IMPLEMENTED |
 | Export FEC | 18 colonnes, tabulations | Contrôle avec l'outil Test Compta Demat de l'administration | Navigateur et API : réussi | IMPLEMENTED_NEEDS_TESTING |
 
@@ -336,7 +339,6 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 ## Priorités
 
-1. Comptabilité : TVA à l'encaissement, déclaration, bilan et rapprochement bancaire.
-2. RH : acquisition des congés, signature électronique.
-3. Documents : antivirus, conservation, sauvegarde.
-4. Avec le propriétaire du projet : base en ligne, plateforme agréée, vrai service d'e-mails et vrai fournisseur d'IA.
+1. RH : acquisition des congés, signature électronique.
+2. Documents : antivirus, conservation, sauvegarde.
+3. Avec le propriétaire du projet : base en ligne, plateforme agréée, vrai service d'e-mails et vrai fournisseur d'IA.

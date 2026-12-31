@@ -5,7 +5,7 @@ import type { Supplier } from "./types";
 
 type Form = Omit<Supplier, "id">;
 const empty: Form = {
-  code: "", name: "", email: "", phone: "", siren: "", vat_number: "", iban: "", address: "", postal_code: "", city: "", country_code: "FR", payment_terms_days: 30, is_active: true,
+  code: "", name: "", email: "", phone: "", siren: "", vat_number: "", iban: "", address: "", postal_code: "", city: "", country_code: "FR", payment_terms_days: 30, vat_on_payment: false, is_active: true,
 };
 
 export function Suppliers({ base, canWrite }: { base: string; canWrite: boolean }) {
@@ -34,6 +34,7 @@ export function Suppliers({ base, canWrite }: { base: string; canWrite: boolean 
           {text("email", "Email", { type: "email" })}{text("phone", "Téléphone", { type: "tel" })}{text("iban", "IBAN")}
           {text("payment_terms_days", "Délai de paiement en jours", { type: "number", min: 0, max: 120, required: true })}
         </div>
+        <label className="check"><input type="checkbox" checked={form.vat_on_payment} onChange={(e) => setEditing({ id, form: { ...form, vat_on_payment: e.target.checked } })} /> Prestataire de services : TVA déduite au paiement de ses factures</label>
         {id && <label className="check"><input type="checkbox" checked={!form.is_active} onChange={(e) => setEditing({ id, form: { ...form, is_active: !e.target.checked } })} /> Inactif</label>}
         <div className="actions"><button disabled={busy}>Enregistrer</button><button type="button" className="secondary" onClick={() => setEditing(null)}>Annuler</button></div>
       </form>

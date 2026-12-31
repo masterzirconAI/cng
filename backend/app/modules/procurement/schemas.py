@@ -29,6 +29,7 @@ class Supplier(Input):
     siren: Siren = ""
     vat_number: Text = ""
     iban: Annotated[Text, AfterValidator(_iban)] = ""
+    vat_on_payment: bool = False  # services: the VAT is deducted once the invoice is paid
     address: Text = ""
     postal_code: Text = ""
     city: Text = ""

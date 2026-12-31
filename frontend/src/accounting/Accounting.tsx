@@ -5,9 +5,12 @@ import { Alert, Field, useAction, useLoad } from "../lib/ui";
 import { today } from "../purchasing/types";
 import { Entries } from "./Entries";
 import { TrialBalance } from "./TrialBalance";
+import { Bank } from "./Bank";
+import { Statements } from "./Statements";
+import { Vat } from "./Vat";
 import type { Account, Setup, Year } from "./types";
 
-const VIEWS = { entries: "Écritures", balance: "Balance et grand livre", accounts: "Plan comptable", years: "Exercices" };
+const VIEWS = { entries: "Écritures", balance: "Balance et grand livre", bank: "Banque", vat: "TVA", statements: "Bilan et résultat", accounts: "Plan comptable", years: "Exercices" };
 type View = keyof typeof VIEWS;
 
 export function Accounting({ base, entities, licensed }: { base: string; entities: EntityAccess[]; licensed: boolean }) {
@@ -34,6 +37,9 @@ export function Accounting({ base, entities, licensed }: { base: string; entitie
       <Alert>{error}</Alert>
       {shown === "entries" && <Entries key={year.id} path={path} year={year} setup={data} can={can} onChange={reload} />}
       {shown === "balance" && <TrialBalance key={year.id} path={path} year={year} canMatch={can.manage} />}
+      {shown === "bank" && <Bank key={entity} path={path} entity={entity} setup={data} canWrite={can.manage} onChange={reload} />}
+      {shown === "statements" && <Statements key={year.id} path={path} year={year} />}
+      {shown === "vat" && <Vat key={entity} path={path} entity={entity} canPost={can.post} onChange={reload} />}
       {shown === "accounts" && <Accounts path={path} accounts={data.accounts} canEdit={can.manage} onChange={reload} />}
       {shown === "years" && <Years key={entity} path={path} entity={entity} years={years} can={can} onChange={reload} />}
     </>

@@ -4,12 +4,14 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from pydantic import Field, StringConstraints
 
 from ...auth import Supabase
 from ...tenants import Access, call, require
 from ..billing.schemas import Input, Money, Required
+from ..documents.service import read_upload
+from . import bank_files, statements
 from .fec import render
 
 router = APIRouter(prefix="/api/v1/tenants/{tenant_id}/accounting", tags=["accounting"])
@@ -41,6 +43,8 @@ class EntryLine(Input):
     label: Short = ""
     aux_code: Short = ""  # the third party: customer, supplier or employee
     aux_name: Short = ""
+    # A rate on an account of VAT collected, or why a sale has no VAT: exempt, reverse charge, inside the Union, export.
+    tax_code: Literal["20", "10", "5.5", "2.1", "E", "AE", "K", "G"] | None = None
 
 
 class Entry(Input):
@@ -59,6 +63,36 @@ class Import(Input):
 class Posting(Input):
     entry_ids: Annotated[list[UUID], Field(min_length=1, max_length=500)] | None = None
     until: date | None = None  # without entry_ids: every draft up to this date
+
+
+class VatReturn(Input):
+    entity_id: UUID
+    start: date | None = None  # for the first return only: the next ones follow it
+    until: date
+    refund: Annotated[int, Field(ge=0)] = 0  # whole euros of the credit to be paid back
+
+
+class BankAccount(Input):
+    entity_id: UUID
+    account: AccountCode  # of the chart of accounts, 51…
+    name: Required
+    iban: Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, max_length=42)] = ""
+    starts_on: date  # what is older was reconciled elsewhere
+    is_active: bool = True
+
+
+class BankMatch(Input):
+    line_ids: Annotated[list[UUID], Field(min_length=1, max_length=100)]
+
+
+class BankEntry(Input):
+    account: AccountCode
+    description: Required
+    remember: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100, pattern=r"^$|^.{3,}$")] = ""  # a part of the label: the same account is suggested next time
+
+
+class BankPayment(Input):
+    invoice_id: UUID
 
 
 class DateOnly(Input):
@@ -178,3 +212,131 @@ def export_fec(tenant_id: UUID, year_id: UUID, accountant: Accountant, sb: Supab
     data = call(sb, "finance", "fec", tenant_id, accountant.user, year=str(year_id))
     return Response(render(data["lines"]), media_type="text/plain; charset=utf-8", headers={
         "Content-Disposition": f"attachment; filename={data['siren']}FEC{data['ends_on'].replace('-', '')}.txt", "Cache-Control": "private, no-store"})
+
+
+@router.get("/fiscal-years/{year_id}/statements")
+def financial_statements(tenant_id: UUID, year_id: UUID, reader: Reader, sb: Supabase):
+    """Balance sheet and income statement, from posted entries, next to those of the year before."""
+    return statements.build(call(sb, "finance", "statement_balances", tenant_id, reader.user, year=str(year_id)))
+
+
+@router.get("/fiscal-years/{year_id}/statements/pdf", response_class=Response)
+def financial_statements_pdf(tenant_id: UUID, year_id: UUID, reader: Reader, sb: Supabase):
+    data = statements.build(call(sb, "finance", "statement_balances", tenant_id, reader.user, year=str(year_id)))
+    return Response(statements.render(data), media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="comptes-annuels-{data["ends_on"]}.pdf"', "Cache-Control": "private, no-store"})
+
+
+@router.get("/vat-returns")
+def list_vat_returns(tenant_id: UUID, entity_id: UUID, reader: Reader, sb: Supabase):
+    return call(sb, "finance", "list_vat_returns", tenant_id, reader.user, entity=str(entity_id))
+
+
+@router.get("/vat-returns/preview")
+def preview_vat_return(tenant_id: UUID, entity_id: UUID, until: date, reader: Reader, sb: Supabase, start: date | None = None):
+    """The boxes of form 3310-CA3 up to a date, from the posted entries that no return holds yet."""
+    return call(sb, "finance", "preview_vat_return", tenant_id, reader.user, entity=str(entity_id), start=start.isoformat() if start else None, until=until.isoformat())
+
+
+@router.post("/vat-returns", status_code=201)
+def close_vat_return(tenant_id: UUID, payload: VatReturn, poster: Poster, sb: Supabase):
+    """Freezes the return and posts its entry. Nothing is sent to the tax administration."""
+    data = payload.model_dump(mode="json")
+    return {"id": call(sb, "finance", "close_vat_return", tenant_id, poster.user, entity=data.pop("entity_id"), **data)}
+
+
+@router.delete("/vat-returns/{return_id}", status_code=204)
+def cancel_vat_return(tenant_id: UUID, return_id: UUID, poster: Poster, sb: Supabase):
+    """The last one only. Its entry is reversed."""
+    call(sb, "finance", "cancel_vat_return", tenant_id, poster.user, id=str(return_id))
+
+
+@router.get("/bank-accounts")
+def list_bank_accounts(tenant_id: UUID, entity_id: UUID, reader: Reader, sb: Supabase):
+    return {"items": call(sb, "finance", "list_bank_accounts", tenant_id, reader.user, entity=str(entity_id))}
+
+
+def bank_params(payload: BankAccount) -> dict:
+    data = payload.model_dump(mode="json")
+    return {"entity": data.pop("entity_id"), **data, "iban": data["iban"].replace(" ", "")}
+
+
+@router.post("/bank-accounts", status_code=201)
+def create_bank_account(tenant_id: UUID, payload: BankAccount, accountant: Accountant, sb: Supabase):
+    return {"id": call(sb, "finance", "save_bank_account", tenant_id, accountant.user, id=None, **bank_params(payload))}
+
+
+@router.put("/bank-accounts/{bank_id}", status_code=204)
+def update_bank_account(tenant_id: UUID, bank_id: UUID, payload: BankAccount, accountant: Accountant, sb: Supabase):
+    call(sb, "finance", "save_bank_account", tenant_id, accountant.user, id=str(bank_id), **bank_params(payload))
+
+
+@router.post("/bank-accounts/{bank_id}/statements", status_code=201)
+def import_statement(
+    tenant_id: UUID, bank_id: UUID, accountant: Accountant, sb: Supabase, file: Annotated[UploadFile, File()],
+    balance: Annotated[Annotated[Decimal, Field(max_digits=14, decimal_places=2)] | None, Form()] = None, balance_on: Annotated[date | None, Form()] = None,
+):
+    """Reads an OFX, CAMT.053 or CSV file. Lines already known are ignored. A CSV has no balance: it can be given beside the file."""
+    try:
+        found = bank_files.parse(read_upload(sb, file))
+    except bank_files.UnreadableStatement as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if (balance is None) != (balance_on is None):
+        raise HTTPException(422, "Indiquez le solde et sa date, ou aucun des deux.")
+    if balance is not None:
+        found.balance, found.balance_on = balance, balance_on
+    lines = [{**line, "date": line["date"].isoformat(), "amount": str(line["amount"])} for line in found.lines]
+    return call(sb, "finance", "import_bank_lines", tenant_id, accountant.user, id=str(bank_id), file_name=(file.filename or "relevé")[-200:], iban=found.iban, lines=lines,
+                balance=None if found.balance is None else str(found.balance), balance_on=found.balance_on and found.balance_on.isoformat())
+
+
+@router.get("/bank-accounts/{bank_id}/lines")
+def list_bank_lines(tenant_id: UUID, bank_id: UUID, reader: Reader, sb: Supabase, matched: bool = False, search: Annotated[str, Query(max_length=100)] = "",
+                    offset: Annotated[int, Query(ge=0)] = 0, limit: Annotated[int, Query(ge=1, le=100)] = 50):
+    """Lines to reconcile come with suggestions: entries of the same amount, unpaid invoices, the account of a rule."""
+    rows = call(sb, "finance", "list_bank_lines", tenant_id, reader.user, id=str(bank_id), matched=matched, search=search.strip(), offset=offset, limit=limit + 1)
+    return {"items": rows[:limit], "has_more": len(rows) > limit}
+
+
+@router.get("/bank-accounts/{bank_id}/report")
+def bank_report(tenant_id: UUID, bank_id: UUID, until: date, reader: Reader, sb: Supabase):
+    """The balance of the bank next to the balance of the ledger, and what explains the difference."""
+    return call(sb, "finance", "bank_report", tenant_id, reader.user, id=str(bank_id), until=until.isoformat())
+
+
+@router.post("/bank-accounts/{bank_id}/match")
+def match_bank(tenant_id: UUID, bank_id: UUID, accountant: Accountant, sb: Supabase):
+    """Matches what has only one possible entry, of the same amount and at a close date."""
+    return {"matched": call(sb, "finance", "match_bank", tenant_id, accountant.user, id=str(bank_id))}
+
+
+@router.post("/bank-lines/{line_id}/match", status_code=204)
+def match_bank_line(tenant_id: UUID, line_id: UUID, payload: BankMatch, accountant: Accountant, sb: Supabase):
+    call(sb, "finance", "match_bank_line", tenant_id, accountant.user, id=str(line_id), lines=[str(i) for i in payload.line_ids])
+
+
+@router.delete("/bank-lines/{line_id}/match", status_code=204)
+def unmatch_bank_line(tenant_id: UUID, line_id: UUID, accountant: Accountant, sb: Supabase):
+    call(sb, "finance", "unmatch_bank_line", tenant_id, accountant.user, id=str(line_id))
+
+
+@router.post("/bank-lines/{line_id}/entry", status_code=201)
+def book_bank_line(tenant_id: UUID, line_id: UUID, payload: BankEntry, accountant: Accountant, sb: Supabase):
+    """Drafts the entry of a line that nothing explains, such as bank fees, and matches it."""
+    return {"id": call(sb, "finance", "book_bank_line", tenant_id, accountant.user, id=str(line_id), **payload.model_dump())}
+
+
+@router.post("/bank-lines/{line_id}/payment", status_code=204)
+def pay_from_bank_line(tenant_id: UUID, line_id: UUID, payload: BankPayment, accountant: Accountant, sb: Supabase):
+    """Records the payment of a customer or supplier invoice, with its draft entry."""
+    call(sb, "finance", "pay_from_bank_line", tenant_id, accountant.user, id=str(line_id), invoice=str(payload.invoice_id))
+
+
+@router.get("/bank-rules")
+def list_bank_rules(tenant_id: UUID, reader: Reader, sb: Supabase):
+    return {"items": call(sb, "finance", "list_bank_rules", tenant_id, reader.user)}
+
+
+@router.delete("/bank-rules/{rule_id}", status_code=204)
+def delete_bank_rule(tenant_id: UUID, rule_id: UUID, accountant: Accountant, sb: Supabase):
+    call(sb, "finance", "delete_bank_rule", tenant_id, accountant.user, id=str(rule_id))

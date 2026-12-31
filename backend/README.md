@@ -11,7 +11,7 @@ Une seule application FastAPI, découpée en modules dans `app/modules/`. Chaque
 - `workflow` : circuits de validation
 - `ai` : agents IA, avec les fournisseurs (`providers.py`), les outils (`tools.py`) et l'exécution (`runner.py`)
 - `documents` : stockage central des fichiers, lecture automatique (`reading.py`) et partage (`sharing.py`)
-- `accounting` : comptabilité générale, clôture et export FEC
+- `accounting` : comptabilité générale, TVA, bilan, rapprochement bancaire, clôture et export FEC
 - `procurement` : fournisseurs, commandes, réceptions et factures fournisseurs
 - `inventory` : articles, entrepôts et mouvements de stock
 - `crm` : prospects, contacts, opportunités et activités
