@@ -51,3 +51,6 @@
 49. **Une déclaration de TVA prend toutes les lignes que nulle autre n'a prises.** Une écriture saisie en retard va dans la suivante au lieu d'être oubliée. CNG calcule et passe l'écriture, il n'envoie rien à l'administration.
 50. **Le bilan range un tiers selon le sens de son solde.** Un client créditeur va au passif, un fournisseur débiteur à l'actif. Un compte sans rubrique est signalé, jamais caché.
 51. **Le rapprochement automatique n'agit que sans ambiguïté.** Même montant, dates proches, une seule possibilité des deux côtés. Sinon, la personne choisit.
+52. **Les congés acquis sont recalculés, pas additionnés à l'aveugle.** Chaque nuit, CNG compare ce qui est dû depuis le début de l'année d'acquisition avec ce qui a déjà été donné, et ajoute la différence. Une embauche ou une absence saisie en retard se corrige donc seule, avec une ligne visible.
+53. **La signature est simple, et CNG le dit.** Elle prouve l'accès à une adresse e-mail, pas l'identité. Pour une signature avancée ou qualifiée, il faut un prestataire de confiance. Le dossier de preuve est ajouté au fichier signé, et l'original reste gardé.
+54. **On ne change pas un document en cours de signature.** La base refuse toute nouvelle version jusqu'à la fin ou l'annulation de la demande : tout le monde signe le même fichier, dont l'empreinte est dans la preuve.

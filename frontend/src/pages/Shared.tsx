@@ -4,9 +4,9 @@ import { Alert } from "../lib/ui";
 
 type Found = { title: string; company: string; guest: string; expires_at: string; can_download: boolean; file_name: string; pages: number };
 
-/** A guest has no session: the secret of the link goes in the body of each request. */
-async function ask(action: string, body: object): Promise<Response> {
-  const response = await fetch(`${baseUrl}/api/v1/shared/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+/** Guests and signers have no session: the secret of their link goes in the body of each request. */
+export async function ask(action: string, body: object): Promise<Response> {
+  const response = await fetch(`${baseUrl}/api/v1/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .catch(() => { throw new Error("Le serveur ne répond pas. Vérifiez votre connexion."); });
   if (response.ok) return response;
   const { detail } = await response.json().catch(() => ({ detail: null }));
@@ -25,7 +25,7 @@ export function Shared() {
     setBusy(true);
     setError("");
     try {
-      const data = await (await ask("open", { token, code: secret })).json();
+      const data = await (await ask("shared/open", { token, code: secret })).json();
       setCode(secret);
       setFound(data);
     } catch (e) {
@@ -56,7 +56,7 @@ export function Shared() {
     setBusy(true);
     setError("");
     try {
-      const url = URL.createObjectURL(await (await ask("download", { token, code })).blob());
+      const url = URL.createObjectURL(await (await ask("shared/download", { token, code })).blob());
       Object.assign(document.createElement("a"), { href: url, download: found.file_name }).click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (e) {
@@ -71,13 +71,13 @@ export function Shared() {
       <p className="muted">Partagé par {found.company} avec {found.guest}, jusqu'au {new Date(found.expires_at).toLocaleDateString("fr-FR")}. Ce lien est personnel.</p>
       <Alert>{error}</Alert>
       {!found.pages && <p>Ce type de fichier ne s'affiche pas à l'écran. Téléchargez-le pour le lire.</p>}
-      {Array.from({ length: found.pages }, (_, i) => <Page key={i} secret={{ token, code }} number={i + 1} count={found.pages} />)}
+      {Array.from({ length: found.pages }, (_, i) => <Page key={i} action="shared/page" secret={{ token, code }} number={i + 1} count={found.pages} />)}
     </main>
   );
 }
 
 /** Loaded when it comes near the screen. */
-function Page({ secret, number, count }: { secret: object; number: number; count: number }) {
+export function Page({ action, secret, number, count }: { action: string; secret: object; number: number; count: number }) {
   const box = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
@@ -86,7 +86,7 @@ function Page({ secret, number, count }: { secret: object; number: number; count
     const seen = new IntersectionObserver((entries) => {
       if (!entries.some((e) => e.isIntersecting)) return;
       seen.disconnect();
-      ask("page", { ...secret, page: number }).then((r) => r.blob()).then((b) => { if (!over) setUrl(made = URL.createObjectURL(b)); }, (e) => setError(message(e)));
+      ask(action, { ...secret, page: number }).then((r) => r.blob()).then((b) => { if (!over) setUrl(made = URL.createObjectURL(b)); }, (e) => setError(message(e)));
     }, { rootMargin: "600px" });
     seen.observe(box.current!);
     return () => { over = true; seen.disconnect(); if (made) URL.revokeObjectURL(made); };

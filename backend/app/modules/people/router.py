@@ -111,12 +111,18 @@ def leave_overview(tenant_id: UUID, member: Member, sb: Supabase):
 
 @router.post("/leave/types", status_code=201, tags=["leave"])
 def create_leave_type(tenant_id: UUID, payload: LeaveType, hr: HrAdmin, sb: Supabase):
-    return {"id": call(sb, "hr", "save_leave_type", tenant_id, hr.user, id=None, data=payload.model_dump())}
+    return {"id": call(sb, "hr", "save_leave_type", tenant_id, hr.user, id=None, data=payload.model_dump(mode="json"))}
 
 
 @router.put("/leave/types/{type_id}", status_code=204, tags=["leave"])
 def update_leave_type(tenant_id: UUID, type_id: UUID, payload: LeaveType, hr: HrAdmin, sb: Supabase):
-    call(sb, "hr", "save_leave_type", tenant_id, hr.user, id=str(type_id), data=payload.model_dump())
+    call(sb, "hr", "save_leave_type", tenant_id, hr.user, id=str(type_id), data=payload.model_dump(mode="json"))
+
+
+@router.get("/leave/history", tags=["leave"])
+def leave_history(tenant_id: UUID, employee_id: UUID, type_id: UUID, member: Member, sb: Supabase):
+    """Credits and approved leave behind a balance."""
+    return {"items": call(sb, "hr", "leave_history", tenant_id, member.user, employee=str(employee_id), type=str(type_id))}
 
 
 @router.post("/leave/credits", status_code=201, tags=["leave"])

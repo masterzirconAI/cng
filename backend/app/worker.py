@@ -11,6 +11,7 @@ from .modules.ai.runner import run_next
 from .modules.billing.router import document_pdf
 from .modules.documents.reading import Unreadable, read
 from .modules.documents.service import fetch
+from .modules.documents.signing import seal_next, send_next_link
 
 log = logging.getLogger("cng.worker")
 REMINDERS = 3600  # seconds between two looks at the dates
@@ -113,9 +114,11 @@ def main() -> None:
                 sb.schema("core").rpc("run_reminders", {}).execute()
                 sb.schema("workflow").rpc("run_reminders", {}).execute()
                 sb.schema("billing").rpc("run_reminders", {}).execute()
+                sb.schema("hr").rpc("run_accruals", {}).execute()
+                sb.schema("documents").rpc("run_signatures", {}).execute()
             chosen = platform_settings.load(sb)
-            busy = chosen["mail.enabled"] and (send_next_document(sb, chosen) or send_next(sb, chosen))
-            busy = read_next(sb) or busy
+            busy = chosen["mail.enabled"] and (send_next_document(sb, chosen) or send_next_link(sb, chosen) or send_next(sb, chosen))
+            busy = seal_next(sb) or read_next(sb) or busy
         except Exception:  # database unreachable: the job will be taken again
             log.exception("Worker error")
             busy = False

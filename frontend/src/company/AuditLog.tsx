@@ -16,6 +16,8 @@ const ACTIONS: Record<string, string> = {
   "reading.validated": "Lecture validée", "reading.rejected": "Lecture refusée", "reading.restarted": "Lecture relancée",
   "document.reader_added": "Document partagé avec un collègue", "document.reader_removed": "Partage avec un collègue retiré", "document.commented": "Document commenté", "document.comment_deleted": "Commentaire supprimé",
   "document.approval_requested": "Validation demandée", "document.approved": "Document validé", "document.rejected": "Document refusé", "document.approval_cancelled": "Demande de validation annulée",
+  "document.signature_requested": "Signature demandée", "document.signature_opened": "Document ouvert par un signataire", "document.signed": "Document signé", "document.signature_declined": "Signature refusée",
+  "document.signature_cancelled": "Demande de signature annulée", "document.signature_expired": "Demande de signature expirée", "document.signature_completed": "Document signé par tous",
   "document.guest_added": "Document partagé avec un invité", "document.guest_removed": "Lien d'un invité retiré", "document.guest_opened": "Document ouvert par un invité", "document.guest_downloaded": "Document téléchargé par un invité",
   "document.mailed": "Document envoyé au client", "invoice.reminded": "Client relancé", "reminders.held": "Relances suspendues", "reminders.resumed": "Relances reprises", "mail_template.saved": "Texte d'e-mail modifié",
   "account.mfa_removed": "Double authentification retirée",

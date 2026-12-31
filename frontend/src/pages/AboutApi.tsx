@@ -49,6 +49,7 @@ const LAYERS = [
 ];
 
 const CHANGELOG = [
+  ["0.23.0", "Leave earned every month, and electronic signature of PDF documents by people with or without an account."],
   ["0.22.0", "VAT returns, balance sheet and income statement, bank statements and their reconciliation."],
   ["0.21.0", "Invoices sent by e-mail, automatic reminders, Factur-X invoices and reading of received electronic invoices."],
   ["0.20.0", "Two-factor authentication, optional or required by the Pilot or by a company, and security headers."],

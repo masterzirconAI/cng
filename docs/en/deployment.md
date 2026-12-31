@@ -20,6 +20,8 @@ Create `.env` next to `docker-compose.yml`, readable by its owner only. It is ig
 | `APP_URL`, `CORS_ORIGINS` | Public address of the application, with `https://` |
 | `SMTP_PASSWORD` | Optional. The other mail settings are in Administration, Réglages |
 | `AI_KEYS` | Optional, JSON: `{"provider code": "key"}` |
+| `SEAL_CERTIFICATE`, `SEAL_PASSWORD` | Optional. Path and password of a PKCS#12 file (`.p12`) that seals signed documents (PAdES). Mount it on the worker |
+| `FORWARDED_ALLOW_IPS` | Proxies trusted to give the address of a visitor, kept as evidence of a signature. The image trusts private networks |
 | `STORAGE_PROVIDER` | `supabase` (default) or `file_share`. The second one needs `STORAGE_ROOT` and the same volume on the API and the worker |
 | `WEB_PORT` | Port of the web server, 8080 by default |
 

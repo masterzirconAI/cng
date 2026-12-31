@@ -8,12 +8,14 @@ import { Account } from "./pages/Account";
 import { Login, SecondFactor, SetPassword } from "./pages/Auth";
 import { Platform } from "./pages/Platform";
 import { Shared } from "./pages/Shared";
+import { Sign } from "./pages/Sign";
 import { Workspace } from "./pages/Workspace";
 
 const PLATFORM = "platform", ACCOUNT = "account";
 
 export default function App() {
   if (window.location.pathname === "/shared") return <Shared />;
+  if (window.location.pathname === "/sign") return <Sign />;
   return window.location.pathname === "/about-api" ? <AboutApi /> : <Session />;
 }
 

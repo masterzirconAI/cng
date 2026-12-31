@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic import BaseModel, BeforeValidator, ConfigDict, EmailStr, Field, StringConstraints, model_validator
 
 Required = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
@@ -44,6 +44,20 @@ class LeaveType(Input):
     requires_approval: bool = True
     tracks_balance: bool = True
     is_active: bool = True
+    # Automatic acquisition, a twelfth of the year each month. Without it, days are only credited by hand.
+    accrual_per_year: Annotated[Decimal, Field(gt=0, le=100, decimal_places=2)] | None = None
+    accrual_from: date | None = None  # the first month
+    period_month: Annotated[int, Field(ge=1, le=12)] = 6  # the acquisition year starts on this month
+    accrual_round_up: bool = True  # to a whole day at the end of the acquisition year
+    accrual_share: Annotated[Decimal, Field(ge=0, le=100, decimal_places=2)] = Decimal(100)  # what an absence of this type still earns, in percent
+
+    @model_validator(mode="after")
+    def _accrual(self):
+        if (self.accrual_per_year is None) != (self.accrual_from is None):
+            raise ValueError("Indiquez le nombre de jours par an et le premier mois, ou aucun des deux.")
+        if self.accrual_per_year is not None and not self.tracks_balance:
+            raise ValueError("Un congé acquis chaque mois est suivi par un solde.")
+        return self
 
 
 class LeaveCredit(Input):

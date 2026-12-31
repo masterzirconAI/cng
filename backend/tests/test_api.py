@@ -171,7 +171,7 @@ def test_contract_describes_every_endpoint():
     assert yaml.safe_load(http.get("/openapi.yaml").text) == schema
     for path, operations in schema["paths"].items():
         for method, operation in operations.items():
-            if path in ("/health", "/ready", "/api/v1/token") or path.startswith("/api/v1/shared/"):  # the key or the link is the proof
+            if path in ("/health", "/ready", "/api/v1/token") or path.startswith(("/api/v1/shared/", "/api/v1/signing/")):  # the key or the link is the proof
                 assert "security" not in operation
             else:
                 assert path.startswith("/api/v1/") and operation["security"] and operation["tags"]

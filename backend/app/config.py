@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     storage_root: str = ""  # folder of the file_share provider
     app_url: str = "http://localhost:5173"  # address of the web application, in e-mails
     smtp_password: SecretStr = SecretStr("")  # the rest of the mail settings is on the Pilot's screen
+    seal_certificate: str = ""  # path of a PKCS#12 file (.p12): seals the signed documents
+    seal_password: SecretStr = SecretStr("")
     ai_keys: dict[str, SecretStr] = {}  # code of each AI provider and its key, as JSON
 
     @property

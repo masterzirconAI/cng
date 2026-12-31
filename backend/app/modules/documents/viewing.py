@@ -25,7 +25,7 @@ def count_pages(content: bytes, mime_type: str) -> int:
 
 
 def page_picture(content: bytes, mime_type: str, number: int, reader: str) -> bytes:
-    """One page as a JPEG that carries the address of its reader."""
+    """One page as a JPEG that carries the address of its reader, if one is given."""
     if number > count_pages(content, mime_type):
         raise HTTPException(404, "Page introuvable.")
     if mime_type == "application/pdf":
@@ -41,6 +41,10 @@ def page_picture(content: bytes, mime_type: str, number: int, reader: str) -> by
         with Image.open(io.BytesIO(content)) as image:
             picture = ImageOps.exif_transpose(image).convert("RGB")
             picture.thumbnail((WIDTH, WIDTH * 2))
+    if not reader:
+        out = io.BytesIO()
+        picture.save(out, "JPEG", quality=85)
+        return out.getvalue()
     mark = Image.new("RGBA", picture.size, (0, 0, 0, 0))
     draw, font = ImageDraw.Draw(mark), ImageFont.load_default(size=max(12, picture.width // 45))
     for y in range(picture.height // 8, picture.height, max(1, picture.height // 4)):

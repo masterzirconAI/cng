@@ -28,4 +28,4 @@ En facturation, les lectures utilisent la session de l'utilisateur (`UserDb`, RL
 
 ## Travail en arrière-plan
 
-`python -m app.worker` lit les documents ajoutés, crée les rappels chaque heure et envoie les e-mails si le Pilote les a activés dans Administration, Réglages. Le mot de passe SMTP se place dans `SMTP_PASSWORD`. Il fait aussi répondre les agents IA, avec les clés de `AI_KEYS`. C'est un programme séparé de l'API, avec les mêmes variables d'environnement. Il faut Tesseract et ses langues sur la machine. Sans lui, les documents restent en attente et le reste de l'application fonctionne.
+`python -m app.worker` lit les documents ajoutés, envoie les liens de signature, prépare les fichiers signés, ajoute les congés acquis, crée les rappels chaque heure et envoie les e-mails si le Pilote les a activés dans Administration, Réglages. Le mot de passe SMTP se place dans `SMTP_PASSWORD`. Il fait aussi répondre les agents IA, avec les clés de `AI_KEYS`. C'est un programme séparé de l'API, avec les mêmes variables d'environnement. Il faut Tesseract et ses langues sur la machine. Sans lui, les documents restent en attente et le reste de l'application fonctionne.

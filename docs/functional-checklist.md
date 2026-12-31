@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000`, `20261231020000`, `20261231030000`, `20261231040000` et `20261231050000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000`, `20261231020000`, `20261231030000`, `20261231040000`, `20261231050000`, `20261231060000` et `20261231070000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -59,7 +59,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 252 points d'accès, dont 250 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 263 points d'accès, dont 261 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -163,7 +163,8 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Contrôle du type réel et de l'empreinte du fichier | Fait à l'envoi et à la lecture | Antivirus | API : réussi | PARTIALLY_IMPLEMENTED |
 | Contrôle d'intégrité (absent, altéré, envoi inachevé) | API | Écran, exécution planifiée | API : réussi | PARTIALLY_IMPLEMENTED |
 | Partage avec un collègue, en consultation ou en modification | Fait, même sans droit sur le module. La personne reçoit une notification et un e-mail avec le lien. Modifier veut dire ajouter une version | Partage avec un service entier, modification du fichier à l'écran | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
-| Commentaires et validation | Fait, avec une licence par personne. La validation porte sur une version | Étapes successives, commentaires placés sur la page, signature électronique | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Commentaires et validation | Fait, avec une licence par personne. La validation porte sur une version | Étapes successives, commentaires placés sur la page | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Signature électronique d'un PDF | Signature simple. Lien personnel, code par e-mail, ordre au choix, relances, refus, expiration, dossier de preuve ajouté au fichier signé. Sceau numérique si un certificat est placé sur le serveur | Signature avancée ou qualifiée (il faut un prestataire de confiance), horodatage par un tiers | Navigateur et API : réussi, sceau vérifié avec un certificat d'essai. Aucun fournisseur d'e-mails réel branché | IMPLEMENTED_NEEDS_TESTING |
 | Partage en lecture avec un invité sans compte | Lien personnel par e-mail ou à copier, durée limitée, code facultatif, pages marquées au nom de l'invité, téléchargement au choix, retrait immédiat | Affichage de Word et Excel à l'écran | Navigateur et API : réussi. Aucun fournisseur d'e-mails réel branché | PARTIALLY_IMPLEMENTED |
 | Fournisseurs de stockage | Supabase Storage, dossier ou partage réseau monté | S3, Azure Blob, réglage par le Pilote | Les deux premiers : réussi | PARTIALLY_IMPLEMENTED |
 | Types, durées de conservation, sauvegarde | Table des types | Tout le reste | Aucun | NOT_IMPLEMENTED |
@@ -193,9 +194,9 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Fiches salariés, services, hiérarchie, lien avec un compte | Fait, avec droits par société | Pièces jointes, import, organigramme | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Chacun ne voit que ce qui le concerne | Fait. Les tables ne sont plus lisibles depuis le navigateur | | API : réussi | VERIFIED_OPERATIONAL |
 | Demande, validation, refus motivé, annulation d'un congé | Fait, demi-journées et 11 jours fériés de métropole | Calendrier d'équipe, temps partiel, Alsace-Moselle | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Contrats : CDI, CDD, alternance, stage | Brouillon, signature constatée, fin motivée, fichier. Un seul contrat signé à la fois, motif et date de fin exigés pour un CDD | Signature électronique, modèles, avenants, calcul de la durée maximale | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Contrats : CDI, CDD, alternance, stage | Brouillon, signature constatée, fin motivée, fichier. Un seul contrat signé à la fois, motif et date de fin exigés pour un CDD | Passage automatique à « signé » après la signature électronique du fichier, modèles, avenants, calcul de la durée maximale | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Salaires | Historique du brut mensuel, vu des RH et du salarié seulement | Primes, grilles | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Soldes de congés | Crédit manuel, individuel ou collectif, par type | Acquisition automatique et report annuel | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Soldes de congés | Crédit manuel, individuel ou collectif, et acquisition automatique chaque mois : prorata d'embauche et de départ, part acquise pendant une absence, arrondi annuel, détail de chaque solde | Équivalences légales (4 semaines pour un mois), perte ou report des jours non pris, relecture par un spécialiste de la paie | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Feuilles de temps par semaine | Fait, avec validation et temps par projet | Centres de coût, heures supplémentaires, export | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Notes de frais avec justificatif | Fait, avec validation et suivi du remboursement | TVA récupérable, barème kilométrique, écritures comptables, OCR | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 
@@ -339,6 +340,6 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 ## Priorités
 
-1. RH : acquisition des congés, signature électronique.
-2. Documents : antivirus, conservation, sauvegarde.
+1. Documents : antivirus, conservation, sauvegarde, stockage Azure ou S3.
+2. IA : recherche par le sens, travail entre plusieurs agents. Puis rapports sur mesure.
 3. Avec le propriétaire du projet : base en ligne, plateforme agréée, vrai service d'e-mails et vrai fournisseur d'IA.

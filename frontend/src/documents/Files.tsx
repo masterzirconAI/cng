@@ -2,16 +2,17 @@ import { useState, type FormEvent } from "react";
 import { api, download, type EntityAccess } from "../lib/api";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
 import { Collaboration } from "./Collaboration";
+import { Signatures } from "./Signatures";
 import { Reading } from "./Reading";
 
 type Classification = "internal" | "confidential";
 type Row = {
-  id: string; entity_id: string; module: string; title: string; file_name: string; file_size: number; classification: Classification;
+  id: string; entity_id: string; module: string; title: string; file_name: string; file_size: number; mime_type: string; classification: Classification;
   current_version: number; updated_at: string; archived: boolean; can_manage: boolean; can_edit: boolean; review_status: string | null;
 };
 type Page = { items: Row[]; has_more: boolean };
 type Place = { entity_id: string; module: string; can_manage: boolean };
-type Version = { version: number; file_name: string; file_size: number; created_at: string; created_by: string | null };
+type Version = { version: number; file_name: string; file_size: number; mime_type: string; created_at: string; created_by: string | null };
 type Details = Omit<Row, "review_status" | "file_name" | "file_size" | "updated_at"> & { versions: Version[] };
 
 const MODULES: Record<string, string> = {
@@ -176,6 +177,7 @@ function FileDetails({ path, id, entities, licensed, onClose }: { path: string; 
           </form>
         )}
       </section>
+      {doc.versions[0].mime_type === "application/pdf" && <Signatures path={`${path}/${id}/signatures`} version={doc.current_version} archived={doc.archived} onSigned={reload} />}
       <Collaboration key={`${doc.current_version} ${doc.archived}`} path={`${path}/${id}`} archived={doc.archived} />
       <Reading key={doc.current_version} path={`${path}/${id}/reading`} canManage={canManage && !doc.archived} />
     </>
