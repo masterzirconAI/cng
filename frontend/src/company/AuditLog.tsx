@@ -25,7 +25,7 @@ const ACTIONS: Record<string, string> = {
   "ai_provider.saved": "Fournisseur d'IA enregistré", "ai_model.saved": "Modèle d'IA enregistré", "ai_agent.saved": "Agent IA enregistré", "ai_run.started": "Question posée à un agent IA",
   "ai_proposal.approved": "Proposition d'un agent approuvée", "ai_proposal.refused": "Proposition d'un agent refusée",
   "setting.changed": "Réglage modifié", "licence.seats": "Nombre de licences modifié", "licence.assigned": "Licence attribuée", "licence.removed": "Licence retirée",
-  "document.archived": "Document archivé", "document.restored": "Document restauré",
+  "document.archived": "Document archivé", "document.restored": "Document restauré", "document.destroyed": "Document supprimé définitivement", "document.retention_rules": "Durées de conservation modifiées", "document.retention_changed": "Conservation d'un document modifiée",
   "employee.created": "Salarié ajouté", "employee.updated": "Fiche salarié modifiée", "department.saved": "Service enregistré",
   "contract.saved": "Contrat enregistré", "contract.signed": "Contrat signé", "contract.ended": "Fin de contrat", "contract.deleted": "Brouillon de contrat supprimé",
   "salary.saved": "Salaire enregistré",

@@ -11,6 +11,7 @@ from ... import platform_settings
 from ...auth import CurrentUser
 from ...config import get_settings
 from ...tenants import call
+from .antivirus import scan
 from .files import MAX_SIZE, identify
 from .storage import MissingFile, open_storage
 
@@ -23,6 +24,7 @@ def read_upload(sb: Client, file: UploadFile) -> bytes:
     content = file.file.read(limit + 1)
     if len(content) > limit:
         raise HTTPException(413, f"Le fichier dépasse {limit // 1024 // 1024} Mo.")
+    scan(content, required=platform_settings.load(sb).get("documents.antivirus_required", True))
     return content
 
 

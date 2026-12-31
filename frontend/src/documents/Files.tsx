@@ -3,7 +3,9 @@ import { api, download, type EntityAccess } from "../lib/api";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
 import { Collaboration } from "./Collaboration";
 import { Signatures } from "./Signatures";
+import { MODULES } from "./labels";
 import { Reading } from "./Reading";
+import { Keeping, Retention } from "./Retention";
 
 type Classification = "internal" | "confidential";
 type Row = {
@@ -13,26 +15,24 @@ type Row = {
 type Page = { items: Row[]; has_more: boolean };
 type Place = { entity_id: string; module: string; can_manage: boolean };
 type Version = { version: number; file_name: string; file_size: number; mime_type: string; created_at: string; created_by: string | null };
-type Details = Omit<Row, "review_status" | "file_name" | "file_size" | "updated_at"> & { versions: Version[] };
+type Details = Omit<Row, "review_status" | "file_name" | "file_size" | "updated_at"> & { versions: Version[]; due_on: string | null; keep_until: string | null; hold_reason: string | null; can_destroy: boolean };
 
-const MODULES: Record<string, string> = {
-  GED: "Général", HR: "Ressources humaines", PAYROLL: "Paie", FINANCE: "Finance", PROCUREMENT: "Achats", CRM: "CRM", INVENTORY: "Stock",
-  PROJECTS: "Projets", WORKFLOW: "Workflows",
-};
 const CLASSIFICATIONS: Record<Classification, string> = { internal: "Interne", confidential: "Confidentiel" };
 const ACCEPTED = ".pdf,.png,.jpg,.jpeg,.docx,.xlsx,.pptx,.txt,.csv,.xml";
 const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} Ko` : `${(bytes / 1024 / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`);
 const date = (value: string) => new Date(value).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
 const unique = (values: string[]) => [...new Set(values)];
 
-export function Files({ tenantId, entities, licensed, target }: { tenantId: string; entities: EntityAccess[]; licensed: boolean; target: string | null }) {
+export function Files({ tenantId, entities, licensed, admin, target }: { tenantId: string; entities: EntityAccess[]; licensed: boolean; admin: boolean; target: string | null }) {
   const path = `/api/v1/tenants/${tenantId}/documents`;
   const places = useLoad<{ items: Place[] }>(`${path}/modules`);
   const [filter, setFilter] = useState({ search: "", module: "", entity_id: "", archived: false, to_review: false });
   const [open, setOpen] = useState<string | null>(target);
   const [adding, setAdding] = useState(false);
+  const [keeping, setKeeping] = useState(false);
   if (open) return <FileDetails path={path} id={open} entities={entities} licensed={licensed} onClose={() => setOpen(null)} />;
 
+  if (keeping) return <Retention path={path} onOpen={setOpen} onClose={() => setKeeping(false)} />;
   const query = new URLSearchParams({ search: filter.search, archived: String(filter.archived), to_review: String(filter.to_review) });
   if (filter.module) query.set("module", filter.module);
   if (filter.entity_id) query.set("entity_id", filter.entity_id);
@@ -40,7 +40,7 @@ export function Files({ tenantId, entities, licensed, target }: { tenantId: stri
   const set = (change: Partial<typeof filter>) => setFilter({ ...filter, ...change });
   return (
     <>
-      <div className="title-row"><h1>Documents</h1>{writable.length > 0 && !adding && <button className="primary" onClick={() => setAdding(true)}>Ajouter un document</button>}</div>
+      <div className="title-row"><h1>Documents</h1><div className="actions">{admin && licensed && <button className="secondary" onClick={() => setKeeping(true)}>Conservation</button>}{writable.length > 0 && !adding && <button className="primary" onClick={() => setAdding(true)}>Ajouter un document</button>}</div></div>
       {!licensed && <div className="notice banner">L'offre de votre entreprise ne comprend pas les documents. Ceux qui existent restent consultables.</div>}
       <Alert>{places.error}</Alert>
       {adding && <Upload path={path} places={writable} entities={entities} onDone={setOpen} onCancel={() => setAdding(false)} />}
@@ -179,6 +179,7 @@ function FileDetails({ path, id, entities, licensed, onClose }: { path: string; 
       </section>
       {doc.versions[0].mime_type === "application/pdf" && <Signatures path={`${path}/${id}/signatures`} version={doc.current_version} archived={doc.archived} onSigned={reload} />}
       <Collaboration key={`${doc.current_version} ${doc.archived}`} path={`${path}/${id}`} archived={doc.archived} />
+      <Keeping path={path} doc={doc} canManage={canManage} onChange={reload} onDestroyed={onClose} />
       <Reading key={doc.current_version} path={`${path}/${id}/reading`} canManage={canManage && !doc.archived} />
     </>
   );

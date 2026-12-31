@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException
 from supabase import PostgrestAPIError
 
 from ...auth import Operator, Supabase
+from ...config import get_settings
 from ..members.service import invite_member
 from .schemas import AdminInvite, ReadingSettings, TenantCreate, TenantUpdate
 
@@ -70,3 +71,19 @@ def monitor_reading(admin: Operator, sb: Supabase):
 @router.put("/document-reading", status_code=204)
 def configure_reading(payload: ReadingSettings, admin: Operator, sb: Supabase):
     sb.schema("documents").rpc("save_reading_settings", {"p_actor": admin.id, "p_data": payload.model_dump()}).execute()
+
+
+@router.get("/backups")
+def list_backups(admin: Operator, sb: Supabase):
+    """The last twenty. `configured` is false while the server has no folder or no database address for them."""
+    settings = get_settings()
+    return {"configured": bool(settings.backup_root and settings.backup_database_url.get_secret_value()), "items": sb.schema("core").rpc("list_backups", {"p_actor": admin.id}).execute().data}
+
+
+@router.post("/backups", status_code=202)
+def request_backup(admin: Operator, sb: Supabase):
+    """The worker makes it within a minute."""
+    settings = get_settings()
+    if not (settings.backup_root and settings.backup_database_url.get_secret_value()):
+        raise HTTPException(422, "Le serveur n'a pas encore de dossier ou d'adresse de base pour les sauvegardes.")
+    sb.schema("core").rpc("request_backup", {"p_actor": admin.id}).execute()

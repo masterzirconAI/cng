@@ -15,8 +15,13 @@ services:
     image: cng-backend
     command: python -m app.worker
     env_file: .env
+    # volumes: ["/mnt/copies:/copies"]  # for BACKUP_ROOT=/copies; the user of the image must be able to write there
     restart: unless-stopped
     depends_on: [api]
+  clamav:  # only with --profile antivirus, and CLAMAV_HOST=clamav in .env
+    image: clamav/clamav:stable
+    profiles: [antivirus]
+    restart: unless-stopped
   web:
     image: cng-web
     build:

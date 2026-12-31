@@ -35,7 +35,7 @@
 
 ## Secrets
 
-`SUPABASE_SERVICE_ROLE_KEY`, `SMTP_PASSWORD`, `SEAL_PASSWORD` and `AI_KEYS` stay in the environment of the server. They are never in Git, in the browser, in a setting or in an API answer. To replace one, change it at its provider, update the environment, then restart the API and the worker.
+`SUPABASE_SERVICE_ROLE_KEY`, `SMTP_PASSWORD`, `SEAL_PASSWORD`, `S3_SECRET_KEY`, `AZURE_CONNECTION_STRING`, `BACKUP_DATABASE_URL` and `AI_KEYS` stay in the environment of the server. They are never in Git, in the browser, in a setting or in an API answer. To replace one, change it at its provider, update the environment, then restart the API and the worker.
 
 ## Known gaps
 

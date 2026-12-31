@@ -26,7 +26,7 @@ export function Platform() {
       {tab === "packages" && <Packages />}
       {tab === "settings" && <><h1>Réglages</h1><p className="muted">Ce que CNG applique à toutes les entreprises.</p><SettingsForm path="/api/v1/settings" platform /><MailTest /><LostTelephone /></>}
       {tab === "agents" && <AgentsAdmin />}
-      {tab === "activity" && <><h1>Activité</h1><DocumentReading /><Usage path="/api/v1/api-usage" /></>}
+      {tab === "activity" && <><h1>Activité</h1><Backups /><DocumentReading /><Usage path="/api/v1/api-usage" /></>}
     </>
   );
 }
@@ -182,6 +182,27 @@ type Monitor = {
 const LIMITS: [keyof Omit<ReadingSettings, "is_enabled" | "languages" | "review_threshold">, string, number, number][] = [
   ["max_pages", "Pages lues par document", 1, 200], ["page_timeout", "Temps maximal par page (secondes)", 5, 600], ["max_attempts", "Nombre d'essais", 1, 10],
 ];
+
+type Backup = { id: string; status: "requested" | "running" | "done" | "failed"; started_at: string; finished_at: string | null; name: string | null; database_bytes: number | null; files: number | null; files_added: number | null; error: string | null };
+const BACKUP: Record<Backup["status"], [string, string]> = { requested: ["Demandée", "info"], running: ["En cours", "info"], done: ["Faite", "good"], failed: ["En échec", "bad"] };
+
+function Backups() {
+  const { data, error, reload } = useLoad<{ configured: boolean; items: Backup[] }>("/api/v1/backups");
+  const { busy, error: actionError, run } = useAction();
+  if (!data) return <Alert>{error}</Alert>;
+  return (
+    <section className="panel" aria-label="Sauvegardes">
+      <div className="title-row"><h2>Sauvegardes</h2><div className="actions"><button className="secondary" onClick={reload}>Actualiser les sauvegardes</button>{data.configured && <button className="secondary" disabled={busy} onClick={() => run(async () => { await api("/api/v1/backups", undefined, "POST"); reload(); })}>Sauvegarder maintenant</button>}</div></div>
+      <Alert>{actionError}</Alert>
+      {!data.configured && <p className="muted">Le serveur n'a pas encore de dossier ou d'adresse de base pour les sauvegardes. Voir docs/en/operations.md.</p>}
+      {data.items.length > 0 && <div className="table-wrap"><table>
+        <thead><tr><th>Début</th><th>État</th><th className="num">Base</th><th className="num">Fichiers</th><th className="num">Dont nouveaux</th></tr></thead>
+        <tbody>{data.items.map((b) => <tr key={b.id}><td>{new Date(b.started_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}</td>
+          <td><span className={`status ${BACKUP[b.status][1]}`}>{BACKUP[b.status][0]}</span> {b.error}</td><td className="num">{b.database_bytes === null ? "" : `${(b.database_bytes / 1024 / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`}</td><td className="num">{b.files}</td><td className="num">{b.files_added}</td></tr>)}</tbody>
+      </table></div>}
+    </section>
+  );
+}
 
 function DocumentReading() {
   const { data, error, reload } = useLoad<Monitor>("/api/v1/document-reading");

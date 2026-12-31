@@ -1,9 +1,10 @@
 import hashlib
+from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
-from pydantic import BaseModel, StringConstraints
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from pydantic import BaseModel, Field, StringConstraints
 
 from ...auth import Supabase
 from ...tenants import Access, call, require_feature, tenant_access
@@ -53,6 +54,45 @@ def upload_document(
 ):
     return store(sb, tenant_id, member.user, file, "documents", "begin_upload", id=None, entity=str(entity_id), module=module,
                  title=title or (file.filename or "Document")[:200], classification=classification)
+
+
+class RetentionRule(BaseModel):
+    module: Module
+    years: Annotated[int | None, Field(ge=1, le=100)]  # None: kept for ever
+
+
+class Destruction(BaseModel):
+    ids: Annotated[list[UUID], Field(min_length=1, max_length=200)]
+
+
+class Keeping(BaseModel):
+    keep_until: date | None  # None: the rule of the module
+    hold_reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""  # not empty: nobody can delete it
+
+
+@router.get("/retention")
+def get_retention(tenant_id: UUID, member: Member, sb: Supabase):
+    """The years each module's documents are kept, and those that have passed them."""
+    return call(sb, "documents", "get_retention", tenant_id, member.user)
+
+
+@router.put("/retention", status_code=204)
+def save_retention(tenant_id: UUID, payload: list[RetentionRule], member: Writer, sb: Supabase):
+    """Replaces every rule. Nothing is deleted by a rule alone."""
+    if len({r.module for r in payload}) != len(payload):
+        raise HTTPException(422, "Un module ne peut avoir qu'une règle.")
+    call(sb, "documents", "save_retention", tenant_id, member.user, rules=[r.model_dump() for r in payload])
+
+
+@router.post("/destroy", status_code=204)
+def destroy_documents(tenant_id: UUID, payload: Destruction, member: Writer, sb: Supabase):
+    """Deletes documents and their files for good. They must have passed their date, or be archived with no date to keep. All or nothing."""
+    call(sb, "documents", "destroy", tenant_id, member.user, ids=[str(i) for i in payload.ids])
+
+
+@router.put("/{document_id}/retention", status_code=204)
+def keep_document(tenant_id: UUID, document_id: UUID, payload: Keeping, member: Writer, sb: Supabase):
+    call(sb, "documents", "keep_document", tenant_id, member.user, id=str(document_id), **payload.model_dump(mode="json"))
 
 
 @router.post("/{document_id}/versions", status_code=201)

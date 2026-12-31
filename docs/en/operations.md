@@ -9,15 +9,29 @@
 
 ## Backups
 
-Supabase makes its own backups, depending on the plan. Check what yours includes. For an independent copy:
+Supabase makes its own backups, depending on the plan. CNG makes an independent one: database, accounts and files.
+
+1. Mount a folder of another disk or machine on the worker and the API, and set `BACKUP_ROOT`.
+2. Set `BACKUP_DATABASE_URL` to the direct connection of PostgreSQL, or to the pooler in session mode.
+3. In Administration, Réglages, « Sauvegarde », switch it on, choose the hour, the number to keep and who is told of a failure.
 
 ```bash
-pg_dump "$DATABASE_URL" --format=custom --no-owner --file=cng-$(date +%F).dump
+docker compose exec worker python -m app.backup list
+docker compose exec worker python -m app.backup check 2027-01-15-020001   # reads everything again
 ```
 
-- Files are not in the database. Copy the `cng-documents` bucket or the shared folder too, at the same time.
-- Keep the copies encrypted, in another place. They contain personal data.
-- Restore one regularly on an empty project. A backup that was never restored is not a backup.
+The copies hold personal data and are not encrypted by CNG: encrypt the disk, and keep one in another place. Two-factor secrets are included, passwords only as hashes.
+
+### Restoring
+
+Only on a new and empty Supabase project. CNG refuses any other.
+
+1. Write the address, keys and connection of the new project in `.env`. Do not install the migrations: they are in the backup.
+2. `docker compose run --rm worker python -m app.backup restore 2027-01-15-020001`
+3. In Supabase, expose the schemas and set the authentication as in [deployment.md](deployment.md).
+4. Sign in, open an invoice and a document, then start the services. Everybody signs in again.
+
+A document destroyed after the backup comes back with it: destroy it again. Do this once every few months. A backup that was never restored is not a backup.
 
 ## Incidents
 

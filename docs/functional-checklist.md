@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000`, `20261231020000`, `20261231030000`, `20261231040000`, `20261231050000`, `20261231060000` et `20261231070000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000`, `20261231020000`, `20261231030000`, `20261231040000`, `20261231050000`, `20261231060000`, `20261231070000` et `20261231080000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -59,7 +59,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 263 points d'accès, dont 261 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 269 points d'accès, dont 267 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -158,16 +158,18 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
 | Identifiant unique et immuable, rangement par entreprise, société et module | Fait | | API : réussi | VERIFIED_OPERATIONAL |
-| Ajout, versions, téléchargement, archivage, restauration | Fait, taille réglable jusqu'à 25 Mo | Aperçu, suppression définitive | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Ajout, versions, téléchargement, archivage, restauration | Fait, taille réglable jusqu'à 25 Mo | Aperçu | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | Isolation, droits par module, confidentialité | Fait | | API : réussi | VERIFIED_OPERATIONAL |
-| Contrôle du type réel et de l'empreinte du fichier | Fait à l'envoi et à la lecture | Antivirus | API : réussi | PARTIALLY_IMPLEMENTED |
-| Contrôle d'intégrité (absent, altéré, envoi inachevé) | API | Écran, exécution planifiée | API : réussi | PARTIALLY_IMPLEMENTED |
+| Contrôle du type réel et de l'empreinte du fichier | Fait à l'envoi et à la lecture | | API : réussi | VERIFIED_OPERATIONAL |
+| Antivirus à l'envoi | ClamAV, si son adresse est sur le serveur. Refus au choix quand il ne répond pas | Nouveau contrôle des anciens fichiers | Un vrai ClamAV refuse le fichier d'essai EICAR, navigateur : réussi | VERIFIED_OPERATIONAL |
+| Contrôle d'intégrité (absent, altéré, envoi inachevé) | Fait, avec un écran | Exécution planifiée | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Partage avec un collègue, en consultation ou en modification | Fait, même sans droit sur le module. La personne reçoit une notification et un e-mail avec le lien. Modifier veut dire ajouter une version | Partage avec un service entier, modification du fichier à l'écran | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | Commentaires et validation | Fait, avec une licence par personne. La validation porte sur une version | Étapes successives, commentaires placés sur la page | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Signature électronique d'un PDF | Signature simple. Lien personnel, code par e-mail, ordre au choix, relances, refus, expiration, dossier de preuve ajouté au fichier signé. Sceau numérique si un certificat est placé sur le serveur | Signature avancée ou qualifiée (il faut un prestataire de confiance), horodatage par un tiers | Navigateur et API : réussi, sceau vérifié avec un certificat d'essai. Aucun fournisseur d'e-mails réel branché | IMPLEMENTED_NEEDS_TESTING |
 | Partage en lecture avec un invité sans compte | Lien personnel par e-mail ou à copier, durée limitée, code facultatif, pages marquées au nom de l'invité, téléchargement au choix, retrait immédiat | Affichage de Word et Excel à l'écran | Navigateur et API : réussi. Aucun fournisseur d'e-mails réel branché | PARTIALLY_IMPLEMENTED |
-| Fournisseurs de stockage | Supabase Storage, dossier ou partage réseau monté | S3, Azure Blob, réglage par le Pilote | Les deux premiers : réussi | PARTIALLY_IMPLEMENTED |
-| Types, durées de conservation, sauvegarde | Table des types | Tout le reste | Aucun | NOT_IMPLEMENTED |
+| Fournisseurs de stockage | Supabase Storage, dossier ou partage réseau, S3, Azure Blob. Le choix se fait sur le serveur | Déplacement des anciens fichiers d'un service à l'autre | S3 essayé avec le service S3 de Supabase, Azure avec son simulateur officiel : réussi. Pas encore avec un vrai compte | IMPLEMENTED_NEEDS_TESTING |
+| Durées de conservation et suppression définitive | Durée par module, date ou blocage par document, rappel mensuel, suppression décidée par un administrateur. L'empreinte et la trace restent | Durée qui part d'un événement, comme la fin d'un contrat, à saisir à la main. Durées à faire confirmer | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Sauvegarde de la base, des comptes et des fichiers | Chaque jour ou à la demande, nombre gardé réglable, contrôle des empreintes, alerte par e-mail, restauration en une commande | Chiffrement des copies par CNG (à faire par le disque), copie automatique sur un autre site | Restauration réelle sur un second Supabase local vide : connexion, facture, documents et écriture réussis. Jamais essayée en ligne | IMPLEMENTED_NEEDS_TESTING |
 
 ## Lecture automatique (OCR)
 
@@ -340,6 +342,6 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 ## Priorités
 
-1. Documents : antivirus, conservation, sauvegarde, stockage Azure ou S3.
-2. IA : recherche par le sens, travail entre plusieurs agents. Puis rapports sur mesure.
+1. IA : recherche par le sens, travail entre plusieurs agents.
+2. Rapports sur mesure.
 3. Avec le propriétaire du projet : base en ligne, plateforme agréée, vrai service d'e-mails et vrai fournisseur d'IA.

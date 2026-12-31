@@ -6,17 +6,20 @@ import threading
 import time
 
 from . import mail, platform_settings
+from .backup import run_due
 from .config import get_settings
 from .modules.ai.runner import run_next
 from .modules.billing.router import document_pdf
 from .modules.documents.reading import Unreadable, read
 from .modules.documents.service import fetch
 from .modules.documents.signing import seal_next, send_next_link
+from .modules.documents.storage import open_storage
 
 log = logging.getLogger("cng.worker")
 REMINDERS = 3600  # seconds between two looks at the dates
 SCHEDULES = 60
 AGENTS_PAUSE = 2
+BACKUPS_PAUSE = 60
 PAUSE = 5  # seconds between two looks at an empty queue
 
 
@@ -92,6 +95,32 @@ def run_agents(url: str, key: str, stop: threading.Event) -> None:
             stop.wait(AGENTS_PAUSE)
 
 
+def run_backups(url: str, key: str, stop: threading.Event) -> None:
+    """Also apart: copying the database and the files can take long."""
+    from supabase import create_client
+    sb = create_client(url, key)
+    while not stop.wait(BACKUPS_PAUSE):
+        try:
+            run_due(sb)
+        except Exception:
+            log.exception("Backup error")
+
+
+def delete_next(sb) -> bool:
+    """Removes one file of a destroyed document. False when there is none."""
+    db = sb.schema("documents")
+    job = db.rpc("claim_deletion", {}).execute().data
+    if not job:
+        return False
+    try:
+        open_storage(job["provider"], sb).delete(job["storage_key"])
+    except Exception:  # tried again in an hour
+        log.exception("File %s was not deleted", job["id"])
+    else:
+        db.rpc("finish_deletion", {"p_id": job["id"]}).execute()
+    return True
+
+
 def main() -> None:
     from supabase import create_client
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -105,6 +134,8 @@ def main() -> None:
         signal.signal(name, lambda *_: stop.set())  # the current document is finished first
     agents = threading.Thread(target=run_agents, args=(settings.supabase_url, settings.supabase_service_role_key, stop))
     agents.start()
+    if settings.backup_root:
+        threading.Thread(target=run_backups, args=(settings.supabase_url, settings.supabase_service_role_key, stop)).start()
     log.info("Worker started")
     next_reminders = 0.0
     while not stop.is_set():
@@ -116,9 +147,10 @@ def main() -> None:
                 sb.schema("billing").rpc("run_reminders", {}).execute()
                 sb.schema("hr").rpc("run_accruals", {}).execute()
                 sb.schema("documents").rpc("run_signatures", {}).execute()
+                sb.schema("documents").rpc("run_retention", {}).execute()
             chosen = platform_settings.load(sb)
             busy = chosen["mail.enabled"] and (send_next_document(sb, chosen) or send_next_link(sb, chosen) or send_next(sb, chosen))
-            busy = seal_next(sb) or read_next(sb) or busy
+            busy = seal_next(sb) or delete_next(sb) or read_next(sb) or busy
         except Exception:  # database unreachable: the job will be taken again
             log.exception("Worker error")
             busy = False
