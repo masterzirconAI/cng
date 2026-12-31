@@ -147,3 +147,5 @@ label.link-button{color:#34569c;font-weight:700}.file-button{cursor:pointer;marg
 td.row-actions{display:table-cell}.row-actions .link-button+.link-button{margin-left:14px}
 .panel td .sub{font-size:12px}
 .exchange{font-size:14px;line-height:1.55}
+.qr{background:#fff;border:1px solid #dfe5ef;border-radius:10px;padding:8px;margin:12px 0}
+.auth-card .link-button{background:none;color:#3d5ea6;margin-top:12px;padding:4px 0}

@@ -93,6 +93,7 @@ def main() -> None:
             if time.monotonic() >= next_reminders:
                 next_reminders = time.monotonic() + REMINDERS
                 sb.schema("core").rpc("run_reminders", {}).execute()
+                sb.schema("workflow").rpc("run_reminders", {}).execute()
             chosen = platform_settings.load(sb)
             busy = chosen["mail.enabled"] and send_next(sb, chosen)
             busy = read_next(sb) or busy

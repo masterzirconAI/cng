@@ -49,6 +49,8 @@ const LAYERS = [
 ];
 
 const CHANGELOG = [
+  ["0.20.0", "Two-factor authentication, optional or required by the Pilot or by a company, and security headers."],
+  ["0.19.0", "Approval circuits for purchase orders, supplier invoices, expenses and leave."],
   ["0.18.0", "AI agents: providers, models and budgets for the Pilot; questions, proposals to approve and schedules for each person."],
   ["0.17.0", "Settings of the platform and of each company, packages and licences. Documents shared with colleagues and guests, comments and approvals."],
   ["0.16.0", "Payroll preparation: elements of the month, approval, CSV export and payslips."],
