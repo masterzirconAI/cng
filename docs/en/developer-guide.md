@@ -10,7 +10,7 @@ The commands to start the project are in the [main README](../../README.md).
    - `grant execute` to `service_role` only.
 2. **API** in `backend/app/modules/`. Declare the rights with `require("permission", feature="module")`. The contract and the « About API » page show them automatically.
 3. **Tests** in `backend/tests/integration/`: the normal case, a refused right, another tenant.
-4. **Screen** in `frontend/src/`.
+4. **Screen** in `frontend/src/`, shown by `pages/Workspace.tsx`. Its place in the menu and the rights to see it are in `shell/navigation.ts`.
 5. **Documentation**: the functional checklist, and the changelog of the API in `AboutApi.tsx`.
 
 ## Conventions

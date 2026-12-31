@@ -1,7 +1,7 @@
 import type { Session as AuthSession } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { api, message, type Me } from "./lib/api";
-import { link } from "./lib/link";
+import { usePlace } from "./lib/link";
 import { mustSetPassword, supabase } from "./lib/supabase";
 import { AboutApi } from "./pages/AboutApi";
 import { Account } from "./pages/Account";
@@ -10,8 +10,9 @@ import { Platform } from "./pages/Platform";
 import { Shared } from "./pages/Shared";
 import { Sign } from "./pages/Sign";
 import { Workspace } from "./pages/Workspace";
+import { ACCOUNT, Frame, type Console } from "./shell/Frame";
 
-const PLATFORM = "platform", ACCOUNT = "account";
+const PLATFORM = "platform";
 
 export default function App() {
   if (window.location.pathname === "/shared") return <Shared />;
@@ -55,7 +56,8 @@ function Session() {
 function Shell() {
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState("");
-  const [chosen, setChosen] = useState(link.company);
+  const { place, visit, go } = usePlace();
+  const chosen = place.company;
 
   const reload = () => { api<Me>("/api/v1/me").then(setMe).catch((e) => setError(message(e))); };
   useEffect(reload, []);
@@ -71,33 +73,19 @@ function Shell() {
 
   const blocked = current === PLATFORM ? !!me?.operator_needs_two_factor : !!membership?.needs_two_factor;
 
+  const shared: Console = { spaces, space: current ?? "", email: me?.user.email ?? null, go };
+  const here = lost || !chosen ? { ...place, tab: "", open: null } : place;
+
+  if (me && !blocked && !lost && current === PLATFORM) return <Platform console={shared} place={here} visit={visit} />;
+  if (me && !blocked && !lost && membership) return <Workspace key={membership.tenant.id} console={shared} place={here} visit={visit} membership={membership} access={membership.access!} userId={me.user.id} onAccessChange={reload} />;
   return (
-    <main className="shell">
-      <aside className="sidebar">
-        <div className="brand"><span className="brand-mark">C</span><b>CNG</b></div>
-        <p className="nav-caption">ESPACES</p>
-        <nav>
-          {spaces.map((s) => (
-            <button key={s.id} className={s.id === current ? "nav active" : "nav"} aria-current={s.id === current ? "page" : undefined} onClick={() => setChosen(s.id)}>{s.name}</button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <span>{me?.user.email}</span>
-          <button className={current === ACCOUNT ? "nav active" : "nav"} onClick={() => setChosen(ACCOUNT)}>Mon compte</button>
-          <a className="nav" href="/about-api">About API</a>
-          <button className="nav" onClick={() => supabase!.auth.signOut()}>Se déconnecter</button>
-        </div>
-      </aside>
-      <section className="content">
-        {error && <div className="error banner" role="alert">{error}</div>}
-        {lost && <div className="notice banner">Ce lien concerne une entreprise à laquelle ce compte n'a pas accès.</div>}
-        {!me && !error && <p>Chargement…</p>}
-        {me && !spaces.length && current !== ACCOUNT && <p>Aucune entreprise active n'est associée à ce compte. Contactez votre administrateur.</p>}
-        {current === ACCOUNT && me && <Account email={me.user.email} onChange={reload} />}
-        {blocked && <section className="panel"><h1>Double authentification obligatoire</h1><p>{membership ? `${membership.tenant.legal_name} demande` : "CNG demande"} un code en plus du mot de passe. L'activation prend une minute, avec votre téléphone.</p><div className="actions"><button className="primary" onClick={() => setChosen(ACCOUNT)}>L'activer dans Mon compte</button></div></section>}
-        {current === PLATFORM && me && !blocked && <Platform />}
-        {membership && !blocked && <Workspace key={membership.tenant.id} membership={membership} access={membership.access!} userId={me!.user.id} onAccessChange={reload} />}
-      </section>
-    </main>
+    <Frame console={shared} page={current === ACCOUNT ? ACCOUNT : ""}>
+      {error && <div className="error banner" role="alert">{error}</div>}
+      {lost && <div className="notice banner">Ce lien concerne une entreprise à laquelle ce compte n'a pas accès.{spaces.length > 0 && <> Choisissez un espace dans le menu.</>}</div>}
+      {!me && !error && <p>Chargement…</p>}
+      {me && !spaces.length && current !== ACCOUNT && <p>Aucune entreprise active n'est associée à ce compte. Contactez votre administrateur.</p>}
+      {current === ACCOUNT && me && <Account email={me.user.email} onChange={reload} />}
+      {blocked && !lost && <section className="panel"><h1>Double authentification obligatoire</h1><p>{membership ? `${membership.tenant.legal_name} demande` : "CNG demande"} un code en plus du mot de passe. L'activation prend une minute, avec votre téléphone.</p><div className="actions"><button className="primary" onClick={() => go(ACCOUNT)}>L'activer dans Mon compte</button></div></section>}
+    </Frame>
   );
 }

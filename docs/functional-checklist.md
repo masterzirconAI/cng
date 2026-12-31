@@ -68,6 +68,18 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Limite de requêtes par minute | Réglable, par compte et par clé, dans chaque programme d'API | Compteur commun à plusieurs programmes, limite par offre | API : réussi | PARTIALLY_IMPLEMENTED |
 | Passerelle : délais, adresses IP, répartition de charge | | Tout, dépend de l'hébergement | Aucun | BLOCKED_BY_DEPENDENCY |
 
+## Console
+
+- Fichiers : `frontend/src/shell/` (menu et droits d'affichage dans `navigation.ts`, cadre, recherche, accueil), `frontend/src/lib/link.ts`
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Menu par métier, selon les droits et l'offre | Six rubriques, toutes les pages à deux niveaux | | Navigateur, administrateur et salarié : réussi | VERIFIED_OPERATIONAL |
+| Accueil | Chiffres de l'année, notifications non lues, accès rapides, graphique | Choix des accès rapides | Navigateur : réussi | VERIFIED_OPERATIONAL |
+| Recherche d'une page | Par nom ou mot proche, Ctrl K | Recherche dans les données (clients, factures) | Navigateur : réussi | PARTIALLY_IMPLEMENTED |
+| Adresse par page | Retour, rechargement et liens des e-mails | Vues internes d'une page | Navigateur : réussi | VERIFIED_OPERATIONAL |
+| Téléphone | Menu coulissant et barre du bas, 36 pages sans débordement | | Navigateur à 390 pixels : réussi | VERIFIED_OPERATIONAL |
+
 ## Entreprises et offres
 
 - Fichiers : `backend/app/modules/platform/`, `backend/app/tenants.py`, `frontend/src/pages/Platform.tsx`

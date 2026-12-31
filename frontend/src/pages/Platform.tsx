@@ -5,6 +5,9 @@ import { Alert, Field, useAction, useLoad } from "../lib/ui";
 import { SettingsForm } from "../lib/SettingsForm";
 import { Usage } from "../lib/Usage";
 import { api, message, type Tenant } from "../lib/api";
+import type { Place } from "../lib/link";
+import { Frame, type Console } from "../shell/Frame";
+import { PLATFORM_MENU } from "../shell/navigation";
 import { Packages, Seats } from "./Packages";
 
 type TenantRow = Tenant & { created_at: string; package_code: string | null };
@@ -13,21 +16,18 @@ type Package = { id: string; code: string; name: string; max_users: number | nul
 
 const emptyTenant = { legal_name: "", slug: "", package_code: "STARTER", country_code: "FR" };
 
-const TABS = { companies: "Entreprises", packages: "Offres", settings: "Réglages", agents: "Agents IA", activity: "Activité" };
-
-export function Platform() {
-  const [tab, setTab] = useState<keyof typeof TABS>("companies");
+export function Platform({ console, place, visit }: { console: Console; place: Place; visit: number }) {
+  const tab = PLATFORM_MENU[0].pages.some((p) => p.id === place.tab) ? place.tab : "companies";
   return (
-    <>
-      <nav className="tabs" aria-label="Administration">
-        {(Object.keys(TABS) as (keyof typeof TABS)[]).map((t) => <button key={t} className={t === tab ? "active" : ""} aria-current={t === tab ? "page" : undefined} onClick={() => setTab(t)}>{TABS[t]}</button>)}
-      </nav>
+    <Frame console={console} sections={PLATFORM_MENU} page={tab}>
+      <div key={visit}>
       {tab === "companies" && <Companies />}
       {tab === "packages" && <Packages />}
       {tab === "settings" && <><h1>Réglages</h1><p className="muted">Ce que CNG applique à toutes les entreprises.</p><SettingsForm path="/api/v1/settings" platform /><MailTest /><LostTelephone /></>}
       {tab === "agents" && <AgentsAdmin />}
       {tab === "activity" && <><h1>Activité</h1><Backups /><DocumentReading /><Usage path="/api/v1/api-usage" /></>}
-    </>
+      </div>
+    </Frame>
   );
 }
 
