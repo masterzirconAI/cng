@@ -156,3 +156,6 @@ td.row-actions{display:table-cell}.row-actions .link-button+.link-button{margin-
 .bars{margin:0 0 26px}.bars figcaption{font-weight:700;font-size:13px;margin-bottom:12px}.bar{display:grid;grid-template-columns:minmax(80px,200px) 1fr minmax(80px,auto);gap:12px;align-items:center;font-size:13px;padding:4px 0}.bar:hover{background:#f4f6fb}.bar .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar .value{text-align:right;font-variant-numeric:tabular-nums}.bar .track{position:relative;height:16px}.bar .track i{position:absolute;top:0;bottom:0;background:#405f9f;border-radius:0 4px 4px 0}.bar .track i.below{border-radius:4px 0 0 4px}
 .title-row .actions select{width:auto;margin:0;padding:9px 12px;border:1px solid #dfe5ef;border-radius:8px;background:#fff;font:inherit;font-size:13px}.builder .line{border:0;padding:0}
 @media(max-width:700px){.bar{grid-template-columns:1fr auto;gap:4px 12px;padding:6px 0}.bar .track{grid-row:2;grid-column:1/-1}}
+.reference{display:inline-block;min-width:18px;padding:0 5px;margin:0 2px;border-radius:9px;background:#e6edfb;color:#1d4ed8;font-size:11px;font-weight:700;line-height:18px;text-align:center;text-decoration:none;vertical-align:text-top}
+.passage{margin-top:8px;padding-left:10px;border-left:3px solid #e6edfb}.passage p{margin-top:2px}
+ol.talk li{scroll-margin-top:80px}ol.talk li:target{background:#f6f8fc}

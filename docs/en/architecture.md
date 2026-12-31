@@ -45,5 +45,5 @@ Each one has a folder in `backend/app/modules/`, a schema in the database and a 
 | `crm`, `projects` | `crm`, `projects` | Leads, opportunities, projects, tasks |
 | `documents` | `documents` | Files, versions, OCR, search, sharing, guests, approvals |
 | `workflow` | `workflow` | Approval circuits |
-| `ai` | `ai` | Providers, models, agents that consult each other, runs, budgets, embeddings (vectors are in `documents.chunks`, with pgvector) |
+| `ai` | `ai` | Providers, models, agents that consult each other, runs, budgets, embeddings, sources of the answers (`grounding.py`). Passages and vectors are in `documents.passages`, with pgvector: words and meaning are ranked apart, then merged. Vectors are compared one by one, without an approximate index: 50,000 passages of 1,024 numbers took about 0.8 s on a test machine |
 | `reports`, `notifications` | `reports`, `core` | Ready reports, reports built by users (views `reports.src_*`, listed in `reports.fields`), CSV export, notifications |

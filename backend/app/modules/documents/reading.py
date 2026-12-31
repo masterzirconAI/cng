@@ -20,6 +20,7 @@ from pypdf import PdfReader
 
 from ..billing.schemas import _siren
 from ..procurement.schemas import _iban
+from .passages import PAGE
 from .viewing import PDFIUM
 
 MAX_TEXT = 200_000  # what the search index can hold
@@ -57,7 +58,8 @@ def read(content: bytes, mime_type: str, languages: str = "fra+eng", max_pages: 
         reading = Reading(read_office(content, OFFICE[mime_type]), 1, 1, "text")
     else:
         reading = Reading(decode(content), 1, 1, "text")
-    reading.text = reading.text.replace("\x00", "").strip()[:MAX_TEXT]
+    text = reading.text.replace("\x00", "")
+    reading.text = text.strip(" \t\r\n")[:MAX_TEXT] if text.strip() else ""  # the pages keep their number, even after an empty one
     if found := electronic_invoice(content, mime_type):
         reading.document_type, reading.fields, reading.engine = *found, "xml"
         return reading
@@ -143,14 +145,47 @@ def read_office(content: bytes, parts: str) -> str:
             found = [i for i in archive.infolist() if re.fullmatch(parts, i.filename)]
             if sum(i.file_size for i in found) > MAX_UNZIPPED:
                 raise Unreadable("Le contenu de ce fichier est trop volumineux pour être lu.")
-            pages = [archive.read(i).decode("utf-8", "replace") for i in found]
+            # "slide10" comes after "slide2"
+            pages = {i.filename: archive.read(i).decode("utf-8", "replace") for i in sorted(found, key=lambda i: [int(n) for n in re.findall(r"\d+", i.filename)])}
     except (zipfile.BadZipFile, RuntimeError, NotImplementedError) as exc:  # damaged, encrypted or unknown compression
         raise Unreadable("Ce fichier est endommagé ou protégé.") from exc
     # Tags are removed rather than parsed: a hostile XML has nothing to exploit.
-    text = "\n".join(re.sub(r"<[^>]*>", "", re.sub(r"</(?:w:p|a:p|si|row)>", "\n", re.sub(r"</(?:w:tc|c)>|<w:tab/>", " ", page))) for page in pages)
+    if parts.startswith("xl/"):
+        return read_sheets(pages)
+    pages = [re.sub(r"<w:tr[ >].*?</w:tr>", _row, page, flags=re.S) for page in pages.values()]
+    texts = [plain_text(re.sub(r"</(?:w:p|a:p)>", "\n", re.sub(r"<w:tab/>", " ", page))) for page in pages]
+    return (PAGE if parts.startswith("ppt/") else "\n").join(re.sub(r"\n\s*\n+", "\n", text) for text in texts)
+
+
+def _row(found: re.Match) -> str:
+    """One row of a table on one line, so that a figure stays next to its label."""
+    cells = [" ".join(re.sub(r"<[^>]*>", "", re.sub(r"</w:p>", " ", cell)).split()) for cell in found[0].split("</w:tc>")[:-1]]
+    return " | ".join(c for c in cells if c) + "\n"
+
+
+def plain_text(xml: str) -> str:
+    text = re.sub(r"<[^>]*>", "", xml)
     for code, character in (("&lt;", "<"), ("&gt;", ">"), ("&quot;", '"'), ("&apos;", "'"), ("&amp;", "&")):
         text = text.replace(code, character)
-    return re.sub(r"\n\s*\n+", "\n", text)
+    return text
+
+
+def read_sheets(parts: dict[str, str]) -> str:
+    """One line for each row. Most words of a spreadsheet are in a list apart, and its cells only give their rank."""
+    strings = [plain_text("".join(re.findall(r"<t(?: [^>]*)?>(.*?)</t>", item, re.S))) for item in re.findall(r"<si(?: [^>]*)?>(.*?)</si>", parts.pop("xl/sharedStrings.xml", ""), re.S)]
+    lines = []
+    for sheet in parts.values():
+        for row in re.findall(r"<row(?: [^>]*)?>(.*?)</row>", sheet, re.S):
+            cells = []
+            for attributes, content in re.findall(r"<c((?: [^>]*?)?)(?:/>|>(.*?)</c>)", row, re.S):
+                value = plain_text("".join(re.findall(r"<(?:v|t)(?: [^>]*)?>(.*?)</(?:v|t)>", content, re.S))).strip()
+                if ' t="s"' in attributes:
+                    value = strings[int(value)] if value.isdigit() and int(value) < len(strings) else ""
+                cells.append(" ".join(value.split()))
+            if any(cells):
+                lines.append(" | ".join(c for c in cells if c))
+        lines.append("")
+    return "\n".join(lines)
 
 
 def read_pdf(content: bytes, languages: str, max_pages: int, timeout: int) -> Reading:
@@ -174,12 +209,12 @@ def read_pdf(content: bytes, languages: str, max_pages: int, timeout: int) -> Re
             if picture:
                 text, score = recognize(picture, languages, timeout)
                 scanned = True
+            texts.append(text)
             if text.strip():
-                texts.append(text)
                 scores.append((score, len(text)))
         total = sum(size for _, size in scores)
         confidence = sum(score * size for score, size in scores) / total if total else 0
-        return Reading("\n".join(texts).replace("\r\n", "\n"), round(confidence, 2), len(pdf), "tesseract" if scanned else "text")
+        return Reading(PAGE.join(t.replace("\f", " ") for t in texts).replace("\r\n", "\n"), round(confidence, 2), len(pdf), "tesseract" if scanned else "text")
     except pypdfium2.PdfiumError as exc:
         raise Unreadable("Une page de ce PDF est endommagée.") from exc
     finally:

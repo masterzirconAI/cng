@@ -3,7 +3,7 @@
 Reading happens at once. Writing is only proposed: `execute` runs once that person has approved.
 """
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
@@ -14,8 +14,9 @@ from supabase import Client
 from ...auth import CurrentUser
 from ...tenants import call
 from ..reports.router import REPORTS
-from .embeddings import available, search
-from .providers import ProviderError
+from ..documents.passages import cut
+from .embeddings import available, search, settings
+from .grounding import Grounds
 
 SENSITIVE_MODULES = ("HR", "PAYROLL")
 SENSITIVE_REPORTS = [code for code, report in REPORTS.items() if report[0].startswith("hr.")]
@@ -27,6 +28,7 @@ class Context:
     tenant_id: str
     user: CurrentUser
     confidential: bool = False  # the company and the provider both allow it
+    grounds: Grounds = field(default_factory=Grounds)  # the passages given to the agents of this request
 
 
 class ToolError(Exception):
@@ -42,11 +44,13 @@ class NoInput(Input):
 
 
 class Search(Input):
-    query: Annotated[str, Field(max_length=100, description="Des mots du titre ou du texte, ou ce que le document doit dire. Vide : les plus récents")]
+    query: Annotated[str, Field(max_length=500, description="La question ou les mots à trouver, avec les noms et numéros exacts. Vide : les documents les plus récents")]
+    document_id: Annotated[UUID | None, Field(description="Pour chercher dans ce seul document")] = None
 
 
-class DocumentId(Input):
+class Reading(Input):
     document_id: UUID
+    part: Annotated[int, Field(ge=1, le=1000, description="Un long document se lit en plusieurs parties")] = 1
 
 
 class ProjectId(Input):
@@ -71,25 +75,47 @@ class NewComment(Input):
     body: Annotated[str, Field(min_length=1, max_length=2000)]
 
 
+PART = 24_000  # characters of a document given at once
+
+
 def search_documents(c: Context, given: Search):
-    rows = call(c.sb, "documents", "list", c.tenant_id, c.user, entity=None, module=None, search=given.query.strip(), archived=False, to_review=False, offset=0, limit=30)
+    query, found = given.query.strip(), []
+    if query:
+        chosen, model = settings(c.sb), available(c.sb, c.tenant_id, c.user)
+        if model and c.confidential and not model["confidential"]:  # the question itself may repeat something confidential
+            model = None
+        rows, _ = search(c.sb, c.tenant_id, c.user, query, model, c.confidential, chosen["agent_passages"], chosen["agent_passages"] if given.document_id else chosen["per_document"], given.document_id)
+        found = [quoted(c, r["id"], r["title"], r["page"], r["heading"], r["passage"]) for r in rows]
+    if given.document_id:
+        return {"passages": found}
+    rows = call(c.sb, "documents", "list", c.tenant_id, c.user, entity=None, module=None, search=query, archived=False, to_review=False, offset=0, limit=30)
     rows = [r for r in rows if c.confidential or (r["classification"] == "internal" and r["module"] not in SENSITIVE_MODULES)]
-    found = [{k: r[k] for k in ("id", "title", "file_name", "module", "updated_at")} for r in rows[:15]]
-    model = given.query.strip() and available(c.sb, c.tenant_id, c.user)
-    if not model or (c.confidential and not model["confidential"]):  # the question itself may repeat something confidential
-        return found
-    try:
-        close = search(c.sb, c.tenant_id, c.user, model, given.query, c.confidential, 8)
-    except ProviderError:
-        return found
-    passages = {r["id"]: r["passage"] for r in close}
-    found = [r | ({"passage": passages[r["id"]]} if r["id"] in passages else {}) for r in found]
-    known = {r["id"] for r in found}
-    return found + [{k: r[k] for k in ("id", "title", "file_name", "module", "updated_at", "passage")} for r in close if r["id"] not in known]
+    known = {p["document_id"] for p in found}
+    return {"passages": found, "other_documents": [{k: r[k] for k in ("id", "title", "file_name", "module", "updated_at")} for r in rows if r["id"] not in known][:15]}
 
 
-def read_document(c: Context, given: DocumentId):
-    return call(c.sb, "ai", "read_document", c.tenant_id, c.user, id=str(given.document_id), confidential=c.confidential)
+def quoted(c: Context, document_id: str, title: str, page: int | None, heading: str, passage: str) -> dict:
+    """A passage with the number the agent must cite."""
+    given = {"source": c.grounds.cite(document_id, title, page, heading, passage), "document_id": document_id, "title": title, "page": page, "heading": heading, "text": passage}
+    return {k: v for k, v in given.items() if v not in (None, "")}
+
+
+def read_document(c: Context, given: Reading):
+    found = call(c.sb, "ai", "read_document", c.tenant_id, c.user, id=str(given.document_id), confidential=c.confidential)
+    parts, size = [[]], 0
+    for p in cut(found["text"], overlap=0):
+        if size + len(p.body) > PART:
+            parts.append([])
+            size = 0
+        parts[-1].append(p)
+        size += len(p.body)
+    if given.part > len(parts):
+        raise ToolError(f"Ce document n'a que {len(parts)} partie(s).")
+    passages = [quoted(c, found["id"], found["title"], p.page, p.heading, p.body) for p in parts[given.part - 1]]
+    for p in passages:
+        del p["document_id"], p["title"]
+    note = {"warning": "La fin de ce fichier n'a pas été lue par CNG : dis-le si la réponse peut s'y trouver."} if found["partial"] else {}
+    return {"id": found["id"], "title": found["title"], "part": given.part, "parts": len(parts), "passages": passages} | note
 
 
 def run_report(c: Context, given: ReportQuery):
@@ -140,8 +166,8 @@ class Tool:
 
 
 TOOLS = {
-    "search_documents": Tool("Chercher des documents", "Cherche les documents que la personne peut lire.", Search, search_documents),
-    "read_document": Tool("Lire un document", "Donne le texte d'un document trouvé avec search_documents.", DocumentId, read_document),
+    "search_documents": Tool("Chercher des documents", "Cherche les passages qui répondent, dans les documents que la personne peut lire. Reformule et cherche encore si rien ne convient.", Search, search_documents),
+    "read_document": Tool("Lire un document", "Donne le texte d'un document trouvé avec search_documents, partie par partie.", Reading, read_document),
     "run_report": Tool("Lire les rapports", "Donne un rapport chiffré sur une période de trois ans au maximum.", ReportQuery, run_report),
     "list_projects": Tool("Lister les projets", "Liste les projets que la personne peut voir, avec leur avancement.", NoInput, list_projects),
     "get_project": Tool("Lire un projet", "Donne les tâches, les jalons et l'équipe d'un projet.", ProjectId, get_project),

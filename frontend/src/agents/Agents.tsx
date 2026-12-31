@@ -10,7 +10,9 @@ type Overview = {
   runs: { id: string; agent: string; status: Status; question: string; created_at: string; scheduled: boolean; pending: number }[]; schedules: Schedule[];
   usage: { budget: number; paid_allowed: boolean; people: { name: string | null; runs: number; tokens: number; cost: number }[] } | null;
 };
+type Source = { n: number; readable: boolean; document_id?: string; title?: string; page?: number | null; heading?: string; passage?: string };
 type Run = {
+  sources: Source[]; doubts: { uncited?: boolean; figures?: string[] };
   id: string; agent_id: string; agent: string; status: Status; question: string; answer: string | null; error: string | null; model: string | null; provider: string | null;
   history: { question: string; answer: string }[]; steps: { kind: string; agent: string | null; name: string; ok: boolean; cost: number }[];
   proposals: { id: string; summary: string; status: keyof typeof PROPOSALS; message: string | null }[];
@@ -22,7 +24,7 @@ const Badge = ({ status }: { status: Status }) => <span className={`status ${STA
 
 export function Agents({ base, target }: { base: string; target: string | null }) {
   const [open, setOpen] = useState(target);
-  return open ? <Exchange key={open} path={`${base}/ai`} id={open} onOpen={setOpen} /> : <Home path={`${base}/ai`} onOpen={setOpen} />;
+  return open ? <Exchange key={open} path={`${base}/ai`} company={base.split("/").pop()!} id={open} onOpen={setOpen} /> : <Home path={`${base}/ai`} onOpen={setOpen} />;
 }
 
 function Home({ path, onOpen }: { path: string; onOpen: (id: string) => void }) {
@@ -114,7 +116,29 @@ function Schedules({ path, data, onChange }: { path: string; data: Overview; onC
   );
 }
 
-function Exchange({ path, id, onOpen }: { path: string; id: string; onOpen: (id: string | null) => void }) {
+/** The answer, where each number leads to its passage. */
+function Answer({ text, sources }: { text: string; sources: Source[] }) {
+  return <p className="text">{text.split(/(\[\d+\])/).map((part, i) => {
+    const n = Number(part.slice(1, -1));
+    return i % 2 && sources.some((s) => s.n === n) ? <a key={i} className="reference" href={`#source-${n}`} aria-label={`Source ${n}`}>{n}</a> : part;
+  })}</p>;
+}
+
+function Sources({ sources, company }: { sources: Source[]; company: string }) {
+  return (
+    <section className="panel" aria-label="Sources">
+      <h2>Sources</h2>
+      <ol className="talk">{sources.map((s) => <li key={s.n} id={`source-${s.n}`}>
+        <header><span className="reference">{s.n}</span>{s.readable
+          ? <><a href={`/?company=${company}&tab=documents&open=${s.document_id}`} target="_blank" rel="noreferrer">{s.title}</a> <span>{[s.page && `page ${s.page}`, !s.passage?.startsWith(s.heading ?? "") && s.heading].filter(Boolean).join(", ")}</span></>
+          : <span>Document supprimé, ou que vous ne pouvez plus lire.</span>}</header>
+        {s.passage && <p>{s.passage}</p>}
+      </li>)}</ol>
+    </section>
+  );
+}
+
+function Exchange({ path, company, id, onOpen }: { path: string; company: string; id: string; onOpen: (id: string | null) => void }) {
   const { data, error, reload } = useLoad<Run>(`${path}/runs/${id}`);
   const [question, setQuestion] = useState("");
   const { busy, error: actionError, run } = useAction();
@@ -141,11 +165,14 @@ function Exchange({ path, id, onOpen }: { path: string; id: string; onOpen: (id:
           </div>
         </div>
         <section className="panel exchange" aria-label="Échange" aria-live="polite">
-          {[...data.history, { question: data.question, answer: data.answer }].map((x, i) => <div key={i}><p className="question text">{x.question}</p>{x.answer && <p className="text">{x.answer}</p>}</div>)}
+          {[...data.history, { question: data.question, answer: data.answer }].map((x, i) => <div key={i}><p className="question text">{x.question}</p>{x.answer && <Answer text={x.answer} sources={i === data.history.length ? data.sources : []} />}</div>)}
           {waiting && <p className="muted">L'agent prépare sa réponse…</p>}
           {data.error && <Alert>{data.error}</Alert>}
+          {data.doubts.uncited && <p className="notice banner">L'agent a lu des documents mais ne cite aucun passage : vérifiez cette réponse avant de vous y fier.</p>}
+          {!!data.doubts.figures?.length && <p className="notice banner">À vérifier : {data.doubts.figures.join(" ; ")}. {data.doubts.figures.length > 1 ? "Ces nombres ne figurent" : "Ce nombre ne figure"} pas dans les données lues par l'agent. Il peut s'agir d'un calcul ou d'une erreur.</p>}
           {data.model && <p className="muted">Réponse de {data.model} ({data.provider}){tools > 0 && `, ${tools} recherche${tools > 1 ? "s" : ""}`}{others.length > 0 && `, après avoir consulté ${others.join(", ")}`}{cost > 0 && `, ${euros(cost)}`}. Une IA peut se tromper : vérifiez ce qui compte.</p>}
         </section>
+        {!!data.sources.length && <Sources sources={data.sources} company={company} />}
         {!!data.proposals.length && <section className="panel" aria-label="Propositions">
           <h2>Propositions</h2>
           <ul className="talk">{data.proposals.map((p) => <li key={p.id}>

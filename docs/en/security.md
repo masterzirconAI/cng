@@ -31,7 +31,9 @@
 
 - Off by default. It needs the Pilot, the tenant and a licence for the person.
 - An agent has the rights of the person who asks. It cannot write: it proposes, and the person approves.
-- Search by meaning sends the text of documents to the provider of the embedding model. The tenant turns it on separately, and its vectors are erased when it turns it off.
+- Documents are cut into passages and searched by words on the server: nothing is sent out. Search by meaning also sends the passages and the questions to the provider of the embedding model. The tenant turns it on separately, and its vectors are erased when it turns it off.
+- A search first keeps the documents the person can read, then ranks their passages. Confidential, HR and payroll documents stay out of what agents read and what is sent to a provider, unless both the tenant and the operator allow it. A text whose reading was refused by a person is never used.
+- An answer keeps the passages it quotes. They are shown only while the person can still read the document, and erased with the exchange or with the document. References to passages the agent never received are removed.
 - Confidential data goes only to a provider approved for it by both the tenant and the Pilot.
 
 ## Secrets

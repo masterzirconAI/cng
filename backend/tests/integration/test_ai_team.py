@@ -1,6 +1,7 @@
 """Agents that consult others, and the search by meaning."""
 import json
 
+import httpx
 import pytest
 
 from app.modules.ai import embeddings
@@ -23,13 +24,16 @@ def numbers(text):
 def meaning(ai, monkeypatch):  # noqa: F811
     """The local server also answers /embeddings."""
     execute("update ai.models set is_active = false where true")
-    execute("delete from documents.meaning_index where true")
+    execute("delete from documents.passage_index where true")
     execute("delete from core.setting_values where key = 'ai.meaning_search'")
     seen, state = [], {"status": 200}
 
+    real = httpx.Client()
+
     def post(url, headers, json, timeout):
+        if not url.endswith("/embeddings"):
+            return real.post(url, headers=headers, json=json, timeout=timeout)
         seen.append(json["input"])
-        import httpx
         if state["status"] != 200:
             return httpx.Response(state["status"])
         rows = [{"index": i, "embedding": numbers(t)} for i, t in enumerate(json["input"])]
@@ -53,16 +57,8 @@ def index(ai):  # noqa: F811
 
 
 def find(ai, query, api=None, status=200):  # noqa: F811
-    found = (api or ai.admin)("POST", "/documents/meaning", {"query": query}, status)
+    found = (api or ai.admin)("POST", "/documents/passages", {"query": query}, status)
     return [d["title"] for d in found["items"]] if status == 200 else found
-
-
-def test_passages_keep_the_text_and_end_well():
-    text = "\n\n".join(f"Article {i}. " + "Le locataire entretient le local. " * 12 for i in range(20))
-    passages = embeddings.cut(text)
-    assert all(len(p) <= embeddings.SIZE for p in passages) and len(passages) > 5
-    assert all(f"Article {i}." in " ".join(passages) for i in range(20)) and all(p[-1] in ".l" for p in passages)
-    assert embeddings.cut("") == [] and embeddings.cut("mot") == ["mot"] and "".join(embeddings.cut("a" * 3000)) == "a" * 3000
 
 
 def test_documents_are_found_by_their_meaning(meaning):
@@ -74,7 +70,7 @@ def test_documents_are_found_by_their_meaning(meaning):
     assert ai.admin("GET", "/documents/modules")["meaning"] is False
     index(ai)
     assert ai.seen == []  # the company did not ask for it: nothing leaves
-    assert "pas" in find(ai, "loyer", status=422)["detail"]
+    assert find(ai, "le vélo") == ["Catalogue"] and ai.admin("POST", "/documents/passages", {"query": "loyer"}, 200) == {"items": [], "meaning": False}  # by words, on this server
     ai.admin("PUT", "/settings/ai.meaning_search", {"value": True}, 204)
     index(ai)
     assert ai.seen == []  # a paid model without a budget
@@ -90,9 +86,12 @@ def test_documents_are_found_by_their_meaning(meaning):
     assert "Contrat Dupont" not in find(ai, "loyer", api=ai.ana) and "Contrat Dupont" in find(ai, "loyer")
     # A new text is read again, and everything goes when the company stops.
     execute("update documents.records set ocr_text = 'Un pneu' where id = %s", secret)
-    assert execute("select count(*) from documents.meaning_index where document_id = %s", secret) == 0
+    assert execute("select count(*) from documents.passage_index where document_id = %s", secret) == 0
     ai.admin("PUT", "/settings/ai.meaning_search", {"value": False}, 204)
-    assert execute("select count(*) from documents.chunks c join documents.records d on d.id = c.document_id where d.tenant_id = %s", ai.tenant) == 0
+    assert execute("select count(*) from documents.passages where tenant_id = %s and embedding is not null", ai.tenant) == 0
+    before = len(ai.seen)
+    index(ai)
+    assert find(ai, "réparations du local") == ["Contrat Dupont"] and len(ai.seen) == before
 
 
 def test_a_provider_that_fails_is_asked_again_later(meaning):
@@ -102,12 +101,14 @@ def test_a_provider_that_fails_is_asked_again_later(meaning):
     ai.admin("PUT", "/settings/ai.meaning_search", {"value": True}, 204)
     ai.state["status"] = 500
     index(ai)
-    assert len(ai.seen) == 1 and execute("select status from documents.meaning_index where tenant_id = %s", ai.tenant) == "failed"
-    find(ai, "loyer", status=502)
+    assert len(ai.seen) == 1 and execute("select status from documents.passage_index where tenant_id = %s", ai.tenant) == "failed"
+    assert find(ai, "loyer") == ["Bail"]  # the words are still searched
+    state = ai.admin("GET", "/documents/search-quality")
+    assert (state["ready"], state["with_meaning"], state["failed"]) == (1, 0, 1) and state["error"]
     ai.state["status"] = 200
-    execute("update documents.meaning_index set next_at = now() where true")
+    execute("update documents.passage_index set next_at = now() where true")
     index(ai)
-    assert find(ai, "loyer") == ["Bail"]
+    assert ai.admin("GET", "/documents/search-quality")["with_meaning"] == 1 and find(ai, "propriétaire") == ["Bail"]
 
 
 def test_an_agent_finds_a_passage_by_its_meaning(meaning):
@@ -118,15 +119,6 @@ def test_an_agent_finds_a_passage_by_its_meaning(meaning):
     ai.model(provider)
     ai.admin("PUT", "/settings/ai.meaning_search", {"value": True}, 204)
     index(ai)
-    import httpx
-    from app.modules.ai import providers
-    real = httpx.Client()
-    embedded = embeddings.httpx.post
-
-    def route(url, **kw):
-        return embedded(url, **kw) if url.endswith("/embeddings") else real.post(url, **kw)
-    embeddings.httpx.post = route  # the chat goes to the local server, as in the other tests
-    assert providers.httpx.post is route
     run = ai.ask(ai.agent("search_documents"), [("search_documents", {"query": "qui paie le loyer ?"})], "Le propriétaire.")
     assert run["answer"] == "Le propriétaire." and "grosses réparations" in ai.body()["messages"][-1]["content"]
 
