@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, message } from "./api";
 import { statusLabel, type DocumentRow } from "../billing/types";
 
@@ -17,6 +17,15 @@ export function useLoad<T>(path: string, body?: unknown) {
     return () => { current = false; clearTimeout(timer); };
   }, [path, sent, version]);
   return { data, error, reload: () => setVersion((v) => v + 1) };
+}
+
+/** Shows, once its list has arrived, the item that a link or a search asked for. */
+export function useTarget<T extends { id: string }>(target: string | null | undefined, items: T[] | undefined, show: (item: T) => void) {
+  const done = useRef(false);
+  useEffect(() => {
+    const found = done.current || !target ? undefined : items?.find((i) => i.id === target);
+    if (found) { done.current = true; show(found); }
+  }); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** Runs one action at a time and keeps its error. */

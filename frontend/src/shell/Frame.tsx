@@ -8,12 +8,12 @@ import { Search } from "./Search";
 export const ACCOUNT = "account";
 export type Space = { id: string; name: string };
 /** What every screen of the console shares. */
-export type Console = { spaces: Space[]; space: string; email: string | null; go: (space: string, tab?: string, open?: string | null) => void };
+export type Console = { spaces: Space[]; space: string; email: string | null; name: string | null; go: (space: string, tab?: string, open?: string | null) => void };
 
-type Props = { console: Console; sections?: Section[]; page?: string; unread?: number; company?: boolean; children: ReactNode };
+type Props = { console: Console; sections?: Section[]; page?: string; unread?: number; company?: string; children: ReactNode };
 
-/** The menu, the top bar and, on a phone, the bottom bar around a page. `company`: with a home page and notifications. */
-export function Frame({ console: { spaces, space, email, go }, sections = [], page = "", unread = 0, company, children }: Props) {
+/** The menu, the top bar and, on a phone, the bottom bar around a page. `company`: the path of its API, for a home page, notifications and the search in its data. */
+export function Frame({ console: { spaces, space, email, name: person, go }, sections = [], page = "", unread = 0, company, children }: Props) {
   const [drawer, setDrawer] = useState(false);
   const [searching, setSearching] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -70,7 +70,7 @@ export function Frame({ console: { spaces, space, email, go }, sections = [], pa
         </nav>
         <div className="sidebar-bottom">
           <button className={page === ACCOUNT ? "nav active" : "nav"} aria-current={page === ACCOUNT ? "page" : undefined} onClick={() => { setDrawer(false); go(ACCOUNT); }}>
-            <span className="avatar" aria-hidden="true">{email?.[0]?.toUpperCase() ?? "?"}</span><span className="who">Mon compte<small>{email}</small></span></button>
+            <span className="avatar" aria-hidden="true">{(person || email)?.[0]?.toUpperCase() ?? "?"}</span><span className="who">{person || "Mon compte"}<small>{email}</small></span></button>
           <a className="icon-button" href="/about-api" aria-label="Documentation de l'API" title="Documentation de l'API"><Icon name="code" /></a>
           <button className="icon-button" aria-label="Se déconnecter" title="Se déconnecter" onClick={() => { forgetPlace(); supabase!.auth.signOut(); }}><Icon name="out" /></button>
         </div>
@@ -79,7 +79,7 @@ export function Frame({ console: { spaces, space, email, go }, sections = [], pa
       <div className="main" inert={drawer}>
         <header className="topbar">
           <p className="crumbs">{[name, section?.name, title].filter((part, i, all) => part && part !== all[i - 1]).map((part) => <span key={part}>{part}</span>)}</p>
-          <button className="search-button" onClick={() => setSearching(true)}><Icon name="search" /><span>Rechercher une page</span><kbd>Ctrl K</kbd></button>
+          <button className="search-button" onClick={() => setSearching(true)}><Icon name="search" /><span>Rechercher</span><kbd>Ctrl K</kbd></button>
           {company && <button className="icon-button" aria-label={unread ? `Notifications, ${unread} non lues` : "Notifications"} onClick={() => open(INBOX)}><Icon name="bell" />{unread > 0 && <i className="dot" />}</button>}
         </header>
         <main className="content" id="page" tabIndex={-1}>{children}</main>
@@ -91,7 +91,7 @@ export function Frame({ console: { spaces, space, email, go }, sections = [], pa
         {company && <button className={page === INBOX ? "active" : ""} aria-current={page === INBOX ? "page" : undefined} onClick={() => open(INBOX)}><Icon name="bell" />Notifications{badge}</button>}
         <button ref={menuButton} aria-expanded={drawer} onClick={() => setDrawer(true)}><Icon name="menu" />Menu</button>
       </nav>
-      {searching && <Search sections={sections} spaces={spaces.filter((s) => s.id !== space)} onClose={() => setSearching(false)} onPage={open} onSpace={(id) => { setDrawer(false); go(id); }} />}
+      {searching && <Search sections={sections} spaces={spaces.filter((s) => s.id !== space)} onClose={() => setSearching(false)} company={company} onPage={open} onFound={(tab, id) => go(space, tab, id)} onSpace={(id) => { setDrawer(false); go(id); }} />}
     </div>
   );
 }

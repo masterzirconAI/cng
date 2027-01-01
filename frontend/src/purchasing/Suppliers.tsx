@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../lib/api";
-import { Alert, Field, useAction, useLoad } from "../lib/ui";
+import { Alert, Field, useAction, useLoad, useTarget } from "../lib/ui";
 import type { Supplier } from "./types";
 
 type Form = Omit<Supplier, "id">;
@@ -8,12 +8,13 @@ const empty: Form = {
   code: "", name: "", email: "", phone: "", siren: "", vat_number: "", iban: "", address: "", postal_code: "", city: "", country_code: "FR", payment_terms_days: 30, vat_on_payment: false, is_active: true,
 };
 
-export function Suppliers({ base, canWrite }: { base: string; canWrite: boolean }) {
+export function Suppliers({ base, canWrite, target, onImport }: { base: string; canWrite: boolean; target?: string | null; onImport?: () => void }) {
   const { data, error, reload } = useLoad<{ items: Supplier[] }>(`${base}/suppliers`);
   const [editing, setEditing] = useState<{ id?: string; form: Form } | null>(null);
   const [search, setSearch] = useState("");
   const [inactive, setInactive] = useState(false);
   const { busy, error: saveError, run } = useAction();
+  useTarget(target, data?.items, (s) => { setSearch(s.name); setInactive(!s.is_active); });
 
   if (editing) {
     const { id, form } = editing;
@@ -43,7 +44,7 @@ export function Suppliers({ base, canWrite }: { base: string; canWrite: boolean 
   const rows = data?.items.filter((s) => s.is_active !== inactive && `${s.code} ${s.name} ${s.city} ${s.siren}`.toLowerCase().includes(search.toLowerCase())) ?? [];
   return (
     <>
-      <div className="title-row"><h1>Fournisseurs</h1>{canWrite && <button className="primary" onClick={() => setEditing({ form: empty })}>Nouveau fournisseur</button>}</div>
+      <div className="title-row"><h1>Fournisseurs</h1>{canWrite && <div className="actions">{onImport && <button className="secondary" onClick={onImport}>Importer</button>}<button className="primary" onClick={() => setEditing({ form: empty })}>Nouveau fournisseur</button></div>}</div>
       <Alert>{error}</Alert>
       <section className="panel">
         <div className="filters">

@@ -10,6 +10,8 @@ pypdfium2==5.16.1
 pyHanko==0.38.3
 pillow==13.0.0
 PyYAML==6.0.5
+openpyxl==3.1.5
+defusedxml==0.7.1
 python-multipart==0.0.37
 anthropic==2.25.0
 boto3==1.45.11

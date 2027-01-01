@@ -53,34 +53,19 @@ def _list(db, table: Catalog, tenant_id: UUID):
     return {"items": db.schema("billing").table(table).select("*").eq("tenant_id", str(tenant_id)).order("name").execute().data}
 
 
-def _create(sb, table: Catalog, tenant_id: UUID, payload):
-    row = payload.model_dump(mode="json") | {"tenant_id": str(tenant_id)}
-    return sb.schema("billing").table(table).insert(row).execute().data[0]
-
-
-def _update(sb, table: Catalog, tenant_id: UUID, item_id: UUID, payload):
-    rows = (
-        sb.schema("billing").table(table).update(payload.model_dump(mode="json") | {"updated_at": "now"})
-        .eq("tenant_id", str(tenant_id)).eq("id", str(item_id)).execute().data
-    )
-    if not rows:
-        raise HTTPException(404, "Élément introuvable.")
-    return rows[0]
-
-
 @router.get("/customers", dependencies=[Reader])
 def list_customers(tenant_id: UUID, db: UserDb):
     return _list(db, "customers", tenant_id)
 
 
 @router.post("/customers", status_code=201)
-def create_customer(tenant_id: UUID, payload: Customer, _: Writer, sb: Supabase):
-    return _create(sb, "customers", tenant_id, payload)
+def create_customer(tenant_id: UUID, payload: Customer, access: Writer, sb: Supabase):
+    return call(sb, "save_customer", tenant_id, access, id=None, data=payload.model_dump(mode="json"))
 
 
 @router.put("/customers/{item_id}")
-def update_customer(tenant_id: UUID, item_id: UUID, payload: Customer, _: Writer, sb: Supabase):
-    return _update(sb, "customers", tenant_id, item_id, payload)
+def update_customer(tenant_id: UUID, item_id: UUID, payload: Customer, access: Writer, sb: Supabase):
+    return call(sb, "save_customer", tenant_id, access, id=str(item_id), data=payload.model_dump(mode="json"))
 
 
 @router.get("/products", dependencies=[Reader])
@@ -89,13 +74,13 @@ def list_products(tenant_id: UUID, db: UserDb):
 
 
 @router.post("/products", status_code=201)
-def create_product(tenant_id: UUID, payload: Product, _: Writer, sb: Supabase):
-    return _create(sb, "products", tenant_id, payload)
+def create_product(tenant_id: UUID, payload: Product, access: Writer, sb: Supabase):
+    return call(sb, "save_product", tenant_id, access, id=None, data=payload.model_dump(mode="json"))
 
 
 @router.put("/products/{item_id}")
-def update_product(tenant_id: UUID, item_id: UUID, payload: Product, _: Writer, sb: Supabase):
-    return _update(sb, "products", tenant_id, item_id, payload)
+def update_product(tenant_id: UUID, item_id: UUID, payload: Product, access: Writer, sb: Supabase):
+    return call(sb, "save_product", tenant_id, access, id=str(item_id), data=payload.model_dump(mode="json"))
 
 
 # Quotes, invoices and credit notes

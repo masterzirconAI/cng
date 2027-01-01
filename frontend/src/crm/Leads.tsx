@@ -1,29 +1,31 @@
 import { useState } from "react";
 import { decimal } from "../billing/types";
 import { api, type EntityAccess } from "../lib/api";
-import { Alert, Field, useAction, useLoad } from "../lib/ui";
+import { Alert, Field, useAction, useLoad, useTarget } from "../lib/ui";
 import { ActivityForm, newActivity } from "./Activities";
 import { LEAD_STATUSES, type Choices, type Lead } from "./types";
 
 type Form = Omit<Lead, "id" | "owner" | "customer_id" | "created_at" | "owner_user_id"> & { id?: string; owner_user_id: string };
 
-export function Leads({ base, writable, userId }: { base: string; writable: EntityAccess[]; userId: string }) {
+export function Leads({ base, writable, userId, target, onImport }: { base: string; writable: EntityAccess[]; userId: string; target?: string | null; onImport?: () => void }) {
   const { data, error, reload } = useLoad<{ items: Lead[] }>(`${base}/crm/leads`);
   const choices = useLoad<Choices>(`${base}/crm/choices`).data;
   const [form, setForm] = useState<Form | null>(null);
   const [converting, setConverting] = useState<Lead | null>(null);
   const [planning, setPlanning] = useState<Lead | null>(null);
   const [status, setStatus] = useState("");
+  const [search, setSearch] = useState("");
+  useTarget(target, data?.items, (l) => { setSearch(l.company_name); setStatus(l.status); });
   const { busy, error: saveError, run } = useAction();
   const active = writable.filter((e) => e.is_active);
   const close = () => { setForm(null); setConverting(null); setPlanning(null); };
   const done = () => { close(); reload(); };
   const set = (change: Partial<Form>) => form && setForm({ ...form, ...change });
   const edit = ({ id, company_name, contact_name, email, phone, source, notes, status, owner_user_id }: Lead) => { close(); setForm({ id, company_name, contact_name, email, phone, source, notes, status, owner_user_id: owner_user_id ?? "" }); };
-  const rows = data?.items.filter((l) => (status ? l.status === status : l.status === "new" || l.status === "contacted")) ?? [];
+  const rows = data?.items.filter((l) => (status ? l.status === status : l.status === "new" || l.status === "contacted") && `${l.company_name} ${l.contact_name ?? ""} ${l.email ?? ""}`.toLowerCase().includes(search.toLowerCase())) ?? [];
   return (
     <>
-      <div className="title-row"><h1>Prospects</h1>{writable.length > 0 && !form && <button className="primary" onClick={() => { close(); setForm({ company_name: "", contact_name: "", email: "", phone: "", source: "", notes: "", status: "new", owner_user_id: userId }); }}>Nouveau prospect</button>}</div>
+      <div className="title-row"><h1>Prospects</h1>{writable.length > 0 && !form && <div className="actions">{onImport && <button className="secondary" onClick={onImport}>Importer</button>}<button className="primary" onClick={() => { close(); setForm({ company_name: "", contact_name: "", email: "", phone: "", source: "", notes: "", status: "new", owner_user_id: userId }); }}>Nouveau prospect</button></div>}</div>
       <Alert>{error}</Alert>
       {form && <form className="panel" onSubmit={(e) => { e.preventDefault(); const { id, ...f } = form; run(async () => { await api(`${base}/crm/leads${id ? `/${id}` : ""}`, { ...f, owner_user_id: f.owner_user_id || null }, id ? "PUT" : "POST"); done(); }); }}>
         <h2>{form.id ? "Modifier le prospect" : "Nouveau prospect"}</h2>
@@ -56,7 +58,7 @@ export function Leads({ base, writable, userId }: { base: string; writable: Enti
         <div className="actions"><button disabled={busy}>Créer le client et l'opportunité</button><button type="button" className="secondary" onClick={close}>Annuler</button></div>
       </form>}
       <section className="panel">
-        <div className="filters"><select aria-label="État" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">À suivre</option>{Object.entries(LEAD_STATUSES).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}</select></div>
+        <div className="filters"><input type="search" aria-label="Rechercher un prospect" placeholder="Rechercher…" value={search} onChange={(e) => setSearch(e.target.value)} /><select aria-label="État" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">À suivre</option>{Object.entries(LEAD_STATUSES).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}</select></div>
         <div className="table-wrap"><table>
           <thead><tr><th>Entreprise</th><th>Contact</th><th>Origine</th><th>Suivi par</th><th>État</th><th /></tr></thead>
           <tbody>

@@ -49,6 +49,7 @@ const MENU: Section[] = [
     { id: "entities", name: "Sociétés", also: "entités juridiques" },
     { id: "circuits", name: "Circuits de validation", also: "workflow étapes" },
     { id: "smart", name: "Créateur", also: "smart workflow structure prompt formulaires sur mesure" },
+    { id: "imports", name: "Importer des données", also: "excel csv reprise fichier exporter modèle" },
     { id: "settings", name: "Paramètres de facturation", also: "numérotation mentions tva siren iban" },
     { id: "mails", name: "E-mails de facturation", also: "modèles relances" },
     { id: "rules", name: "Réglages", also: "paramètres règles entreprise" },
@@ -97,6 +98,7 @@ export function menuOf({ features }: Membership, access: Access): Section[] {
     agents: offers("ai"),
     team: everywhere("users.read"), roles: everywhere("users.read"), entities: everywhere("entities.manage"),
     circuits: everywhere("workflow.manage") && offers("workflows"), smart: everywhere("workflow.manage") && offers("workflows"),
+    imports: (billing && has("finance.manage") && offers("finance")) || (has("procurement.manage") && offers("procurement")) || (has("inventory.manage") && offers("inventory")) || (has("hr.employee.manage") && offers("hr")) || (has("crm.manage") && offers("crm")),
     rules: everywhere("tenant.manage"), api: everywhere("users.manage"), audit: everywhere("audit.read"),
   };
   return MENU.map((s) => ({ ...s, pages: s.pages.filter((p) => visible[p.id]) })).filter((s) => s.pages.length);

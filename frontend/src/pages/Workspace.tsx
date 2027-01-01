@@ -34,6 +34,7 @@ import { Reports } from "../reports/Reports";
 import { Builder } from "../smart/Builder";
 import { Forms } from "../smart/Forms";
 import { Stock } from "../stock/Stock";
+import { Imports } from "../company/Imports";
 import { ExportData } from "../company/ExportData";
 import type { Place } from "../lib/link";
 import { Frame, type Console } from "../shell/Frame";
@@ -70,8 +71,10 @@ export function Workspace({ console, place, visit, membership, access, userId, o
   const chosen = readable.find((e) => e.id === entity) ?? readable[0];
   const documents = { base, entity, entities: readable, writable };
 
+  const load = (kind: string) => (sections.some((s) => s.pages.some((p) => p.id === "imports")) ? () => open("imports", kind) : undefined);
+
   return (
-    <Frame console={{ ...console, go: (space, t, id) => (space === tenant.id && t ? open(t, id) : console.go(space, t, id)) }} sections={sections} page={tab} unread={inbox?.unread} company>
+    <Frame console={{ ...console, go: (space, t, id) => (space === tenant.id && t ? open(t, id) : console.go(space, t, id)) }} sections={sections} page={tab} unread={inbox?.unread} company={root}>
       {!sections.length && <div className="notice banner">Aucun module n'est encore disponible pour votre rôle.</div>}
       {!licensed && BILLING.includes(tab) && <div className="notice banner">L'offre de votre entreprise ne comprend pas la facturation, ou son abonnement n'est plus actif. Vos documents restent consultables.</div>}
       {readable.length > 1 && PER_ENTITY.includes(tab) && (
@@ -89,26 +92,26 @@ export function Workspace({ console, place, visit, membership, access, userId, o
         {tab === "dashboard" && <Dashboard base={base} entity={entity} />}
         {tab === "invoices" && <Documents {...documents} kind="invoice" target={target} />}
         {tab === "quotes" && <Documents {...documents} kind="quote" target={target} />}
-        {tab === "customers" && <Customers base={base} canWrite={canWrite} />}
-        {tab === "products" && <Products base={base} canWrite={canWrite} />}
+        {tab === "customers" && <Customers base={base} canWrite={canWrite} target={target} onImport={load("customers")} />}
+        {tab === "products" && <Products base={base} canWrite={canWrite} onImport={load("products")} />}
         {tab === "accounting" && <Accounting base={root} entities={readable} licensed={licensed} />}
         {tab === "mails" && <MailTemplates base={base} canWrite={licensed && access.permissions.includes("finance.manage")} />}
         {tab === "settings" && <Settings base={base} canWrite={writable.includes(chosen)} entity={chosen} />}
-        {tab === "opportunities" && <Opportunities base={root} entities={sells} writable={sellers} userId={userId} />}
-        {tab === "leads" && <Leads base={root} writable={sellers} userId={userId} />}
+        {tab === "opportunities" && <Opportunities base={root} entities={sells} writable={sellers} userId={userId} target={target} />}
+        {tab === "leads" && <Leads base={root} writable={sellers} userId={userId} target={target} onImport={load("leads")} />}
         {tab === "activities" && <Activities base={root} canWrite={sellers.length > 0} userId={userId} />}
         {tab === "relations" && <CustomerCards base={root} writable={sellers} userId={userId} />}
-        {tab === "projects" && <Projects base={root} entities={access.entities} writable={leads} crm={sells.length > 0} />}
-        {tab === "employees" && <Employees base={root} entities={access.entities} licensed={features.includes("hr")} />}
+        {tab === "projects" && <Projects base={root} entities={access.entities} writable={leads} crm={sells.length > 0} target={target} />}
+        {tab === "employees" && <Employees base={root} entities={access.entities} licensed={features.includes("hr")} target={target} onImport={load("employees")} />}
         {tab === "contracts" && <Contracts base={root} licensed={features.includes("hr")} />}
         {tab === "leave" && <Leave base={root} />}
         {tab === "time" && <Time base={root} />}
         {tab === "payroll" && <Payroll base={root} entities={access.entities} licensed={features.includes("payroll")} />}
         {tab === "expenses" && <Expenses base={root} />}
-        {tab === "orders" && <Orders base={root} entities={buys} writable={buyers} stock={hasRight("inventory.read")} />}
-        {tab === "supplier_invoices" && <SupplierInvoices base={root} entities={buys} writable={buyers} />}
-        {tab === "suppliers" && <Suppliers base={root} canWrite={buyers.length > 0} />}
-        {tab === "stock" && <Stock base={root} entities={access.entities.filter((e) => e.permissions.includes("inventory.read"))} licensed={features.includes("inventory")} />}
+        {tab === "orders" && <Orders base={root} entities={buys} writable={buyers} stock={hasRight("inventory.read")} target={target} />}
+        {tab === "supplier_invoices" && <SupplierInvoices base={root} entities={buys} writable={buyers} target={target} />}
+        {tab === "suppliers" && <Suppliers base={root} canWrite={buyers.length > 0} target={target} onImport={load("suppliers")} />}
+        {tab === "stock" && <Stock base={root} entities={access.entities.filter((e) => e.permissions.includes("inventory.read"))} licensed={features.includes("inventory")} onImport={load("stock_items")} />}
         {tab === "documents" && <Files tenantId={tenant.id} entities={access.entities} licensed={features.includes("documents")} admin={access.permissions.includes("tenant.manage")} target={target} />}
         {tab === "reports" && <Reports base={root} entities={access.entities} canManage={access.permissions.includes("tenant.manage")} />}
         {tab === "approvals" && <Approvals base={root} target={target} />}
@@ -119,6 +122,7 @@ export function Workspace({ console, place, visit, membership, access, userId, o
         {tab === "team" && <Team tenantId={tenant.id} userId={userId} canManage={access.permissions.includes("users.manage")} />}
         {tab === "roles" && <Roles tenantId={tenant.id} canManage={access.permissions.includes("roles.manage")} />}
         {tab === "entities" && <Entities tenantId={tenant.id} onChange={onAccessChange} />}
+        {tab === "imports" && <Imports base={root} entities={access.entities} target={target} />}
         {tab === "rules" && <><h1>Réglages</h1><p className="muted">Les règles de votre entreprise. Tant que vous ne changez rien, celles de CNG s'appliquent.</p><SettingsForm path={`${root}/settings`} /><ExportData base={root} /></>}
         {tab === "api" && <ApiKeys tenantId={tenant.id} canManage={access.permissions.includes("users.manage")} canAudit={access.permissions.includes("audit.read")} />}
         {tab === "audit" && <AuditLog tenantId={tenant.id} />}

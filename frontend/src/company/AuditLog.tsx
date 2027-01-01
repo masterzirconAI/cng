@@ -46,6 +46,7 @@ const ACTIONS: Record<string, string> = {
   "lead.saved": "Prospect enregistré", "lead.converted": "Prospect devenu client", "contact.saved": "Contact enregistré", "opportunity.saved": "Opportunité enregistrée",
   "opportunity.won": "Opportunité gagnée", "opportunity.lost": "Opportunité perdue", "opportunity.quoted": "Devis créé depuis une opportunité",
   "project.saved": "Projet enregistré", "task.deleted": "Tâche supprimée", "milestone.deleted": "Jalon supprimé",
+  "customer.saved": "Client enregistré", "product.saved": "Produit enregistré", "data.imported": "Fichier importé", "data.exported": "Fiches exportées vers Excel",
   "quote.issued": "Devis émis", "quote.accepted": "Devis accepté", "quote.refused": "Devis refusé", "invoice.issued": "Facture émise",
   "credit_note.issued": "Avoir émis", "payment.added": "Paiement enregistré", "payment.voided": "Paiement annulé",
 };

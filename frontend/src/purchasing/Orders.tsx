@@ -5,12 +5,12 @@ import { Alert, Field, useAction, useLoad } from "../lib/ui";
 import { Decide } from "../people/common";
 import { ORDER_STATUSES, quantity, today, type Order, type OrderLine, type OrderRow, type OrderStatus, type Stock, type Supplier } from "./types";
 
-type Props = { base: string; entities: EntityAccess[]; writable: EntityAccess[]; stock: boolean };
+type Props = { base: string; entities: EntityAccess[]; writable: EntityAccess[]; stock: boolean; target?: string | null };
 export const OrderBadge = ({ status }: { status: OrderStatus }) => <span className={`status ${ORDER_STATUSES[status][1]}`}>{ORDER_STATUSES[status][0]}</span>;
 const NO_STOCK: Stock = { warehouses: [], products: [] };
 
 export function Orders(props: Props) {
-  const [view, setView] = useState<{ id?: string; order?: Order; edit?: boolean }>({});
+  const [view, setView] = useState<{ id?: string; order?: Order; edit?: boolean }>(props.target ? { id: props.target } : {});
   if (view.edit) return <Editor {...props} order={view.order} onSaved={(id) => setView({ id })} onCancel={() => setView({ id: view.order?.id })} />;
   if (view.id) return <Details {...props} id={view.id} onEdit={(order) => setView({ order, edit: true })} onClose={() => setView({})} />;
   return <List {...props} onOpen={(id) => setView({ id })} onNew={() => setView({ edit: true })} />;

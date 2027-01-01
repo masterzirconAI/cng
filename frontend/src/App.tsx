@@ -75,7 +75,7 @@ function Shell() {
 
   const blocked = current === PLATFORM ? !!me?.operator_needs_two_factor : !!membership?.needs_two_factor;
 
-  const shared: Console = { spaces, space: current ?? "", email: me?.user.email ?? null, go };
+  const shared: Console = { spaces, space: current ?? "", email: me?.user.email ?? null, name: me?.user.full_name ?? null, go };
   const here = lost || !chosen ? { ...place, tab: "", open: null } : place;
 
   if (me && !blocked && !lost && current === PLATFORM) return <Platform console={shared} place={here} visit={visit} />;
@@ -86,7 +86,7 @@ function Shell() {
       {lost && <div className="notice banner">Ce lien concerne une entreprise à laquelle ce compte n'a pas accès.{spaces.length > 0 && <> Choisissez un espace dans le menu.</>}</div>}
       {!me && !error && <p>Chargement…</p>}
       {me && !spaces.length && current !== ACCOUNT && <p>Aucune entreprise active n'est associée à ce compte. Contactez votre administrateur.</p>}
-      {current === ACCOUNT && me && <Account email={me.user.email} onChange={reload} />}
+      {current === ACCOUNT && me && <Account user={me.user} onChange={reload} />}
       {blocked && !lost && <section className="panel"><h1>Double authentification obligatoire</h1><p>{membership ? `${membership.tenant.legal_name} demande` : "CNG demande"} un code en plus du mot de passe. L'activation prend une minute, avec votre téléphone.</p><div className="actions"><button className="primary" onClick={() => go(ACCOUNT)}>L'activer dans Mon compte</button></div></section>}
     </Frame>
   );

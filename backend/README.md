@@ -16,7 +16,8 @@ Une seule application FastAPI, découpée en modules dans `app/modules/`. Chaque
 - `inventory` : articles, entrepôts et mouvements de stock
 - `crm` : prospects, contacts, opportunités et activités
 - `projects` : projets, tâches et jalons
-- `reports` : rapports prêts, rapports sur mesure et export CSV
+- `reports` : rapports prêts, rapports sur mesure, exports Excel et CSV
+- `imports` : chargement de fichiers Excel et CSV, modèles et export des fiches
 - `people` : salariés, congés, temps et notes de frais
 - `entities` : sociétés de l'entreprise
 - `members` : membres, rôles et journal d'audit

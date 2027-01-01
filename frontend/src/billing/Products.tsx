@@ -5,7 +5,7 @@ import { Alert, Field, useAction, useLoad } from "../lib/ui";
 
 const empty: ProductInput = { name: "", item_kind: "service", unit: "unité", unit_price: "", vat_rate: 20, archived: false };
 
-export function Products({ base, canWrite }: { base: string; canWrite: boolean }) {
+export function Products({ base, canWrite, onImport }: { base: string; canWrite: boolean; onImport?: () => void }) {
   const { data, error, reload } = useLoad<{ items: Product[] }>(`${base}/products`);
   const [editing, setEditing] = useState<{ id?: string; form: ProductInput } | null>(null);
   const [archived, setArchived] = useState(false);
@@ -42,7 +42,7 @@ export function Products({ base, canWrite }: { base: string; canWrite: boolean }
   const rows = data?.items.filter((p) => p.archived === archived) ?? [];
   return (
     <>
-      <div className="title-row"><h1>Produits et services</h1>{canWrite && <button className="primary" onClick={() => setEditing({ form: empty })}>Nouveau produit</button>}</div>
+      <div className="title-row"><h1>Produits et services</h1>{canWrite && <div className="actions">{onImport && <button className="secondary" onClick={onImport}>Importer</button>}<button className="primary" onClick={() => setEditing({ form: empty })}>Nouveau produit</button></div>}</div>
       <Alert>{error}</Alert>
       <section className="panel">
         <label className="check"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Archivés</label>

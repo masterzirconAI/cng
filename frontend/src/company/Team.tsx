@@ -4,7 +4,7 @@ import { Alert, Field, useAction, useLoad } from "../lib/ui";
 import { roleName, STATUSES } from "./labels";
 
 export type Assignment = { role: string; entity_id: string | null };
-type Member = { id: string; user_id: string; email: string; roles: Assignment[]; status: string };
+type Member = { id: string; user_id: string; email: string; name: string | null; roles: Assignment[]; status: string };
 type Role = { code: string; name: string };
 type Entity = { id: string; name: string };
 export type RoleChoices = { roles: Role[]; entities: Entity[] };
@@ -100,7 +100,7 @@ export function Team({ tenantId, userId, canManage }: { tenantId: string; userId
                 }
                 return (
                   <tr key={m.id}>
-                    <td>{m.email}{self && " (vous)"}</td>
+                    <td>{m.email}{self && " (vous)"}{m.name && <div className="muted">{m.name}</div>}</td>
                     <td>{m.roles.map((r) => describeRole(data, r)).join(", ")}</td>
                     <td><span className={`status ${tone(m.status)}`}>{STATUSES[m.status]}</span></td>
                     {offered.map((a) => <td key={a.code}><input type="checkbox" aria-label={`${a.name} pour ${m.email}`} disabled={!canManage || busy || (m.status !== "active" && m.status !== "invited")} checked={a.user_ids.includes(m.user_id)}

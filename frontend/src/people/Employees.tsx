@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { decimal } from "../billing/types";
 import { api, type EntityAccess } from "../lib/api";
-import { Alert, Field, useAction, useLoad } from "../lib/ui";
+import { Alert, Field, useAction, useLoad, useTarget } from "../lib/ui";
 
 type EmployeeStatus = "active" | "on_leave" | "inactive" | "terminated";
 type EmployeeInput = {
@@ -22,12 +22,13 @@ const blank = (entity: string): EmployeeInput => ({
 });
 const pick = (e: Employee) => Object.fromEntries(Object.keys(blank("")).map((k) => [k, e[k as keyof EmployeeInput]])) as EmployeeInput;
 
-export function Employees({ base, entities, licensed }: { base: string; entities: EntityAccess[]; licensed: boolean }) {
+export function Employees({ base, entities, licensed, target, onImport }: { base: string; entities: EntityAccess[]; licensed: boolean; target?: string | null; onImport?: () => void }) {
   const { data, error, reload } = useLoad<Overview>(`${base}/employees`);
   const [editing, setEditing] = useState<{ id?: string; form: EmployeeInput } | null>(null);
   const [search, setSearch] = useState("");
   const [former, setFormer] = useState(false);
   const { busy, error: saveError, run } = useAction();
+  useTarget(target, data?.items, (e) => { setSearch(`${e.first_name} ${e.last_name}`); setFormer(["inactive", "terminated"].includes(e.status ?? "")); });
   const managed = licensed ? entities.filter((e) => e.permissions.includes("hr.employee.manage")) : [];
 
   if (editing && data) {
@@ -72,7 +73,7 @@ export function Employees({ base, entities, licensed }: { base: string; entities
   const wide = managed.length === entities.length && managed.length > 0;
   return (
     <>
-      <div className="title-row"><h1>Salariés</h1>{managed.length > 0 && data && <button className="primary" onClick={() => setEditing({ form: blank(managed[0].id) })}>Nouveau salarié</button>}</div>
+      <div className="title-row"><h1>Salariés</h1>{managed.length > 0 && data && <div className="actions">{onImport && <button className="secondary" onClick={onImport}>Importer</button>}<button className="primary" onClick={() => setEditing({ form: blank(managed[0].id) })}>Nouveau salarié</button></div>}</div>
       <Alert>{error}</Alert>
       <section className="panel">
         <div className="filters">

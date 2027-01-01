@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Respon
 from pydantic import Field, StringConstraints
 
 from ...auth import Supabase
+from ...spreadsheets import workbook
 from ...tenants import Access, call, require
 from ..billing.schemas import Input, Money, Required
 from ..documents.service import read_upload
@@ -180,6 +181,13 @@ def post_entries(tenant_id: UUID, year_id: UUID, payload: Posting, poster: Poste
 @router.get("/fiscal-years/{year_id}/trial-balance")
 def trial_balance(tenant_id: UUID, year_id: UUID, reader: Reader, sb: Supabase, until: date | None = None, with_drafts: bool = False):
     return {"items": call(sb, "finance", "trial_balance", tenant_id, reader.user, year=str(year_id), until=until.isoformat() if until else None, with_drafts=with_drafts)}
+
+
+@router.get("/fiscal-years/{year_id}/trial-balance/xlsx", response_class=Response)
+def trial_balance_to_excel(tenant_id: UUID, year_id: UUID, reader: Reader, sb: Supabase, until: date | None = None, with_drafts: bool = False):
+    rows = call(sb, "finance", "trial_balance", tenant_id, reader.user, year=str(year_id), until=until.isoformat() if until else None, with_drafts=with_drafts)
+    return workbook("balance", [("Compte", "text"), ("Intitulé", "text"), ("Débit", "money"), ("Crédit", "money"), ("Solde débiteur", "money"), ("Solde créditeur", "money")],
+                    ([r["code"], r["name"], r["debit"], r["credit"], max(r["balance"], 0), max(-r["balance"], 0)] for r in rows))
 
 
 @router.get("/fiscal-years/{year_id}/accounts/{account_id}")

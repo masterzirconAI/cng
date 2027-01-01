@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from ...auth import Supabase
+from ...spreadsheets import workbook
 from ...tenants import Access, call, tenant_access
 
 router = APIRouter(prefix="/api/v1/tenants/{tenant_id}/reports", tags=["reports"])
@@ -158,6 +159,14 @@ def sheet(name: str, head: list[str], rows) -> Response:
     return Response(out.getvalue().encode("utf-8-sig"), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f"attachment; filename={name}.csv"})
 
 
+@router.post("/custom/xlsx", response_class=Response)
+def export_custom_report_to_excel(tenant_id: UUID, body: Definition, member: Member, sb: Supabase, entity_id: UUID | None = None):
+    found = query(sb, tenant_id, member, body, entity_id, FILE)
+    if found["total_rows"] > FILE:
+        raise HTTPException(422, "Ce rapport dépasse 50 000 lignes. Réduisez la période ou ajoutez un filtre.")
+    return workbook("rapport", [(c["label"], c["type"]) for c in found["columns"]], found["rows"])
+
+
 @router.get("/{code}")
 def run_report(tenant_id: UUID, code: str, start: date, end: date, member: Member, sb: Supabase, entity_id: UUID | None = None):
     """Runs a report over the entities the caller can read, or one of them. Some describe the present and ignore the dates (`uses_period`)."""
@@ -183,3 +192,10 @@ def export_report(tenant_id: UUID, code: str, start: date, end: date, member: Me
     """The same rows for a French spreadsheet: semicolons, decimal commas and UTF-8 with its mark."""
     report, rows = run(sb, tenant_id, member, code, start, end, entity_id)
     return sheet(code, [c["label"] for c in report["columns"]], ([cell(r[c["key"]], c["type"]) for c in report["columns"]] for r in rows))
+
+
+@router.get("/{code}/xlsx", response_class=Response)
+def export_report_to_excel(tenant_id: UUID, code: str, start: date, end: date, member: Member, sb: Supabase, entity_id: UUID | None = None):
+    """The same rows as an Excel file, with real dates and amounts."""
+    report, rows = run(sb, tenant_id, member, code, start, end, entity_id)
+    return workbook(code, [(c["label"], c["type"]) for c in report["columns"]], ([r[c["key"]] for c in report["columns"]] for r in rows))

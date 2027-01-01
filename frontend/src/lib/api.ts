@@ -8,7 +8,7 @@ export type EntityAccess = { id: string; code: string; name: string; is_active: 
 export type Access = { permissions: string[]; entities: EntityAccess[] };
 export type Membership = { tenant: Tenant; access: Access | null; membership_status: "invited" | "active" | "suspended" | "revoked"; features: string[]; needs_two_factor: boolean };
 export type Me = {
-  user: { id: string; email: string | null };
+  user: { id: string; email: string | null; full_name: string | null; phone: string | null };
   is_operator: boolean;
   operator_needs_two_factor: boolean;
   memberships: Membership[];

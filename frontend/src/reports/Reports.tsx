@@ -38,7 +38,7 @@ function Ready({ base, entities }: Props) {
   const domains = [...new Set(list.items.map((r) => r.domain))];
   return (
     <>
-      <div className="title-row"><span /><button className="secondary" disabled={busy || !data?.rows.length} onClick={() => run(() => download(`${base}/reports/${report.code}/csv${query}`, `${report.code}.csv`))}>Exporter pour Excel (CSV)</button></div>
+      <div className="title-row"><span /><div className="actions">{["xlsx", "csv"].map((f) => <button key={f} className="secondary" disabled={busy || !data?.rows.length} onClick={() => run(() => download(`${base}/reports/${report.code}/${f}${query}`, `${report.code}.${f}`))}>{f === "xlsx" ? "Exporter vers Excel" : "CSV"}</button>)}</div></div>
       <section className="panel"><div className="fields">
         <Field label="Rapport"><select value={report.code} onChange={(e) => setChosen(e.target.value)}>{domains.map((d) => <optgroup key={d} label={d}>{list.items.filter((r) => r.domain === d).map((r) => <option key={r.code} value={r.code}>{r.title}</option>)}</optgroup>)}</select></Field>
         {readable.length > 1 && <Field label="Société"><select value={place} onChange={(e) => setEntity(e.target.value)}><option value="">Toutes</option>{readable.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></Field>}

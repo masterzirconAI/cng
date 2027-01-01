@@ -19,6 +19,7 @@ from .modules.documents.signing import router as signing_router
 from .modules.documents.signing import signers as signers_router
 from .modules.entities.router import router as entities_router
 from .modules.exports.router import router as exports_router
+from .modules.imports.router import router as imports_router
 from .modules.integrations.router import router as integrations_router
 from .modules.inventory.router import router as inventory_router
 from .modules.members.router import router as members_router
@@ -29,7 +30,6 @@ from .modules.platform.router import router as platform_router
 from .modules.procurement.router import router as procurement_router
 from .modules.projects.router import router as projects_router
 from .modules.reports.router import router as reports_router
-
 from .modules.settings.router import router as settings_router
 from .modules.workflow.router import router as workflow_router
 from .modules.workflow.structures import router as structures_router
@@ -41,7 +41,7 @@ async def lifespan(_: FastAPI):
     usage.flush()
 
 
-app = FastAPI(title="CNG API", version="0.26.0", lifespan=lifespan)
+app = FastAPI(title="CNG API", version="0.27.0", lifespan=lifespan)
 http.install(app)
 app.add_middleware(
     CORSMiddleware,
@@ -56,6 +56,7 @@ app.include_router(entities_router)
 app.include_router(settings_router)
 app.include_router(members_router)
 app.include_router(exports_router)
+app.include_router(imports_router)
 app.include_router(notifications_router)
 app.include_router(integrations_router)
 app.include_router(billing_router)

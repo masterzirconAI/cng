@@ -1,10 +1,10 @@
 # Liste de contrôle fonctionnelle
 
-État au 31 décembre 2026, branche `dev`. La référence est le CNG Master Prompt V5.
+État au 1er janvier 2027, branche `dev`. La référence est le CNG Master Prompt V5.
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000`, `20261231020000`, `20261231030000`, `20261231040000`, `20261231050000`, `20261231060000`, `20261231070000` et `20261231080000`, `20261231090000`, `20261231100000`, `20261231200000`, `20261231300000`, `20261231400000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000`, `20261231020000`, `20261231030000`, `20261231040000`, `20261231050000`, `20261231060000`, `20261231070000` et `20261231080000`, `20261231090000`, `20261231100000`, `20261231200000`, `20261231300000`, `20261231400000`, `20270101100000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -49,10 +49,22 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Invitation, puis choix du mot de passe | E-mail Supabase et écran dédié | Modèle d'e-mail en français | Navigateur avec un vrai e-mail local : réussi | VERIFIED_OPERATIONAL |
 | Mot de passe oublié | Lien par e-mail, puis choix d'un nouveau mot de passe | | Navigateur avec un vrai e-mail local : réussi | VERIFIED_OPERATIONAL |
 | Changement du mot de passe | Page « Mon compte », avec le mot de passe actuel | | Navigateur : réussi | VERIFIED_OPERATIONAL |
-| Profil (nom, téléphone, langue) | Table `iam.profiles` | API et écran | Aucun | NOT_IMPLEMENTED |
+| Profil (nom, téléphone) | Page « Mon compte ». Le nom s'affiche dans le menu et dans la page Équipe | Autres langues que le français | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | Double authentification | Code d'une application du téléphone. Chacun peut l'activer. Le Pilote peut l'imposer à son équipe, chaque entreprise à ses membres. L'API et la base refusent une session sans code | Codes de secours, passkeys | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | Téléphone perdu | Le Pilote retire la protection d'un compte, avec une trace dans le journal | | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | Connexion par Google, Microsoft ou SSO | | Tout, et des accès chez le fournisseur | Aucun | BLOCKED_BY_ACCESS |
+
+## Import et recherche
+
+- Fichiers : `backend/app/modules/imports/`, `backend/app/spreadsheets.py`, `frontend/src/company/Imports.tsx`, `frontend/src/shell/Search.tsx`
+- Base : `core.import_file`, `core.list_file`, `core.search`. API : `/api/v1/tenants/{id}/imports`, `/api/v1/tenants/{id}/search`
+- Droits : ceux du module concerné, vérifiés dans la base pour chaque ligne
+
+| Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
+|---|---|---|---|---|
+| Import de fichiers Excel et CSV | Clients, produits, fournisseurs, articles en stock, salariés, prospects. Colonnes reconnues ou choisies à la main, vérification complète avant d'enregistrer, erreurs ligne par ligne, modèle à télécharger, mise à jour des fiches existantes. 2 000 lignes par fichier | Factures passées, soldes de départ en comptabilité, quantités en stock | Navigateur et API : réussi, avec des fichiers fabriqués | VERIFIED_OPERATIONAL |
+| Export des fiches vers Excel, puis retour | Mêmes colonnes que l'import | | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Recherche dans les données | Clients, devis, factures, fournisseurs, commandes, prospects, opportunités, projets, salariés, documents, selon les droits de chacun | Tolérance aux fautes de frappe | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 
 ## API
 
@@ -60,7 +72,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 298 points d'accès, dont 296 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 307 points d'accès, dont 305 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -153,7 +165,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| Clients et produits | Fait | Import, lien avec le stock | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Clients et produits | Fait, avec import, export Excel et trace dans le journal d'audit | Lien avec le stock | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | Devis, facture, avoir | Fait, numérotation sans trou, documents figés | Acomptes, factures récurrentes | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | Paiements partiels et annulation | Fait | Remboursements | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | PDF | Fait | Logo, relecture par un expert-comptable | API et contrôle visuel : réussi | VERIFIED_OPERATIONAL |
@@ -206,7 +218,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| Fiches salariés, services, hiérarchie, lien avec un compte | Fait, avec droits par société | Pièces jointes, import, organigramme | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Fiches salariés, services, hiérarchie, lien avec un compte | Fait, avec droits par société | Pièces jointes, organigramme | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Chacun ne voit que ce qui le concerne | Fait. Les tables ne sont plus lisibles depuis le navigateur | | API : réussi | VERIFIED_OPERATIONAL |
 | Demande, validation, refus motivé, annulation d'un congé | Fait, demi-journées et 11 jours fériés de métropole | Calendrier d'équipe, temps partiel, Alsace-Moselle | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Contrats : CDI, CDD, alternance, stage | Brouillon, signature constatée, fin motivée, fichier. Un seul contrat signé à la fois, motif et date de fin exigés pour un CDD | Passage automatique à « signé » après la signature électronique du fichier, modèles, avenants, calcul de la durée maximale | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
@@ -239,7 +251,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Plan comptable français et journaux | 57 comptes de base, ajout libre | Import d'un plan existant | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Écritures équilibrées, validation définitive, annulation par écriture inverse | Fait. Une écriture validée est bloquée aussi dans la base | | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | Reprise des factures, avoirs, règlements, achats et frais | Fait, en brouillons à relire. TVA des services due au paiement du client, sauf option pour les débits | TVA des notes de frais, stocks, amortissements, paie | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Balance, grand livre, résultat | Fait | Export Excel | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Balance, grand livre, résultat | Fait, balance exportée vers Excel | | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Déclaration de TVA | Lignes de la 3310-CA3 calculées, crédit reporté ou remboursé, écriture de fin de période, annulation de la dernière | Envoi à l'administration (à recopier sur impots.gouv.fr), déclaration annuelle CA12, Corse et outre-mer | Navigateur et API : réussi. Relecture par un expert-comptable à faire | IMPLEMENTED_NEEDS_TESTING |
 | Bilan et compte de résultat | Fait, avec l'exercice précédent et un PDF | Annexe, liasse fiscale, affectation du résultat | Navigateur et API : réussi, équilibre contrôlé sur 200 comptabilités tirées au hasard. Relecture par un expert-comptable à faire | IMPLEMENTED_NEEDS_TESTING |
 | Rapprochement bancaire | Relevés OFX, CAMT.053 et CSV, rapprochement automatique (écart de dates réglable), règlement d'une facture ou écriture depuis la banque, comptes proposés, état de rapprochement | Connexion directe à la banque, essai avec de vrais relevés | Navigateur et API avec des relevés fabriqués : réussi | IMPLEMENTED_NEEDS_TESTING |
@@ -254,7 +266,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| Prospects et conversion en client, contact et opportunité | Fait | Import, formulaire web, détection des doublons | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Prospects et conversion en client, contact et opportunité | Fait | Formulaire web, détection des doublons | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Opportunités par étape, montant probable, raison d'une perte | Fait | Étapes réglables, glisser-déposer, prévisions par mois | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Devis créé depuis une opportunité | Fait, en brouillon. Il faut aussi `finance.manage` | Opportunité gagnée automatiquement quand le devis est accepté | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Activités à faire et historique du client | Fait. Les montants ne sont montrés qu'avec `finance.read` | Rappels, agenda, e-mails reçus et envoyés | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
@@ -278,7 +290,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
 | Rapports finance, achats, stock, RH, CRM et projets | 11 rapports, par période et par société | Rapports sur l'IA | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Export | CSV au format français | Excel natif, PDF, envoi planifié | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Export | Excel (vraies dates et vrais montants) et CSV au format français | PDF, envoi planifié | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Rapports sur mesure | 15 sources de données au choix. Colonnes, regroupement (mois, trimestre, année), somme, moyenne, minimum, maximum, nombre, filtres, tri, période glissante, graphique en barres, copie, partage dans l'entreprise et CSV jusqu'à 50 000 lignes | Croiser deux sources, formules entre colonnes, tableaux croisés, tableaux de bord, envoi planifié | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 
 ## Paie

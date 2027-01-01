@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { day, decimal, money, percent, statusLabel } from "../billing/types";
 import { api, type EntityAccess } from "../lib/api";
-import { Alert, Field, useAction, useLoad } from "../lib/ui";
+import { Alert, Field, useAction, useLoad, useTarget } from "../lib/ui";
 import { STAGES, type Choices, type Opportunity, type Stage } from "./types";
 
 export type Form = {
@@ -59,11 +59,12 @@ export function OpportunityForm({ base, start, found, writable, choices, onDone,
   );
 }
 
-export function Opportunities({ base, entities, writable, userId }: { base: string; entities: EntityAccess[]; writable: EntityAccess[]; userId: string }) {
+export function Opportunities({ base, entities, writable, userId, target }: { base: string; entities: EntityAccess[]; writable: EntityAccess[]; userId: string; target?: string | null }) {
   const { data, error, reload } = useLoad<{ items: Opportunity[] }>(`${base}/crm/opportunities`);
   const choices = useLoad<Choices>(`${base}/crm/choices`).data;
   const [form, setForm] = useState<Form | null>(null);
   const [owner, setOwner] = useState("");
+  useTarget(target, data?.items, (o) => { if (o.can_manage) setForm(pick(o)); });
   const done = () => { setForm(null); reload(); };
   if (!data) return error ? <Alert>{error}</Alert> : <p>Chargement…</p>;
   const items = data.items.filter((o) => !owner || o.owner_user_id === owner);

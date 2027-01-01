@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import type { Customer, CustomerInput } from "./types";
-import { Alert, Field, useAction, useLoad } from "../lib/ui";
+import { Alert, Field, useAction, useLoad, useTarget } from "../lib/ui";
 
 const empty: CustomerInput = {
   kind: "company", name: "", email: "", phone: "", siren: "", vat_number: "", address: "", postal_code: "", city: "",
@@ -9,12 +9,13 @@ const empty: CustomerInput = {
 };
 const pick = (c: Customer) => Object.fromEntries(Object.keys(empty).map((k) => [k, c[k as keyof CustomerInput]])) as CustomerInput;
 
-export function Customers({ base, canWrite }: { base: string; canWrite: boolean }) {
+export function Customers({ base, canWrite, target, onImport }: { base: string; canWrite: boolean; target?: string | null; onImport?: () => void }) {
   const { data, error, reload } = useLoad<{ items: Customer[] }>(`${base}/customers`);
   const [editing, setEditing] = useState<{ id?: string; form: CustomerInput } | null>(null);
   const [search, setSearch] = useState("");
   const [archived, setArchived] = useState(false);
   const { busy, error: saveError, run } = useAction();
+  useTarget(target, data?.items, (c) => { setSearch(c.name); setArchived(c.archived); });
 
   if (editing) {
     const { id, form } = editing;
@@ -56,7 +57,7 @@ export function Customers({ base, canWrite }: { base: string; canWrite: boolean 
   const rows = data?.items.filter((c) => c.archived === archived && `${c.name} ${c.city} ${c.siren}`.toLowerCase().includes(search.toLowerCase())) ?? [];
   return (
     <>
-      <div className="title-row"><h1>Clients</h1>{canWrite && <button className="primary" onClick={() => setEditing({ form: empty })}>Nouveau client</button>}</div>
+      <div className="title-row"><h1>Clients</h1>{canWrite && <div className="actions">{onImport && <button className="secondary" onClick={onImport}>Importer</button>}<button className="primary" onClick={() => setEditing({ form: empty })}>Nouveau client</button></div>}</div>
       <Alert>{error}</Alert>
       <section className="panel">
         <div className="filters">

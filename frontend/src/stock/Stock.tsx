@@ -13,7 +13,7 @@ const ACTIONS = { entry: "Entrée", issue: "Sortie", transfer: "Transfert", coun
 type ItemForm = { id?: string; sku: string; name: string; unit: string; min_quantity: number | string; is_active: boolean };
 type PlaceForm = Omit<Warehouse, "id" | "can_manage"> & { id?: string };
 
-export function Stock({ base, entities, licensed }: { base: string; entities: EntityAccess[]; licensed: boolean }) {
+export function Stock({ base, entities, licensed, onImport }: { base: string; entities: EntityAccess[]; licensed: boolean; onImport?: () => void }) {
   const { data, error, reload } = useLoad<Data>(`${base}/stock`);
   const [item, setItem] = useState<ItemForm | null>(null);
   const [moving, setMoving] = useState(false);
@@ -30,7 +30,7 @@ export function Stock({ base, entities, licensed }: { base: string; entities: En
     <>
       <div className="title-row"><h1>Stock</h1>{writable.length > 0 && <div className="actions">
         {data.products.length > 0 && usable.length > 0 && !moving && <button className="primary" onClick={() => setMoving(true)}>Mouvement de stock</button>}
-        <button className="secondary" onClick={() => setItem({ sku: "", name: "", unit: "unité", min_quantity: 0, is_active: true })}>Nouvel article</button></div>}</div>
+        <button className="secondary" onClick={() => setItem({ sku: "", name: "", unit: "unité", min_quantity: 0, is_active: true })}>Nouvel article</button>{onImport && <button className="secondary" onClick={onImport}>Importer</button>}</div>}</div>
       <Alert>{error}</Alert>
       <div className="metrics">
         <article className="metric"><span>Valeur du stock</span><strong>{money(data.products.reduce((sum, p) => sum + p.value, 0))}</strong><small>au coût moyen pondéré</small></article>

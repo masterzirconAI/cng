@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { day, money } from "../billing/types";
-import { api } from "../lib/api";
+import { api, download } from "../lib/api";
 import { Alert, useAction, useLoad } from "../lib/ui";
 import { amount, cents, type BalanceRow, type LedgerRow, type Year } from "./types";
 
@@ -9,14 +9,16 @@ export function TrialBalance({ path, year, canMatch }: { path: string; year: Yea
   const [until, setUntil] = useState("");
   const [drafts, setDrafts] = useState(false);
   const [open, setOpen] = useState<BalanceRow | null>(null);
-  const { data, error } = useLoad<{ items: BalanceRow[] }>(`${base}/trial-balance?with_drafts=${drafts}${until ? `&until=${until}` : ""}`);
+  const query = `?with_drafts=${drafts}${until ? `&until=${until}` : ""}`;
+  const { data, error } = useLoad<{ items: BalanceRow[] }>(`${base}/trial-balance${query}`);
+  const { busy, error: exportError, run } = useAction();
   if (open) return <Ledger path={path} base={base} account={open} canMatch={canMatch} onClose={() => setOpen(null)} />;
   const rows = data?.items ?? [];
   const total = (key: "debit" | "credit") => rows.reduce((n, r) => n + r[key], 0);
   const group = (first: string) => rows.filter((r) => r.code.startsWith(first)).reduce((n, r) => n - r.balance, 0);
   return (
     <>
-      <Alert>{error}</Alert>
+      <Alert>{error || exportError}</Alert>
       <div className="metrics">
         <article className="metric"><span>Produits</span><strong>{money(group("7"))}</strong></article>
         <article className="metric"><span>Charges</span><strong>{money(-group("6") || 0)}</strong></article>
@@ -26,6 +28,7 @@ export function TrialBalance({ path, year, canMatch }: { path: string; year: Yea
         <div className="filters">
           <label className="entity-picker">Jusqu'au <input type="date" min={year.starts_on} max={year.ends_on} value={until} onChange={(e) => setUntil(e.target.value)} /></label>
           <label className="check"><input type="checkbox" checked={drafts} onChange={(e) => setDrafts(e.target.checked)} /> Inclure les brouillons</label>
+          <button className="secondary" disabled={busy || !rows.length} onClick={() => run(() => download(`${base}/trial-balance/xlsx${query}`))}>Exporter vers Excel</button>
         </div>
         <div className="table-wrap"><table>
           <thead><tr><th>Compte</th><th>Intitulé</th><th className="num">Débit</th><th className="num">Crédit</th><th className="num">Solde débiteur</th><th className="num">Solde créditeur</th></tr></thead>

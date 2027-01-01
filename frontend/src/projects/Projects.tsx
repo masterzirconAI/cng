@@ -22,7 +22,7 @@ type Project = Row & {
   people: { name: string; hours: number; pending_hours: number }[];
 };
 type Choices = { customers: Choice[]; people: Person[] };
-type Props = { base: string; entities: EntityAccess[]; writable: EntityAccess[]; crm: boolean };
+type Props = { base: string; entities: EntityAccess[]; writable: EntityAccess[]; crm: boolean; target?: string | null };
 
 const STATUSES: Record<Status, [label: string, tone: string]> = {
   planned: ["Prévu", "neutral"], active: ["En cours", "info"], on_hold: ["En pause", "neutral"], completed: ["Terminé", "good"], cancelled: ["Annulé", "neutral"],
@@ -34,7 +34,7 @@ const Badge = ({ project: p }: { project: Row }) => <><span className={`status $
 const spent = (p: Row) => (p.budget_hours ? `${hours(p.hours)} sur ${hours(p.budget_hours)}` : hours(p.hours));
 
 export function Projects(props: Props) {
-  const [view, setView] = useState<{ id?: string; project?: Project; edit?: boolean }>({});
+  const [view, setView] = useState<{ id?: string; project?: Project; edit?: boolean }>(props.target ? { id: props.target } : {});
   if (view.edit) return <Editor {...props} project={view.project} onSaved={(id) => setView({ id })} onCancel={() => setView({ id: view.project?.id })} />;
   if (view.id) return <Details {...props} id={view.id} onEdit={(project) => setView({ project, edit: true })} onClose={() => setView({})} />;
   return <List {...props} onOpen={(id) => setView({ id })} onNew={() => setView({ edit: true })} />;

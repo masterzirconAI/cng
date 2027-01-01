@@ -1,5 +1,6 @@
 import type { Factor } from "@supabase/supabase-js";
 import { useEffect, useState, type FormEvent } from "react";
+import { api, type Me } from "../lib/api";
 import { supabase } from "../lib/supabase";
 import { Alert, Field, useAction } from "../lib/ui";
 
@@ -15,14 +16,35 @@ export function CodeInput() {
 }
 export const codeOf = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); return String(new FormData(event.currentTarget).get("code")); };
 
-export function Account({ email, onChange }: { email: string | null; onChange: () => void }) {
+export function Account({ user, onChange }: { user: Me["user"]; onChange: () => void }) {
   return (
     <>
       <h1>Mon compte</h1>
-      <p className="muted">{email}</p>
+      <p className="muted">{user.email}</p>
+      <Profile user={user} onChange={onChange} />
       <TwoFactor onChange={onChange} />
       <Password />
     </>
+  );
+}
+
+function Profile({ user, onChange }: { user: Me["user"]; onChange: () => void }) {
+  const [name, setName] = useState(user.full_name ?? "");
+  const [phone, setPhone] = useState(user.phone ?? "");
+  const [saved, setSaved] = useState(false);
+  const { busy, error, run } = useAction();
+  return (
+    <form className="panel" aria-label="Profil" onSubmit={(e) => { e.preventDefault(); setSaved(false); run(async () => { await api("/api/v1/me/profile", { full_name: name, phone }, "PUT"); setSaved(true); onChange(); }); }}>
+      <h2>Profil</h2>
+      <p className="muted">Votre nom est visible par les administrateurs de vos entreprises, dans la page Équipe.</p>
+      <Alert>{error}</Alert>
+      {saved && <div className="success banner" role="status">Profil enregistré.</div>}
+      <div className="fields">
+        <Field label="Prénom et nom"><input autoComplete="name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label="Téléphone"><input type="tel" autoComplete="tel" maxLength={30} pattern="[0-9+\(\). \-]*" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
+      </div>
+      <div className="actions"><button disabled={busy}>Enregistrer le profil</button></div>
+    </form>
   );
 }
 

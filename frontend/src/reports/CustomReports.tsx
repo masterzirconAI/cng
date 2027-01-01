@@ -88,7 +88,7 @@ function Report({ path, sources, entities, start, onClose }: { path: string; sou
       <div className="title-row"><h2>{saved.name || "Nouveau rapport"}</h2><div className="actions">
         {readable.length > 1 && <select aria-label="Société" value={entity} onChange={(e) => setEntity(e.target.value)}><option value="">Toutes les sociétés</option>{readable.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select>}
         {!editing && <button className="secondary" onClick={() => { if (!saved.mine) { setSaved({ ...saved, id: null, mine: true }); setName(`${saved.name} (copie)`); setShared(false); } setEditing(true); }}>{saved.mine ? "Modifier" : "Copier et modifier"}</button>}
-        <button className="secondary" disabled={busy || !ready} onClick={() => run(() => download(`${path}/csv${place}`, `${saved.name || "rapport"}.csv`, clean))}>Exporter pour Excel (CSV)</button>
+        {["xlsx", "csv"].map((f) => <button key={f} className="secondary" disabled={busy || !ready} onClick={() => run(() => download(`${path}/${f}${place}`, `${saved.name || "rapport"}.${f}`, clean))}>{f === "xlsx" ? "Exporter vers Excel" : "CSV"}</button>)}
       </div></div>
       {editing && <form className="panel" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <div className="fields">

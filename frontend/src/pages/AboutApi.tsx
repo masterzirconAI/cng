@@ -49,6 +49,7 @@ const LAYERS = [
 ];
 
 const CHANGELOG = [
+  ["0.27.0", "Customers, products, suppliers, stock items, employees and leads loaded from CSV and Excel files. Excel exports. Search across the data of a company. Name and telephone of each person."],
   ["0.26.0", "Structures defined by each company, their records and approval circuits, prepared from a description by AI agents. Search of documents by words and meaning, numbered sources in the answers. Export of all the data of a company, limits for each address, smaller requests, agents that work at the same time."],
   ["0.25.0", "Reports built by users, search of documents by meaning, AI agents that consult other agents."],
   ["0.24.0", "Retention rules and permanent deletion of documents, antivirus, S3 and Azure storage, backups."],

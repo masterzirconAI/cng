@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { day, decimal, money } from "../billing/types";
 import { api, download, type EntityAccess } from "../lib/api";
-import { Alert, Field, useAction, useLoad } from "../lib/ui";
+import { Alert, Field, useAction, useLoad, useTarget } from "../lib/ui";
 import { Decide } from "../people/common";
 import { today, type OrderRow, type Supplier } from "./types";
 
@@ -16,20 +16,22 @@ const STATUSES: Record<string, [string, string]> = { received: ["À valider", "i
 const comma = (n: number) => String(n).replace(".", ",");
 const pick = (i: Row): Form => ({ entity_id: i.entity_id, supplier_id: i.supplier_id, order_id: i.purchase_order_id ?? "", number: i.number, invoice_date: i.invoice_date, due_date: i.due_date, total_ht: comma(i.total_ht), total: comma(i.total) });
 
-export function SupplierInvoices({ base, entities, writable }: { base: string; entities: EntityAccess[]; writable: EntityAccess[] }) {
+export function SupplierInvoices({ base, entities, writable, target }: { base: string; entities: EntityAccess[]; writable: EntityAccess[]; target?: string | null }) {
   const { data, error, reload } = useLoad<{ items: Row[] }>(`${base}/supplier-invoices`);
   const [editing, setEditing] = useState<{ id?: string; form: Form } | null>(null);
   const [status, setStatus] = useState("");
+  const [search, setSearch] = useState("");
+  useTarget(target, data?.items, (i) => setSearch(i.number));
   const { busy, error: actionError, run } = useAction();
   if (editing) return <Edit base={base} writable={writable} initial={editing} onClose={() => { setEditing(null); reload(); }} />;
-  const rows = data?.items.filter((i) => !status || i.status === status) ?? [];
+  const rows = data?.items.filter((i) => (!status || i.status === status) && `${i.number} ${i.supplier}`.toLowerCase().includes(search.toLowerCase())) ?? [];
   const blank: Form = { entity_id: writable[0]?.id, supplier_id: "", order_id: "", number: "", invoice_date: "", due_date: "", total_ht: "", total: "" };
   return (
     <>
       <div className="title-row"><h1>Factures fournisseurs</h1>{writable.length > 0 && <button className="primary" onClick={() => setEditing({ form: blank })}>Enregistrer une facture</button>}</div>
       <Alert>{error || actionError}</Alert>
       <section className="panel">
-        <div className="filters"><select aria-label="État" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Tous les états</option>{Object.entries(STATUSES).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}</select></div>
+        <div className="filters"><input type="search" aria-label="Rechercher une facture" placeholder="Rechercher…" value={search} onChange={(e) => setSearch(e.target.value)} /><select aria-label="État" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Tous les états</option>{Object.entries(STATUSES).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}</select></div>
         <div className="table-wrap"><table>
           <thead><tr><th>Facture</th><th>Fournisseur</th>{entities.length > 1 && <th>Société</th>}<th>Échéance</th><th className="num">Total TTC</th><th>État</th><th /></tr></thead>
           <tbody>

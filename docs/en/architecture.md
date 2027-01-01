@@ -42,6 +42,7 @@ Each one has a folder in `backend/app/modules/`, a schema in the database and a 
 | `procurement`, `inventory` | `procurement`, `inventory` | Suppliers, orders, receipts, supplier invoices, stock |
 | `accounting` | `finance` | Ledger, VAT returns, balance sheet, bank reconciliation, closing, FEC export |
 | `people`, `payroll` | `hr`, `payroll` | Employees, contracts, leave, time, expenses, payroll preparation |
+| `imports` | `core` | Customers, products, suppliers, stock items, employees and leads from Excel or CSV files, and back |
 | `crm`, `projects` | `crm`, `projects` | Leads, opportunities, projects, tasks |
 | `documents` | `documents` | Files, versions, OCR, search, sharing, guests, approvals |
 | `workflow` | `workflow` | Approval circuits; structures defined by each company (fields, rights, records) and models of prompts. `ai/builder.py` holds the tools of the agents that propose them |

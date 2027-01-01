@@ -1,8 +1,11 @@
-from fastapi import APIRouter
-from pydantic import BaseModel, EmailStr
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, ConfigDict, EmailStr, StringConstraints
 
 from ...auth import Operator, Supabase, User, is_operator, needs_two_factor
-from ...tenants import load_access, tenant_license
+from ...tenants import Access, call, load_access, tenant_access, tenant_license
 
 router = APIRouter(prefix="/api/v1", tags=["accounts"])
 
@@ -31,12 +34,31 @@ def me(user: User, sb: Supabase):
                 "access": None if closed else access, "needs_two_factor": closed,
                 "features": (tenant_license(sb, m["tenant_id"]) or {"features": []})["features"],
             })
+    profile = sb.schema("iam").table("profiles").select("full_name,phone").eq("user_id", user.id).execute().data
     return {
-        "user": {"id": user.id, "email": user.email},
+        "user": {"id": user.id, "email": user.email} | (profile[0] if profile else {"full_name": None, "phone": None}),
         "is_operator": operator,
         "operator_needs_two_factor": operator and needs_two_factor(sb, user),
         "memberships": companies,
     }
+
+
+class Profile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    full_name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = ""
+    phone: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9+(). -]{0,30}$")] = ""
+
+
+@router.put("/me/profile", status_code=204)
+def save_profile(payload: Profile, user: User, sb: Supabase):
+    """One's own name, shown to the members of one's companies, and telephone."""
+    sb.schema("iam").rpc("save_profile", {"p_actor": user.id, "p_full_name": payload.full_name, "p_phone": payload.phone}).execute()
+
+
+@router.get("/tenants/{tenant_id}/search")
+def search(tenant_id: UUID, member: Annotated[Access, Depends(tenant_access)], sb: Supabase, q: Annotated[str, Query(min_length=2, max_length=100)]):
+    """Customers, documents, suppliers, orders, leads, projects, employees and files whose name contains the text, among those the caller can read."""
+    return {"items": call(sb, "core", "search", tenant_id, member.user, text=q)}
 
 
 class AccountToUnlock(BaseModel):
