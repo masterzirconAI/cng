@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000`, `20261231020000`, `20261231030000`, `20261231040000`, `20261231050000`, `20261231060000`, `20261231070000` et `20261231080000`, `20261231090000`, `20261231100000`, `20261231200000`, `20261231300000`, `20261231400000`, `20270101100000`, `20270101110000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000`, `20261231020000`, `20261231030000`, `20261231040000`, `20261231050000`, `20261231060000`, `20261231070000` et `20261231080000`, `20261231090000`, `20261231100000`, `20261231200000`, `20261231300000`, `20261231400000`, `20270101100000`, `20270101110000`, `20270101120000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -72,7 +72,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 312 points d'accès, dont 310 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 319 points d'accès, dont 317 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -220,12 +220,12 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 |---|---|---|---|---|
 | Fiches salariés, services, hiérarchie, lien avec un compte | Fait, avec droits par société | Pièces jointes, organigramme | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Chacun ne voit que ce qui le concerne | Fait. Les tables ne sont plus lisibles depuis le navigateur | | API : réussi | VERIFIED_OPERATIONAL |
-| Demande, validation, refus motivé, annulation d'un congé | Fait, demi-journées et 11 jours fériés de métropole | Calendrier d'équipe, temps partiel, Alsace-Moselle | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Contrats : CDI, CDD, alternance, stage | Brouillon, signature constatée, fin motivée, fichier. Un seul contrat signé à la fois, motif et date de fin exigés pour un CDD | Passage automatique à « signé » après la signature électronique du fichier, modèles, avenants, calcul de la durée maximale | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Demande, validation, refus motivé, annulation d'un congé | Fait, demi-journées et 11 jours fériés de métropole. Calendrier du mois : les collègues voient une absence sans son motif, réglable | Temps partiel, Alsace-Moselle | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Contrats : CDI, CDD, alternance, stage | Brouillon, signature constatée, fin motivée, fichier. Passe à « signé » tout seul quand tous ont signé le fichier. Un seul contrat signé à la fois, motif et date de fin exigés pour un CDD | Modèles, avenants, calcul de la durée maximale | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Salaires | Historique du brut mensuel, vu des RH et du salarié seulement | Primes, grilles | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Soldes de congés | Crédit manuel, individuel ou collectif, et acquisition automatique chaque mois : prorata d'embauche et de départ, part acquise pendant une absence, arrondi annuel, détail de chaque solde | Équivalences légales (4 semaines pour un mois), perte ou report des jours non pris, relecture par un spécialiste de la paie | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Feuilles de temps par semaine | Fait, avec validation et temps par projet | Centres de coût, heures supplémentaires, export | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Notes de frais avec justificatif | Fait, avec validation et suivi du remboursement | TVA récupérable, barème kilométrique, écritures comptables, OCR | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Notes de frais avec justificatif | Fait, avec validation, suivi du remboursement et écritures. TVA récupérable, part du carburant réglable. Barème kilométrique officiel de 2026 selon le véhicule et la distance de l'année, ou prix fixe | Nouveau barème à ajouter chaque année, lecture automatique du justificatif | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 
 ## Achats et stock
 
@@ -250,7 +250,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 |---|---|---|---|---|
 | Plan comptable français et journaux | 57 comptes de base, ajout libre | Import d'un plan existant | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Écritures équilibrées, validation définitive, annulation par écriture inverse | Fait. Une écriture validée est bloquée aussi dans la base | | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
-| Reprise des factures, avoirs, règlements, achats et frais | Fait, en brouillons à relire. TVA des services due au paiement du client, sauf option pour les débits | TVA des notes de frais, stocks, amortissements, paie | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Reprise des factures, avoirs, règlements, achats et frais | Fait, en brouillons à relire. TVA des services due au paiement du client, sauf option pour les débits | Stocks, amortissements, paie | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Balance, grand livre, résultat | Fait, balance exportée vers Excel | | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Déclaration de TVA | Lignes de la 3310-CA3 calculées, crédit reporté ou remboursé, écriture de fin de période, annulation de la dernière | Envoi à l'administration (à recopier sur impots.gouv.fr), déclaration annuelle CA12, Corse et outre-mer | Navigateur et API : réussi. Relecture par un expert-comptable à faire | IMPLEMENTED_NEEDS_TESTING |
 | Bilan et compte de résultat | Fait, avec l'exercice précédent et un PDF | Annexe, liasse fiscale, affectation du résultat | Navigateur et API : réussi, équilibre contrôlé sur 200 comptabilités tirées au hasard. Relecture par un expert-comptable à faire | IMPLEMENTED_NEEDS_TESTING |
@@ -313,7 +313,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| Demandes à valider et réponses | Fait pour les congés, le temps, les frais, les commandes, les factures fournisseurs, les tâches et les activités | Workflows configurables, délégation pendant une absence | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Demandes à valider et réponses | Fait pour les congés, le temps, les frais, les commandes, les factures fournisseurs, les tâches et les activités |  | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Rappels de dates | Fait : factures en retard, factures à payer, fins de contrat et d'essai, tâches, activités. Délais réglables. Stock bas signalé au moment où l'article passe sous son seuil | | API : réussi | PARTIALLY_IMPLEMENTED |
 | E-mail pour ce qui n'est pas lu | Fait, un seul message par personne, cinq essais, chacun peut le couper | Modèles, plusieurs fournisseurs, suivi des rejets, webhooks | Vrai envoi vers une boîte de test locale : réussi. Aucun fournisseur réel branché | IMPLEMENTED_NEEDS_TESTING |
 
@@ -348,7 +348,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
 | Circuits par entreprise | Commandes, factures fournisseurs, notes de frais et congés, par société et à partir d'un montant ou d'un nombre de jours. 10 étapes au maximum : responsable direct, rôle ou personne | Conditions par catégorie, étapes en parallèle, devis, documents et temps | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Décision | Étape par étape, refus motivé, notification avec lien. Le module reçoit le résultat et sa règle habituelle s'efface | Délégation pendant une absence | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Décision | Étape par étape, refus motivé, notification avec lien. Le module reçoit le résultat et sa règle habituelle s'efface. Remplacement pendant une absence, avec ou sans circuit, tracé |  | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Protection | Personne ne valide sa demande. Une étape vide revient à un administrateur. Une facture corrigée recommence le circuit | Aucun | API : réussi | VERIFIED_OPERATIONAL |
 | Relances | Délai réglable par entreprise | Escalade vers une autre personne | API : réussi | PARTIALLY_IMPLEMENTED |
 

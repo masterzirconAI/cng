@@ -1,4 +1,5 @@
 """Approval circuits: who approves what, from which amount and in which order."""
+from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
@@ -50,6 +51,13 @@ class CircuitDecision(Input):
     comment: Annotated[str, Field(max_length=1000)] = ""
 
 
+class Delegation(Input):
+    from_user_id: UUID | None = Field(None, description="Empty: the caller. Someone else needs `workflow.manage`")
+    to_user_id: UUID
+    starts_on: date
+    ends_on: date
+
+
 @router.get("")
 def get_approvals(tenant_id: UUID, member: Member, sb: Supabase):
     """What waits for the caller, what they sent and what they decided."""
@@ -60,6 +68,25 @@ def get_approvals(tenant_id: UUID, member: Member, sb: Supabase):
 def decide_request(tenant_id: UUID, request_id: UUID, payload: CircuitDecision, member: Member, sb: Supabase):
     """`pending` means that another step follows. A refusal needs a comment and ends the circuit."""
     return {"status": call(sb, "workflow", "decide", tenant_id, member.user, id=str(request_id), approved=payload.approved, comment=payload.comment)}
+
+
+@router.get("/delegations")
+def list_delegations(tenant_id: UUID, member: Member, sb: Supabase):
+    """Who stands in for whom, now or later. The caller's own ones, or all of them with `workflow.manage`."""
+    return call(sb, "workflow", "list_delegations", tenant_id, member.user)
+
+
+@router.post("/delegations", status_code=201)
+def create_delegation(tenant_id: UUID, payload: Delegation, member: Member, sb: Supabase):
+    """During these days, the other person can take the same decisions, except on their own requests."""
+    data = payload.model_dump(mode="json")
+    return {"id": call(sb, "workflow", "save_delegation", tenant_id, member.user, to=data["to_user_id"], starts_on=data["starts_on"], ends_on=data["ends_on"],
+                       **{"from": data["from_user_id"]})}
+
+
+@router.delete("/delegations/{delegation_id}", status_code=204)
+def cancel_delegation(tenant_id: UUID, delegation_id: UUID, member: Member, sb: Supabase):
+    call(sb, "workflow", "cancel_delegation", tenant_id, member.user, id=str(delegation_id))
 
 
 @router.get("/circuits")

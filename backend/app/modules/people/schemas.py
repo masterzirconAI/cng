@@ -9,6 +9,7 @@ Required = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
 Code = Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z0-9_-]{1,20}$")]
 Email = Annotated[EmailStr | None, BeforeValidator(lambda v: v or None)]
+Distance = Annotated[Decimal, Field(gt=0, le=10_000, decimal_places=1)]
 Hours = Annotated[Decimal, Field(gt=0, le=24, decimal_places=2)]
 
 
@@ -96,10 +97,31 @@ class Timesheet(Input):
 
 class Expense(Input):
     expense_date: date
-    category: Literal["transport", "meal", "lodging", "supplies", "mileage", "other"]
+    category: Literal["transport", "meal", "lodging", "supplies", "fuel", "toll", "mileage", "other"]
     description: Required
-    amount: Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=2)]  # euros, taxes included
+    amount: Annotated[Decimal | None, Field(gt=0, max_digits=12, decimal_places=2, description="Euros, taxes included. Computed for `mileage`")] = None
+    vat_amount: Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2, description="The VAT written on the receipt, 0 when it cannot be recovered")] = Decimal(0)
+    vehicle_id: UUID | None = Field(None, description="For `mileage`")
+    distance_km: Distance | None = Field(None, description="For `mileage`")
     submit: bool = False
+
+    @model_validator(mode="after")
+    def complete(self):
+        if self.category == "mileage":
+            if not self.vehicle_id or not self.distance_km:
+                raise ValueError("Choisissez le véhicule et indiquez la distance")
+            self.amount = None
+        elif self.amount is None or self.vehicle_id or self.distance_km:
+            raise ValueError("Indiquez le montant ; le véhicule et la distance servent aux frais kilométriques")
+        return self
+
+
+class Vehicle(Input):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    kind: Literal["car", "motorcycle", "moped"] = "car"
+    power: Annotated[int, Field(ge=1, le=100, description="Fiscal power, in CV")]
+    is_electric: bool = False
+    is_active: bool = True
 
 
 class Contract(Input):

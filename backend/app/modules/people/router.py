@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, File, Response, UploadFile
 from ...auth import Supabase
 from ...tenants import Access, call, require, require_feature, tenant_access
 from ..documents.service import send, store
-from .schemas import Contract, ContractEnd, Decision, Department, Employee, Expense, LeaveCredit, LeaveRequest, LeaveType, Salary, Timesheet
+from .schemas import Contract, ContractEnd, Decision, Department, Distance, Employee, Expense, LeaveCredit, LeaveRequest, LeaveType, Salary, Timesheet, Vehicle
 
 router = APIRouter(prefix="/api/v1/tenants/{tenant_id}")
 
@@ -109,6 +109,12 @@ def leave_overview(tenant_id: UUID, member: Member, sb: Supabase):
     return call(sb, "hr", "leave_overview", tenant_id, member.user)
 
 
+@router.get("/leave/calendar", tags=["leave"])
+def leave_calendar(tenant_id: UUID, month: date, member: Member, sb: Supabase):
+    """Absences of the month that contains this day. Colleagues of the same team are shown without the type, if the company allows it."""
+    return call(sb, "hr", "leave_calendar", tenant_id, member.user, month=str(month))
+
+
 @router.post("/leave/types", status_code=201, tags=["leave"])
 def create_leave_type(tenant_id: UUID, payload: LeaveType, hr: HrAdmin, sb: Supabase):
     return {"id": call(sb, "hr", "save_leave_type", tenant_id, hr.user, id=None, data=payload.model_dump(mode="json"))}
@@ -174,7 +180,7 @@ def decide_timesheet(tenant_id: UUID, timesheet_id: UUID, payload: Decision, mem
 
 def expense_params(payload: Expense) -> dict:
     data = payload.model_dump(mode="json")
-    return {"date": data.pop("expense_date")} | data
+    return {"date": data.pop("expense_date"), "vehicle": data.pop("vehicle_id")} | data
 
 
 @router.get("/expenses", tags=["expenses"])
@@ -185,6 +191,23 @@ def expense_overview(tenant_id: UUID, member: Member, sb: Supabase):
 @router.post("/expenses", status_code=201, tags=["expenses"])
 def create_expense(tenant_id: UUID, payload: Expense, member: ExpenseMember, sb: Supabase):
     return {"id": call(sb, "hr", "save_expense", tenant_id, member.user, id=None, **expense_params(payload))}
+
+
+@router.post("/expenses/vehicles", status_code=201, tags=["expenses"])
+def create_vehicle(tenant_id: UUID, payload: Vehicle, member: ExpenseMember, sb: Supabase):
+    """A vehicle of the caller, for the mileage scale."""
+    return {"id": call(sb, "hr", "save_vehicle", tenant_id, member.user, id=None, **payload.model_dump())}
+
+
+@router.put("/expenses/vehicles/{vehicle_id}", status_code=204, tags=["expenses"])
+def update_vehicle(tenant_id: UUID, vehicle_id: UUID, payload: Vehicle, member: ExpenseMember, sb: Supabase):
+    call(sb, "hr", "save_vehicle", tenant_id, member.user, id=str(vehicle_id), **payload.model_dump())
+
+
+@router.get("/expenses/mileage", tags=["expenses"])
+def mileage_amount(tenant_id: UUID, vehicle_id: UUID, expense_date: date, distance_km: Distance, member: ExpenseMember, sb: Supabase, expense_id: UUID | None = None):
+    """What a trip is worth, given the distance already declared this year with this vehicle."""
+    return {"amount": call(sb, "hr", "mileage_amount", tenant_id, member.user, vehicle=str(vehicle_id), date=str(expense_date), distance=str(distance_km), id=expense_id and str(expense_id))}
 
 
 @router.put("/expenses/{expense_id}", status_code=204, tags=["expenses"])

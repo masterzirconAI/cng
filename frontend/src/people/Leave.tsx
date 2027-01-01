@@ -3,6 +3,7 @@ import { day, decimal } from "../billing/types";
 import { api } from "../lib/api";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
 import { today } from "../purchasing/types";
+import { LeaveCalendar } from "./LeaveCalendar";
 import { Decide, NO_FILE, Status } from "./common";
 
 type LeaveType = { id: string; code: string; name: string; is_paid: boolean; requires_approval: boolean; tracks_balance: boolean; is_active: boolean } & Accrual;
@@ -63,6 +64,7 @@ export function Leave({ base }: { base: string }) {
           </tbody>
         </table></div>
       </section>
+      <LeaveCalendar base={base} />
       {others.length > 0 && (
         <section className="panel">
           <h2>Soldes</h2>

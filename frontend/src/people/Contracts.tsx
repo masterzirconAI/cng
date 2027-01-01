@@ -71,6 +71,7 @@ export function Contracts({ base, licensed }: { base: string; licensed: boolean 
             {!data.contracts.length && <tr><td colSpan={9}>Aucun contrat.</td></tr>}
           </tbody>
         </table></div>
+        {managed.length > 0 && data.contracts.some((c) => c.status === "draft") && <p className="muted">Un contrat dont le fichier est signé par tous dans Documents passe tout seul à l'état signé.</p>}
       </section>
       {data.employees.length > 0 && <section className="panel">
         <h2>Salaire</h2>

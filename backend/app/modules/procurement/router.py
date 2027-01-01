@@ -20,7 +20,7 @@ log = logging.getLogger("cng.procurement")
 
 Reader = Annotated[Access, Depends(require("procurement.read"))]
 Buyer = Annotated[Access, Depends(require("procurement.manage", "procurement"))]
-Approver = Annotated[Access, Depends(require("procurement.approve", "procurement"))]
+Approver = Annotated[Access, Depends(require("procurement.read", "procurement"))]  # with the right to approve, or standing in for someone who has it: checked by the database
 Payer = Annotated[Access, Depends(require("finance.manage", "procurement"))]
 Receiver = Annotated[Access, Depends(require_feature("procurement"))]  # buyers and stock managers: checked by the database
 
