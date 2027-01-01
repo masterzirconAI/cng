@@ -175,7 +175,7 @@ def test_contract_describes_every_endpoint():
                 assert "security" not in operation
             else:
                 assert path.startswith("/api/v1/") and operation["security"] and operation["tags"]
-                assert operation.get("x-permission") or path == "/api/v1/me", (method, path)
+                assert operation.get("x-permission") or path in ("/api/v1/me", "/api/v1/me/profile"), (method, path)
                 assert operation["responses"]["403"]["content"]["application/json"]["schema"]["$ref"].endswith("/Error")
     issue = schema["paths"]["/api/v1/tenants/{tenant_id}/billing/documents/{document_id}/issue"]["post"]
     assert (issue["x-permission"], issue["x-feature"]) == ("finance.manage", "finance")

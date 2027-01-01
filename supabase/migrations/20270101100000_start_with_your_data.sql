@@ -1,7 +1,7 @@
 -- A company brings its own files: customers, products, suppliers, stock items, employees and leads.
 -- Also: customers and products in the audit log, one's own name and telephone, and a search across the data.
 
-create function pg_temp.patch(p_function regproc, variadic p_pairs text[]) returns void language plpgsql as $$
+create or replace function pg_temp.patch(p_function regproc, variadic p_pairs text[]) returns void language plpgsql as $$
 declare v text := pg_get_functiondef(p_function); i integer := 1; begin
   while i < array_length(p_pairs, 1) loop
     if position(p_pairs[i] in v) = 0 then raise exception '% has changed: %', p_function, p_pairs[i]; end if;
@@ -232,3 +232,19 @@ revoke all on function billing.save_customer(uuid, uuid, uuid, jsonb), billing.s
 grant execute on function billing.save_customer(uuid, uuid, uuid, jsonb), billing.save_product(uuid, uuid, uuid, jsonb), core.import_file(uuid, uuid, text, uuid, jsonb, boolean, boolean),
   core.list_file(uuid, uuid, text, uuid), iam.save_profile(uuid, text, text), core.search(uuid, uuid, text) to service_role;
 grant select on iam.profiles to service_role;
+
+-- The rights of the reader are computed once for each request, not for each row: a list of 2,000 customers took seconds.
+create function private.readable_tenants(p_permission text) returns setof uuid
+language sql stable security definer set search_path = '' as $$
+  select tenant_id from iam.tenant_memberships where user_id = (select auth.uid()) and private.has_permission_somewhere(tenant_id, user_id, p_permission)
+$$;
+create function private.readable_entities(p_permission text) returns setof uuid
+language sql stable security definer set search_path = '' as $$
+  select unnest(private.entities_with(tenant_id, user_id, p_permission)) from iam.tenant_memberships where user_id = (select auth.uid())
+$$;
+revoke all on function private.readable_tenants(text), private.readable_entities(text) from public, anon;
+grant execute on function private.readable_tenants(text), private.readable_entities(text) to authenticated;
+alter policy billing_read on billing.customers using (tenant_id in (select private.readable_tenants('finance.read')));
+alter policy billing_read on billing.products using (tenant_id in (select private.readable_tenants('finance.read')));
+alter policy billing_read on billing.company_profiles using (entity_id in (select private.readable_entities('finance.read')));
+alter policy billing_read on billing.documents using (entity_id in (select private.readable_entities('finance.read')));

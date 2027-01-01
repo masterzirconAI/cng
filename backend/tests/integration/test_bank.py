@@ -22,7 +22,7 @@ class Bank(Ledger):
     def lines(self, matched=False):
         return self("GET", f"/bank-accounts/{self.bank}/lines?matched={matched}")["items"]
 
-    def report(self, until=TODAY):
+    def report(self, until=max(TODAY, TODAY.replace(month=1, day=31))):
         return self("GET", f"/bank-accounts/{self.bank}/report?until={until}")
 
 

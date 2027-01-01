@@ -50,7 +50,7 @@ def test_another_company_gets_nothing(company, platform, sign_up):
     http = TestClient(app, headers={"Authorization": f"Bearer {token}"})
     wrong = {}
     for method, path in ROUTES:
-        if path == "/api/v1/me":
+        if path in ("/api/v1/me", "/api/v1/me/profile"):  # one's own account
             continue
         limits._counts.clear()
         response = http.request(method, address(path, company.tenant))

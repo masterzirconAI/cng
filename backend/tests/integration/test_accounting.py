@@ -134,21 +134,21 @@ def test_credit_note_settles_its_invoice(books, company):
 def test_entries_from_purchases_and_expenses(books, company, staff):
     buyer, boss = staff("procurement_manager"), staff("tenant_admin")
     supplier = buyer("POST", "/suppliers", {"code": "S1", "name": "Bois & Cie"})["id"]
-    invoice = buyer("POST", "/supplier-invoices", {"entity_id": books.entity, "supplier_id": supplier, "number": "F1", "invoice_date": f"{TODAY.year}-01-05", "total_ht": 100, "total": 120})["id"]
+    invoice = buyer("POST", "/supplier-invoices", {"entity_id": books.entity, "supplier_id": supplier, "number": "F1", "invoice_date": str(TODAY), "total_ht": 100, "total": 120})["id"]
     year = books.year()
     body = {"entity_id": books.entity}
     assert books("POST", "/import", body, status=200)["created"] == 0  # not approved yet
     boss("POST", f"/supplier-invoices/{invoice}/decision", {"approved": True}, status=204)
     worker = staff("employee")
     boss("POST", "/employees", {"entity_id": books.entity, "employee_number": "1", "first_name": "Ana", "last_name": "B", "user_id": worker.user})
-    expense = worker("POST", "/expenses", {"expense_date": f"{TODAY.year}-01-06", "category": "meal", "description": "Repas", "amount": 30, "submit": True})["id"]
+    expense = worker("POST", "/expenses", {"expense_date": str(TODAY), "category": "meal", "description": "Repas", "amount": 30, "submit": True})["id"]
     boss("POST", f"/expenses/{expense}/decision", {"approved": True}, status=204)
     assert books("POST", "/import", body, status=200)["created"] == 2
     draft = next(e for e in books.entries(year) if e["source_type"] == "supplier_invoice")
     # The accountant picks a better account; the link with the invoice is kept.
-    books.entry([("613000", 100, 0), ("445660", 20, 0), ("401000", 0, 120)], id=draft["id"], day=f"{TODAY.year}-01-05", journal="AC", status=204, aux_code="S1", aux_name="Bois & Cie")
+    books.entry([("613000", 100, 0), ("445660", 20, 0), ("401000", 0, 120)], id=draft["id"], day=str(TODAY), journal="AC", status=204, aux_code="S1", aux_name="Bois & Cie")
     books.post(year)
-    boss("POST", f"/supplier-invoices/{invoice}/payment", {"paid_on": f"{TODAY.year}-01-07"}, status=204)
+    boss("POST", f"/supplier-invoices/{invoice}/payment", {"paid_on": str(TODAY)}, status=204)
     boss("POST", f"/expenses/{expense}/reimburse", status=204)
     assert books("POST", "/import", body, status=200)["created"] == 2
     books.post(year)
