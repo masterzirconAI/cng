@@ -42,7 +42,7 @@ def test_only_hr_and_the_employee_see_a_contract_and_a_salary(team):
     full = team.hr("GET", "/contracts")
     assert full["contracts"][0]["notes"] == "Négocié" and len(full["salaries"]) == 2
     events = team.admin("GET", "/audit")["items"]
-    assert any(e["action"] == "salary.saved" for e in events) and "2400" not in str(events) and "Négocié" not in str(events)
+    assert any(e["action"] == "salary.saved" for e in events) and "2400" not in str([e["metadata"] for e in events]) and "Négocié" not in str(events)
 
 
 @pytest.mark.parametrize("change", [

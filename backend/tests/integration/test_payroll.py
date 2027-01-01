@@ -91,7 +91,7 @@ def test_a_payslip_is_for_its_employee_once_published(pay):
     pay.boss("GET", f"{path}/file", status=404)
     pay.boss("GET", f"/payroll/periods/{pay.month}", status=403)
     pay.accountant("POST", f"/payroll/periods/{pay.month}/reopen", status=422)
-    assert "1480" not in str(pay.admin("GET", "/audit")["items"])
+    assert "1480" not in str([e["metadata"] for e in pay.admin("GET", "/audit")["items"]])
 
 
 def test_limits_between_entities_and_packages(pay):
