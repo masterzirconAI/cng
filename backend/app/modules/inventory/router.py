@@ -24,6 +24,8 @@ class StockItem(Input):
     unit: Required = "unité"
     min_quantity: Quantity = Decimal(0)
     is_active: bool = True
+    supplier: UUID | None = Field(default=None, alias="supplier_id")
+    order_quantity: Quantity = Decimal(0)  # ordered at least, when the item runs low
 
 
 class Warehouse(Input):

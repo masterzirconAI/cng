@@ -12,7 +12,8 @@ from ..documents.files import identify
 from ..documents.reading import Unreadable, ibans, read, sirens
 from ..documents.service import read_upload, send, store
 from ..people.schemas import Decision
-from .schemas import Order, OrderAction, Receipt, Supplier, SupplierInvoice, SupplierPayment
+from .pdf import render_order
+from .schemas import CreditUse, Order, OrderAction, OrderMail, Receipt, Restock, Supplier, SupplierInvoice, SupplierPayment
 
 router = APIRouter(prefix="/api/v1/tenants/{tenant_id}", tags=["purchasing"])
 log = logging.getLogger("cng.procurement")
@@ -58,6 +59,24 @@ def create_order(tenant_id: UUID, payload: Order, buyer: Buyer, sb: Supabase):
 @router.get("/purchase-orders/{order_id}")
 def get_order(tenant_id: UUID, order_id: UUID, reader: Reader, sb: Supabase):
     return call(sb, "procurement", "get_order", tenant_id, reader.user, id=str(order_id))
+
+
+@router.get("/purchase-orders/{order_id}/pdf", response_class=Response)
+def download_order(tenant_id: UUID, order_id: UUID, reader: Reader, sb: Supabase):
+    order = call(sb, "procurement", "order_document", tenant_id, reader.user, id=str(order_id))
+    return Response(render_order(order), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{order["number"]}.pdf"'})
+
+
+@router.post("/purchase-orders/{order_id}/mails", status_code=202)
+def send_order(tenant_id: UUID, order_id: UUID, payload: OrderMail, buyer: Buyer, sb: Supabase):
+    """Queues the order for the supplier, with its PDF. An approved order becomes ordered."""
+    return {"id": call(sb, "procurement", "send_order", tenant_id, buyer.user, id=str(order_id), **payload.model_dump())}
+
+
+@router.post("/purchase-orders/restock", status_code=201)
+def restock(tenant_id: UUID, payload: Restock, buyer: Buyer, sb: Supabase):
+    """Drafts one order per usual supplier for the items below their minimum, less what is already on order."""
+    return {"orders": call(sb, "procurement", "restock", tenant_id, buyer.user, entity=str(payload.entity_id))}
 
 
 @router.put("/purchase-orders/{order_id}", status_code=204)
@@ -133,8 +152,20 @@ def decide_invoice(tenant_id: UUID, invoice_id: UUID, payload: Decision, approve
 
 @router.post("/supplier-invoices/{invoice_id}/payment", status_code=204)
 def pay_invoice(tenant_id: UUID, invoice_id: UUID, payload: SupplierPayment, payer: Payer, sb: Supabase):
-    """Records that an approved invoice was paid. No payment is made."""
-    call(sb, "procurement", "pay_invoice", tenant_id, payer.user, id=str(invoice_id), paid_on=payload.paid_on.isoformat())
+    """Records that an approved invoice was paid, all or in part. No payment is made. For a credit note: the refund received."""
+    call(sb, "procurement", "pay_invoice", tenant_id, payer.user, id=str(invoice_id), **payload.model_dump(mode="json"))
+
+
+@router.post("/supplier-invoices/{invoice_id}/credit")
+def use_credit(tenant_id: UUID, invoice_id: UUID, payload: CreditUse, payer: Payer, sb: Supabase):
+    """Uses this credit note to pay an invoice of the same supplier, as far as both allow."""
+    return {"amount": call(sb, "procurement", "use_credit", tenant_id, payer.user, id=str(invoice_id), invoice=str(payload.invoice_id))}
+
+
+@router.delete("/supplier-payments/{payment_id}", status_code=204)
+def void_payment(tenant_id: UUID, payment_id: UUID, payer: Payer, sb: Supabase):
+    """The payment stays visible in the accounts, with the entry that cancels it."""
+    call(sb, "procurement", "void_payment", tenant_id, payer.user, id=str(payment_id))
 
 
 @router.put("/supplier-invoices/{invoice_id}/file")

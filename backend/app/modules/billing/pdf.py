@@ -85,13 +85,12 @@ def legal_notes(doc: dict, source: dict | None) -> list[str]:
     return notes
 
 
-def render_document(doc: dict, source: dict | None = None) -> bytes:
-    seller, customer = doc["seller"], doc["customer"]
-    title = f'{TITLES[doc["kind"]]} {doc["number"]}'
+def build_pdf(title: str, company: dict, story: list) -> bytes:
+    """A4 pages with the legal identity of the company at the bottom."""
     identity = " · ".join(x for x in (
-        " ".join(x for x in (seller["legal_name"], seller["legal_form"]) if x),
-        f'capital de {seller["share_capital"]}' if seller["share_capital"] else "",
-        f'SIREN {seller["siren"]}', seller["rcs"], seller["email"], seller["phone"],
+        " ".join(x for x in (company["legal_name"], company["legal_form"]) if x),
+        f'capital de {company["share_capital"]}' if company["share_capital"] else "",
+        f'SIREN {company["siren"]}', company["rcs"], company["email"], company["phone"],
     ) if x)
 
     def footer(canvas, pdf):
@@ -104,6 +103,42 @@ def render_document(doc: dict, source: dict | None = None) -> bytes:
         canvas.drawRightString(A4[0] - pdf.rightMargin, 20 * mm - 9, f"{title} · page {pdf.page}")
         canvas.restoreState()
 
+    out = BytesIO()
+    SimpleDocTemplate(
+        out, pagesize=A4, title=title, author=company["legal_name"],
+        leftMargin=18 * mm, rightMargin=18 * mm, topMargin=18 * mm, bottomMargin=26 * mm,
+    ).build(story, onFirstPage=footer, onLaterPages=footer)
+    return out.getvalue()
+
+
+def heading(title: str, dates: list[str], left: list, right: list) -> Table:
+    table = Table([[Paragraph(escape(title), TITLE), block(*dates, style=RIGHT)], [left, right]], colWidths=[90 * mm, 84 * mm])
+    table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, 0), 18)]))
+    return table
+
+
+def lines_table(rows: list, widths: list) -> Table:
+    table = Table(rows, colWidths=[w * mm for w in widths], repeatRows=1)
+    table.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, -1), 0.5, RULE),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f1f4fa")),
+        ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+    ]))
+    return table
+
+
+def totals_table(totals: list) -> Table:
+    table = Table(totals, colWidths=[58 * mm, 30 * mm], hAlign="RIGHT")
+    table.setStyle(TableStyle([
+        ("FONT", (0, 0), (-1, -1), FONT, 9), ("FONT", (0, -1), (-1, -1), BOLD, 11),
+        ("TEXTCOLOR", (0, 0), (-1, -1), INK), ("ALIGN", (1, 0), (1, -1), "RIGHT"), ("LINEABOVE", (0, -1), (-1, -1), 0.8, INK),
+    ]))
+    return table
+
+
+def render_document(doc: dict, source: dict | None = None) -> bytes:
+    seller, customer = doc["seller"], doc["customer"]
+    title = f'{TITLES[doc["kind"]]} {doc["number"]}'
     dates = [f'Date d\'émission : {day(doc["issue_date"])}']
     if doc["service_date"]:
         dates.append(f'Date de livraison ou de prestation : {day(doc["service_date"])}')
@@ -115,11 +150,7 @@ def render_document(doc: dict, source: dict | None = None) -> bytes:
     buyer = [block("CLIENT", style=SMALL), block(*party(customer))]
     if customer["delivery_address"]:
         buyer += [Spacer(1, 2 * mm), block("LIVRAISON", style=SMALL), block(customer["delivery_address"])]
-    head = Table([
-        [Paragraph(escape(title), TITLE), block(*dates, style=RIGHT)],
-        [[block("ÉMETTEUR", style=SMALL), block(*party(seller))], buyer],
-    ], colWidths=[90 * mm, 84 * mm])
-    head.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, 0), 18)]))
+    head = heading(title, dates, [block("ÉMETTEUR", style=SMALL), block(*party(seller))], buyer)
 
     rows = [[block(h, style=SMALL) for h in ("Désignation", "Quantité", "Prix unit. HT", "Remise", "TVA", "Total HT")]]
     for line in doc["lines"]:
@@ -129,30 +160,15 @@ def render_document(doc: dict, source: dict | None = None) -> bytes:
             block(rate(line["discount_percent"]) if Decimal(str(line["discount_percent"])) else "", style=RIGHT),
             block(rate(line["vat_rate"]), style=RIGHT), block(money(line["total_ht"]), style=RIGHT),
         ])
-    lines = Table(rows, colWidths=[66 * mm, 27 * mm, 26 * mm, 16 * mm, 14 * mm, 25 * mm], repeatRows=1)
-    lines.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, -1), 0.5, RULE),
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f1f4fa")),
-        ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-    ]))
+    lines = lines_table(rows, [66, 27, 26, 16, 14, 25])
 
     totals = [["Total HT", money(doc["total_ht"])]]
     if not seller["vat_exempt"]:
         totals += [[f'TVA {rate(v["rate"])} sur {money(v["base"])}', money(v["vat"])] for v in doc["vat_breakdown"]]
     totals.append(["Total TTC" if doc["kind"] != "credit_note" else "Total TTC de l'avoir", money(doc["total_ttc"])])
-    total_table = Table(totals, colWidths=[58 * mm, 30 * mm], hAlign="RIGHT")
-    total_table.setStyle(TableStyle([
-        ("FONT", (0, 0), (-1, -1), FONT, 9), ("FONT", (0, -1), (-1, -1), BOLD, 11),
-        ("TEXTCOLOR", (0, 0), (-1, -1), INK), ("ALIGN", (1, 0), (1, -1), "RIGHT"), ("LINEABOVE", (0, -1), (-1, -1), 0.8, INK),
-    ]))
 
-    story = [head, Spacer(1, 9 * mm), lines, Spacer(1, 5 * mm), KeepTogether([total_table])]
+    story = [head, Spacer(1, 9 * mm), lines, Spacer(1, 5 * mm), KeepTogether([totals_table(totals)])]
     if doc["notes"]:
         story += [Spacer(1, 6 * mm), block(doc["notes"])]
     story += [Spacer(1, 8 * mm), KeepTogether([block(*legal_notes(doc, source), style=SMALL)])]
-    out = BytesIO()
-    SimpleDocTemplate(
-        out, pagesize=A4, title=title, author=seller["legal_name"],
-        leftMargin=18 * mm, rightMargin=18 * mm, topMargin=18 * mm, bottomMargin=26 * mm,
-    ).build(story, onFirstPage=footer, onLaterPages=footer)
-    return out.getvalue()
+    return build_pdf(title, seller, story)

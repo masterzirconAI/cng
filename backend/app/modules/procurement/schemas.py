@@ -3,9 +3,9 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, Field, StringConstraints
+from pydantic import AfterValidator, EmailStr, Field, StringConstraints
 
-from ..billing.schemas import Country, Input, Money, Required, Siren, Text, VatRate
+from ..billing.schemas import Country, Input, MailBody, Money, Required, Siren, Subject, Text, VatRate
 from ..people.schemas import Code, Email
 
 Quantity = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=3)]
@@ -81,7 +81,25 @@ class SupplierInvoice(Input):
     due_date: date | None = None  # None: the payment terms of the supplier
     total_ht: Money
     total: Total
+    kind: Literal["invoice", "credit_note"] = "invoice"  # the amounts of a credit note are positive too
 
 
 class SupplierPayment(Input):
     paid_on: date
+    amount: Total | None = None  # None: all that remains
+    method: Literal["transfer", "card", "check", "cash", "direct_debit", "other"] = "transfer"
+    reference: Text = ""
+
+
+class CreditUse(Input):
+    invoice_id: UUID
+
+
+class OrderMail(Input):
+    recipient: EmailStr
+    subject: Subject
+    body: MailBody
+
+
+class Restock(Input):
+    entity_id: UUID

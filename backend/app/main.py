@@ -41,7 +41,7 @@ async def lifespan(_: FastAPI):
     usage.flush()
 
 
-app = FastAPI(title="CNG API", version="0.27.0", lifespan=lifespan)
+app = FastAPI(title="CNG API", version="0.28.0", lifespan=lifespan)
 http.install(app)
 app.add_middleware(
     CORSMiddleware,

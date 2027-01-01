@@ -6,7 +6,7 @@ import { Alert, Field, useAction, useLoad } from "../lib/ui";
 type Row = Line & { key: number };
 let nextKey = 0;
 const row = (line?: Partial<Line>): Row => ({
-  description: "", item_kind: "service", quantity: 1, unit: "unité", unit_price: "", discount_percent: 0, vat_rate: 20, ...line, key: nextKey++,
+  description: "", item_kind: "service", quantity: 1, unit: "unité", unit_price: "", discount_percent: 0, vat_rate: 20, product_id: null, ...line, key: nextKey++,
 });
 
 /** Preview only: the database computes the real totals when the draft is saved. */
@@ -33,7 +33,7 @@ export function Editor({ base, kind, document, entities, onSaved, onCancel }: {
     vat_category: document?.vat_category ?? "E", vat_note: document?.vat_note ?? "", notes: document?.notes ?? "",
   });
   const [rows, setRows] = useState<Row[]>(() => document?.lines.length
-    ? document.lines.map(({ description, item_kind, quantity, unit, unit_price, discount_percent, vat_rate }) => row({ description, item_kind, quantity, unit, unit_price, discount_percent, vat_rate }))
+    ? document.lines.map(({ description, item_kind, quantity, unit, unit_price, discount_percent, vat_rate, product_id }) => row({ description, item_kind, quantity, unit, unit_price, discount_percent, vat_rate, product_id }))
     : [row()]);
   const { busy, error, run } = useAction();
   const set = (change: Partial<typeof form>) => setForm({ ...form, ...change });
@@ -91,7 +91,7 @@ export function Editor({ base, kind, document, entities, onSaved, onCancel }: {
           <button type="button" className="secondary" onClick={() => setRows([...rows, row()])}>Ajouter une ligne</button>
           <select aria-label="Ajouter un produit" value="" onChange={(e) => {
             const p = products.data?.items.find((x) => x.id === e.target.value);
-            if (p) setRows([...rows.filter((r) => r.description || r.unit_price), row({ description: p.name, item_kind: p.item_kind, unit: p.unit, unit_price: p.unit_price, vat_rate: p.vat_rate })]);
+            if (p) setRows([...rows.filter((r) => r.description || r.unit_price), row({ description: p.name, item_kind: p.item_kind, unit: p.unit, unit_price: p.unit_price, vat_rate: p.vat_rate, product_id: p.id })]);
           }}>
             <option value="">Ajouter un produit…</option>
             {products.data?.items.filter((p) => !p.archived).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}

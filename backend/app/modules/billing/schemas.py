@@ -85,6 +85,7 @@ class Product(Input):
     unit: Required = "unité"
     unit_price: Money
     vat_rate: VatRate = Decimal(20)
+    stock_item_id: UUID | None = None  # leaves the stock when the invoice is issued
     archived: bool = False
 
 
@@ -96,6 +97,7 @@ class Line(Input):
     unit_price: Money
     discount_percent: Annotated[Decimal, Field(ge=0, le=100, decimal_places=2)] = Decimal(0)
     vat_rate: VatRate
+    product_id: UUID | None = None
 
 
 class DocumentUpdate(Input):

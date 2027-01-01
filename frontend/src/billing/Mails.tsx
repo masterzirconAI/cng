@@ -1,16 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
-import { day, type Document } from "./types";
+import { day, MAIL_STATES as STATES, moment, type Document } from "./types";
 
 type Text = { subject: string; body: string };
 type Mails = {
   enabled: boolean; recipient: string; message: Text | null; held: boolean; reminder: (Text & { level: number; due_on: string; automatic: boolean }) | null;
   items: { id: string; level: number; recipient: string; subject: string; status: keyof typeof STATES; automatic: boolean; created_at: string; sent_at: string | null }[];
 };
-const STATES = { queued: ["En attente", "info"], sending: ["En cours", "info"], sent: ["Envoyé", "good"], failed: ["Échec", "bad"], cancelled: ["Annulé", "neutral"] } as const;
 const LEVELS = ["Document", "Rappel 1", "Rappel 2", "Rappel 3"];
-const moment = (value: string) => new Date(value).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
 
 /** E-mails of one issued document: what was sent, and the next message. */
 export function DocumentMails({ path, doc, canWrite }: { path: string; doc: Document; canWrite: boolean }) {

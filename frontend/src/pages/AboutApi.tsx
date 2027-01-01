@@ -49,6 +49,7 @@ const LAYERS = [
 ];
 
 const CHANGELOG = [
+  ["0.28.0", "Supplier credit notes, payments by parts that can be cancelled, purchase orders as PDF sent by e-mail, low stock alerts, orders prepared for items running low, stock that leaves when an invoice is issued."],
   ["0.27.0", "Customers, products, suppliers, stock items, employees and leads loaded from CSV and Excel files. Excel exports. Search across the data of a company. Name and telephone of each person."],
   ["0.26.0", "Structures defined by each company, their records and approval circuits, prepared from a description by AI agents. Search of documents by words and meaning, numbered sources in the answers. Export of all the data of a company, limits for each address, smaller requests, agents that work at the same time."],
   ["0.25.0", "Reports built by users, search of documents by meaning, AI agents that consult other agents."],

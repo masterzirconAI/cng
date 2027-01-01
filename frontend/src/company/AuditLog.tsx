@@ -40,7 +40,7 @@ const ACTIONS: Record<string, string> = {
   "supplier.iban_changed": "IBAN d'un fournisseur modifié", "purchase_order.submitted": "Commande envoyée pour validation", "purchase_order.approved": "Commande validée",
   "purchase_order.rejected": "Commande refusée", "purchase_order.ordered": "Commande passée", "purchase_order.received": "Livraison reçue",
   "purchase_order.cancelled": "Commande annulée", "purchase_order.closed": "Commande close", "supplier_invoice.saved": "Facture fournisseur enregistrée",
-  "supplier_invoice.approved": "Facture fournisseur validée", "supplier_invoice.rejected": "Facture fournisseur refusée", "supplier_invoice.paid": "Facture fournisseur payée",
+  "supplier_invoice.approved": "Facture fournisseur validée", "supplier_invoice.rejected": "Facture fournisseur refusée", "supplier_invoice.paid": "Paiement d'une facture fournisseur", "supplier_credit.refunded": "Remboursement d'un fournisseur reçu", "supplier_credit.used": "Avoir fournisseur utilisé", "supplier_payment.voided": "Paiement d'un fournisseur annulé", "purchase_order.mailed": "Commande envoyée au fournisseur",
   "account.saved": "Compte enregistré", "fiscal_year.created": "Exercice créé", "entries.posted": "Écritures validées", "period.locked": "Période verrouillée",
   "fiscal_year.closed": "Exercice clos", "bank_account.saved": "Compte bancaire enregistré", "bank_statement.imported": "Relevé bancaire chargé", "vat_return.closed": "Déclaration de TVA arrêtée", "vat_return.cancelled": "Déclaration de TVA annulée", "fec.exported": "FEC exporté",
   "lead.saved": "Prospect enregistré", "lead.converted": "Prospect devenu client", "contact.saved": "Contact enregistré", "opportunity.saved": "Opportunité enregistrée",

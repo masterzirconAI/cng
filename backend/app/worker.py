@@ -15,6 +15,7 @@ from .modules.documents.reading import Unreadable, read
 from .modules.documents.service import fetch
 from .modules.documents.signing import seal_next, send_next_link
 from .modules.documents.storage import open_storage
+from .modules.procurement.pdf import render_order
 
 log = logging.getLogger("cng.worker")
 REMINDERS = 3600  # seconds between two looks at the dates
@@ -63,13 +64,17 @@ def send_next(sb, settings: dict) -> bool:
 
 
 def send_next_document(sb, settings: dict) -> bool:
-    """Sends one quote, invoice or reminder to a customer. False when there is nothing to send."""
+    """Sends one quote, invoice or reminder to a customer, or one order to a supplier. False when there is nothing to send."""
     db = sb.schema("billing")
     job = db.rpc("claim_mailing", {}).execute().data
     if not job:
         return False
     try:
-        number, content = document_pdf(sb, job["tenant_id"], job["document_id"])
+        if job.get("order_id"):
+            order = sb.schema("procurement").rpc("order_document", {"p_tenant": job["tenant_id"], "p_actor": None, "p_id": job["order_id"]}).execute().data
+            number, content = order["number"], render_order(order)
+        else:
+            number, content = document_pdf(sb, job["tenant_id"], job["document_id"])
         mail.send(settings, job["recipient"], job["subject"], job["body"], sender=job["sender"], reply_to=job["reply_to"] or "",
                   copy=job["reply_to"] if job["copy"] else "", pdf=(f"{number}.pdf", content))
     except Exception:  # tried again later, five times

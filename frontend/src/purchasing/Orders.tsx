@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { day, decimal, money, percent, VAT_RATES } from "../billing/types";
-import { api, type EntityAccess } from "../lib/api";
+import { day, decimal, MAIL_STATES, moment, money, percent, VAT_RATES } from "../billing/types";
+import { api, download, type EntityAccess } from "../lib/api";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
 import { Decide } from "../people/common";
 import { ORDER_STATUSES, quantity, today, type Order, type OrderLine, type OrderRow, type OrderStatus, type Stock, type Supplier } from "./types";
@@ -107,8 +107,10 @@ function Details({ base, entities, stock, id, onEdit, onClose }: Props & { id: s
   const path = `${base}/purchase-orders/${id}`;
   const { data: o, error, reload } = useLoad<Order>(path);
   const [receiving, setReceiving] = useState(false);
+  const [mailing, setMailing] = useState(false);
   const { busy, error: actionError, run } = useAction();
   if (!o) return error ? <Alert>{error}</Alert> : <p>Chargement…</p>;
+  const sendable = ["approved", "ordered", "partially_received", "received"].includes(o.status);
   const act = (action: string, label: string, className = "secondary") => <button className={className} disabled={busy} onClick={() => run(async () => { await api(`${path}/action`, { action }); reload(); })}>{label}</button>;
   return (
     <>
@@ -117,9 +119,11 @@ function Details({ base, entities, stock, id, onEdit, onClose }: Props & { id: s
         <h1>{o.number}<OrderBadge status={o.status} /></h1>
         <div className="actions">
           {o.can_receive && !receiving && <button className="primary" onClick={() => setReceiving(true)}>Recevoir la livraison</button>}
+          {sendable && <button className="secondary" disabled={busy} onClick={() => run(() => download(`${path}/pdf`, `${o.number}.pdf`))}>Télécharger le PDF</button>}
           {o.can_manage && <>
+            {sendable && !mailing && <button className={o.status === "approved" ? "primary" : "secondary"} onClick={() => setMailing(true)}>Envoyer au fournisseur</button>}
             {o.status === "draft" && act("submit", "Envoyer pour validation", "primary")}
-            {o.status === "approved" && act("order", "Marquer comme commandée", "primary")}
+            {o.status === "approved" && act("order", "Marquer comme commandée")}
             {["draft", "rejected"].includes(o.status) && <button className="secondary" onClick={() => onEdit(o)}>Modifier</button>}
             {o.status === "partially_received" && act("close", "Clore sans attendre le reste")}
             {["draft", "submitted", "approved", "rejected", "ordered"].includes(o.status) && act("cancel", "Annuler la commande")}
@@ -128,6 +132,7 @@ function Details({ base, entities, stock, id, onEdit, onClose }: Props & { id: s
       </div>
       <Alert>{error || actionError}</Alert>
       {o.can_decide && <section className="panel"><h2>Votre décision</h2><Decide path={path} subject={o.number} onDone={reload} /></section>}
+      {mailing && <Send path={path} order={o} onDone={() => { setMailing(false); reload(); }} onCancel={() => setMailing(false)} />}
       {receiving && <Receive base={base} order={o} stock={stock} onDone={() => { setReceiving(false); reload(); }} onCancel={() => setReceiving(false)} />}
       <section className="panel">
         <dl className="facts">
@@ -144,12 +149,38 @@ function Details({ base, entities, stock, id, onEdit, onClose }: Props & { id: s
         <p className="total">{money(o.total_ht)} HT · TVA {money(o.total - o.total_ht)} · <b>{money(o.total)} TTC</b></p>
         {o.notes && <p className="text">{o.notes}</p>}
       </section>
+      {o.mails.length > 0 && <section className="panel"><h2>E-mails au fournisseur</h2><div className="table-wrap"><table>
+        <thead><tr><th>Date</th><th>Destinataire</th><th>Statut</th></tr></thead>
+        <tbody>{o.mails.map((m) => <tr key={m.id}><td>{moment(m.sent_at ?? m.created_at)}</td><td className="text">{m.recipient}</td><td><span className={`status ${MAIL_STATES[m.status][1]}`}>{MAIL_STATES[m.status][0]}</span></td></tr>)}</tbody>
+      </table></div></section>}
       {o.receipts.length > 0 && <section className="panel"><h2>Réceptions</h2><div className="table-wrap"><table>
         <thead><tr><th>Date</th><th>Bon de livraison</th><th>Entrepôt</th><th>Reçu</th><th>Par</th></tr></thead>
         <tbody>{o.receipts.map((r) => <tr key={r.id}><td>{day(r.received_on)}</td><td>{r.reference || "—"}</td><td>{r.warehouse ?? "—"}</td><td>{r.lines.map((l) => `${l.description} : ${quantity(l.quantity, l.unit)}`).join(", ")}</td><td>{r.created_by ?? "—"}</td></tr>)}</tbody>
       </table></div></section>}
-      {o.invoices.length > 0 && <section className="panel"><h2>Factures reçues</h2><ul className="entries">{o.invoices.map((i) => <li key={i.id}>{i.number} : {money(i.total)} TTC{i.status === "rejected" && " (refusée)"}</li>)}</ul></section>}
+      {o.invoices.length > 0 && <section className="panel"><h2>Factures reçues</h2><ul className="entries">{o.invoices.map((i) => <li key={i.id}>{i.kind === "credit_note" && "Avoir "}{i.number} : {money(i.total)} TTC{i.status === "rejected" && " (refusée)"}</li>)}</ul></section>}
     </>
+  );
+}
+
+function Send({ path, order, onDone, onCancel }: { path: string; order: Order; onDone: () => void; onCancel: () => void }) {
+  const company = order.company ?? "";
+  const [form, setForm] = useState({
+    recipient: order.supplier_email, subject: `Bon de commande ${order.number}${company && ` - ${company}`}`,
+    body: `Bonjour,\n\nVeuillez trouver ci-joint notre bon de commande ${order.number}, d'un montant de ${money(order.total)} TTC.${order.expected_date ? `\nLivraison souhaitée le ${day(order.expected_date)}.` : ""}\n\nMerci de nous confirmer sa bonne réception.\n\nCordialement,\n${company}`.trim(),
+  });
+  const { busy, error, run } = useAction();
+  return (
+    <form className="panel" onSubmit={(e) => { e.preventDefault(); run(async () => { await api(`${path}/mails`, form); onDone(); }); }}>
+      <h2>Envoyer au fournisseur</h2>
+      <Alert>{error}</Alert>
+      <div className="fields">
+        <Field label="Destinataire"><input type="email" required value={form.recipient} onChange={(e) => setForm({ ...form, recipient: e.target.value })} /></Field>
+        <Field label="Objet"><input required maxLength={200} value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} /></Field>
+        <Field label="Message" wide><textarea required rows={9} maxLength={5000} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} /></Field>
+      </div>
+      <p className="muted">Le PDF {order.number} sera joint.{order.status === "approved" && " La commande passera à l'état « Commandée »."}</p>
+      <div className="actions"><button disabled={busy}>Envoyer</button><button type="button" className="secondary" onClick={onCancel}>Annuler</button></div>
+    </form>
   );
 }
 

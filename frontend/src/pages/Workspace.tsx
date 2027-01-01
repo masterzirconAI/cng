@@ -93,7 +93,7 @@ export function Workspace({ console, place, visit, membership, access, userId, o
         {tab === "invoices" && <Documents {...documents} kind="invoice" target={target} />}
         {tab === "quotes" && <Documents {...documents} kind="quote" target={target} />}
         {tab === "customers" && <Customers base={base} canWrite={canWrite} target={target} onImport={load("customers")} />}
-        {tab === "products" && <Products base={base} canWrite={canWrite} onImport={load("products")} />}
+        {tab === "products" && <Products base={base} stock={hasRight("inventory.read") ? `${root}/stock` : ""} canWrite={canWrite} onImport={load("products")} />}
         {tab === "accounting" && <Accounting base={root} entities={readable} licensed={licensed} />}
         {tab === "mails" && <MailTemplates base={base} canWrite={licensed && access.permissions.includes("finance.manage")} />}
         {tab === "settings" && <Settings base={base} canWrite={writable.includes(chosen)} entity={chosen} />}
@@ -111,7 +111,7 @@ export function Workspace({ console, place, visit, membership, access, userId, o
         {tab === "orders" && <Orders base={root} entities={buys} writable={buyers} stock={hasRight("inventory.read")} target={target} />}
         {tab === "supplier_invoices" && <SupplierInvoices base={root} entities={buys} writable={buyers} target={target} />}
         {tab === "suppliers" && <Suppliers base={root} canWrite={buyers.length > 0} target={target} onImport={load("suppliers")} />}
-        {tab === "stock" && <Stock base={root} entities={access.entities.filter((e) => e.permissions.includes("inventory.read"))} licensed={features.includes("inventory")} onImport={load("stock_items")} />}
+        {tab === "stock" && <Stock base={root} entities={access.entities.filter((e) => e.permissions.includes("inventory.read"))} licensed={features.includes("inventory")} onImport={load("stock_items")} suppliers={buys.length > 0 ? `${root}/suppliers` : ""} onOrders={() => open("orders")} />}
         {tab === "documents" && <Files tenantId={tenant.id} entities={access.entities} licensed={features.includes("documents")} admin={access.permissions.includes("tenant.manage")} target={target} />}
         {tab === "reports" && <Reports base={root} entities={access.entities} canManage={access.permissions.includes("tenant.manage")} />}
         {tab === "approvals" && <Approvals base={root} target={target} />}

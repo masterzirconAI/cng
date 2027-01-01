@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000`, `20261231020000`, `20261231030000`, `20261231040000`, `20261231050000`, `20261231060000`, `20261231070000` et `20261231080000`, `20261231090000`, `20261231100000`, `20261231200000`, `20261231300000`, `20261231400000`, `20270101100000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000`, `20261231020000`, `20261231030000`, `20261231040000`, `20261231050000`, `20261231060000`, `20261231070000` et `20261231080000`, `20261231090000`, `20261231100000`, `20261231200000`, `20261231300000`, `20261231400000`, `20270101100000`, `20270101110000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -72,7 +72,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 307 points d'accès, dont 305 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 312 points d'accès, dont 310 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -165,7 +165,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| Clients et produits | Fait, avec import, export Excel et trace dans le journal d'audit | Lien avec le stock | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Clients et produits | Fait, avec import, export Excel et trace dans le journal d'audit. Un produit relié à un article sort du stock à l'émission de la facture | Retour en stock automatique après un avoir | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | Devis, facture, avoir | Fait, numérotation sans trou, documents figés | Acomptes, factures récurrentes | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | Paiements partiels et annulation | Fait | Remboursements | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
 | PDF | Fait | Logo, relecture par un expert-comptable | API et contrôle visuel : réussi | VERIFIED_OPERATIONAL |
@@ -235,10 +235,10 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
 | Fournisseurs, IBAN contrôlé, changement d'IBAN tracé | Fait | Évaluation, contacts multiples | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Commande, validation par une autre personne à partir d'un montant réglable, envoi, annulation, clôture | Fait | Plusieurs niveaux de validation, PDF et e-mail au fournisseur, demandes d'achat | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Commande, validation par une autre personne à partir d'un montant réglable, envoi, annulation, clôture | Fait, avec PDF, envoi par e-mail au fournisseur et suivi de l'envoi. Validation à plusieurs niveaux par les circuits | Demandes d'achat, vrai fournisseur d'e-mails | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Réception partielle ou totale, entrée en stock automatique | Fait | Retours fournisseur | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Factures fournisseurs, fichier, écart entre facturé et reçu, validation, paiement constaté | Fait | Avoirs, paiements partiels, écritures comptables | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Stock par entrepôt, coût moyen pondéré, seuils, inventaire, transferts | Fait. Le stock ne peut pas devenir négatif, même avec des sorties simultanées | Lots, numéros de série, réservations, sortie automatique à la vente | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Factures fournisseurs, fichier, écart entre facturé et reçu, validation, paiement constaté | Fait. Avoirs, déduits d'une facture ou remboursés, paiements en plusieurs fois, annulation d'un paiement, paiement partiel depuis la banque, écritures et lettrage automatiques | Lignes de facture, fichier de virement | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
+| Stock par entrepôt, coût moyen pondéré, seuils, inventaire, transferts | Fait. Le stock ne peut pas devenir négatif, même avec des sorties simultanées. Sortie à l'émission d'une facture, alerte sous le seuil, brouillons de commande par fournisseur habituel | Lots, numéros de série, réservations | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 
 ## Comptabilité
 
@@ -314,7 +314,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
 | Demandes à valider et réponses | Fait pour les congés, le temps, les frais, les commandes, les factures fournisseurs, les tâches et les activités | Workflows configurables, délégation pendant une absence | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Rappels de dates | Fait : factures en retard, factures à payer, fins de contrat et d'essai, tâches, activités. Délais réglables | Stock bas | API : réussi | PARTIALLY_IMPLEMENTED |
+| Rappels de dates | Fait : factures en retard, factures à payer, fins de contrat et d'essai, tâches, activités. Délais réglables. Stock bas signalé au moment où l'article passe sous son seuil | | API : réussi | PARTIALLY_IMPLEMENTED |
 | E-mail pour ce qui n'est pas lu | Fait, un seul message par personne, cinq essais, chacun peut le couper | Modèles, plusieurs fournisseurs, suivi des rejets, webhooks | Vrai envoi vers une boîte de test locale : réussi. Aucun fournisseur réel branché | IMPLEMENTED_NEEDS_TESTING |
 
 ## Agents IA

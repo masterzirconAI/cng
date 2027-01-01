@@ -10,11 +10,11 @@ export type CustomerInput = {
 };
 export type Customer = CustomerInput & { id: string };
 export type ItemKind = "goods" | "service";
-export type ProductInput = { name: string; item_kind: ItemKind; unit: string; unit_price: number | string; vat_rate: number; archived: boolean };
+export type ProductInput = { name: string; item_kind: ItemKind; unit: string; unit_price: number | string; vat_rate: number; stock_item_id: string | null; archived: boolean };
 export type Product = ProductInput & { id: string };
 export type Line = {
   description: string; item_kind: ItemKind; quantity: number | string; unit: string;
-  unit_price: number | string; discount_percent: number | string; vat_rate: number;
+  unit_price: number | string; discount_percent: number | string; vat_rate: number; product_id: string | null;
 };
 export type Kind = "quote" | "invoice" | "credit_note";
 export type Status = "draft" | "issued" | "accepted" | "refused";
@@ -41,6 +41,9 @@ export const KINDS: Record<Kind, string> = { quote: "Devis", invoice: "Facture",
 export const METHODS: Record<string, string> = {
   transfer: "Virement", card: "Carte", check: "Chèque", cash: "Espèces", direct_debit: "Prélèvement", other: "Autre",
 };
+
+export const MAIL_STATES = { queued: ["En attente", "info"], sending: ["En cours", "info"], sent: ["Envoyé", "good"], failed: ["Échec", "bad"], cancelled: ["Annulé", "neutral"] } as const;
+export const moment = (value: string) => new Date(value).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
 
 const euro = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 export const money = (value: number) => euro.format(value);
