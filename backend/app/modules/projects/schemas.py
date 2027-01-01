@@ -27,6 +27,17 @@ class Project(Input):
     budget_amount: Money = Decimal(0)  # euros, before tax
 
 
+class ProjectCopy(Input):
+    code: Code
+    name: Required
+    customer_id: UUID | None = None
+    start_date: date | None = None  # due dates move by the same number of days
+
+
+class ProjectLink(Input):
+    project_id: UUID | None
+
+
 class Task(Input):
     title: Required
     description: Text = ""

@@ -1,3 +1,4 @@
+import { Duplicates } from "../crm/Duplicates";
 import { useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import type { Customer, CustomerInput } from "./types";
@@ -49,6 +50,7 @@ export function Customers({ base, canWrite, target, onImport }: { base: string; 
           <Field label="Délai de paiement en jours (vide : délai habituel)"><input type="number" min={0} max={60} value={form.payment_terms_days ?? ""} onChange={(e) => set({ payment_terms_days: e.target.value === "" ? null : Number(e.target.value) })} /></Field>
         </div>
         {id && <label className="check"><input type="checkbox" checked={form.archived} onChange={(e) => set({ archived: e.target.checked })} /> Archivé</label>}
+        <Duplicates base={base.replace(/\/billing$/, "")} name={form.name} email={form.email} phone={form.phone} siren={company ? form.siren : ""} except={id} />
         <div className="actions"><button disabled={busy}>Enregistrer</button><button type="button" className="secondary" onClick={() => setEditing(null)}>Annuler</button></div>
       </form>
     );

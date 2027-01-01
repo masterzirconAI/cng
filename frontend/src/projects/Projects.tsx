@@ -18,9 +18,11 @@ type Task = {
 };
 type Milestone = { id: string; name: string; due_on: string; reached_on: string | null; is_late: boolean };
 type Project = Row & {
-  description: string; budget_amount: number | null; opportunity_id: string | null; opportunity: string | null; team: Person[]; milestones: Milestone[]; task_list: Task[];
+  description: string; budget_amount: number | null; money: (Money & { time_counted: boolean }) | null; opportunity_id: string | null; opportunity: string | null; team: Person[]; milestones: Milestone[]; task_list: Task[];
   people: { name: string; hours: number; pending_hours: number }[];
 };
+type Money = { billed: number; purchases: number; committed: number; expenses: number; time: number; cost: number; margin: number };
+type Profit = Money & { id: string; code: string; name: string; status: Status; budget_amount: number };
 type Choices = { customers: Choice[]; people: Person[] };
 type Props = { base: string; entities: EntityAccess[]; writable: EntityAccess[]; crm: boolean; target?: string | null };
 
@@ -36,7 +38,7 @@ const spent = (p: Row) => (p.budget_hours ? `${hours(p.hours)} sur ${hours(p.bud
 export function Projects(props: Props) {
   const [view, setView] = useState<{ id?: string; project?: Project; edit?: boolean }>(props.target ? { id: props.target } : {});
   if (view.edit) return <Editor {...props} project={view.project} onSaved={(id) => setView({ id })} onCancel={() => setView({ id: view.project?.id })} />;
-  if (view.id) return <Details {...props} id={view.id} onEdit={(project) => setView({ project, edit: true })} onClose={() => setView({})} />;
+  if (view.id) return <Details key={view.id} {...props} id={view.id} onOpen={(id) => setView({ id })} onEdit={(project) => setView({ project, edit: true })} onClose={() => setView({})} />;
   return <List {...props} onOpen={(id) => setView({ id })} onNew={() => setView({ edit: true })} />;
 }
 
@@ -64,7 +66,26 @@ function List({ base, entities, writable, onOpen, onNew }: Props & { onOpen: (id
           </tbody>
         </table></div>
       </section>
+      <Profitability base={base} closed={closed} onOpen={onOpen} />
     </>
+  );
+}
+
+const rate = (m: Money) => (m.billed > 0 ? percent(Math.round((m.margin / m.billed) * 100)) : "—");
+
+function Profitability({ base, closed, onOpen }: { base: string; closed: boolean; onOpen: (id: string) => void }) {
+  const { data, error } = useLoad<{ items: Profit[] }>(`${base}/projects/profitability`);
+  const rows = data?.items.filter((p) => (closed || !["completed", "cancelled"].includes(p.status)) && (p.billed || p.cost || p.committed || p.budget_amount)) ?? [];
+  if (!rows.length) return <Alert>{error}</Alert>;
+  return (
+    <section className="panel" aria-label="Rentabilité">
+      <h2>Rentabilité</h2>
+      <p className="muted">Montants hors taxes. Le coût réunit les achats, les frais et le temps validés.</p>
+      <div className="table-wrap"><table>
+        <thead><tr><th>Projet</th><th className="num">Budget</th><th className="num">Facturé</th><th className="num">Coût</th><th className="num">Marge</th><th className="num">Taux</th></tr></thead>
+        <tbody>{rows.map((p) => <tr key={p.id}><td><button className="link-button" aria-label={`Ouvrir ${p.code}`} onClick={() => onOpen(p.id)}>{p.code} {p.name}</button></td><td className="num">{p.budget_amount ? money(p.budget_amount) : "—"}</td><td className="num">{money(p.billed)}</td><td className="num">{money(p.cost)}{p.budget_amount > 0 && p.cost > p.budget_amount && <div className="warning">Au-dessus du budget</div>}</td><td className="num">{money(p.margin)}</td><td className="num">{rate(p)}</td></tr>)}</tbody>
+      </table></div>
+    </section>
   );
 }
 
@@ -118,11 +139,12 @@ function Editor({ base, writable, crm, project: p, onSaved, onCancel }: Props & 
 type TaskForm = { id?: string; title: string; description: string; status: TaskStatus; priority: Priority; due_on: string; assignee_user_id: string; milestone_id: string };
 type MilestoneForm = { id?: string; name: string; due_on: string; reached_on: string };
 
-function Details({ base, id, onEdit, onClose }: Props & { id: string; onEdit: (project: Project) => void; onClose: () => void }) {
+function Details({ base, id, onEdit, onOpen, onClose }: Props & { id: string; onOpen: (id: string) => void; onEdit: (project: Project) => void; onClose: () => void }) {
   const path = `${base}/projects/${id}`;
   const { data: p, error, reload } = useLoad<Project>(path);
   const [task, setTask] = useState<TaskForm | null>(null);
   const [milestone, setMilestone] = useState<MilestoneForm | null>(null);
+  const [copying, setCopying] = useState(false);
   const [mine, setMine] = useState(false);
   const { busy, error: actionError, run } = useAction();
   if (!p) return error ? <Alert>{error}</Alert> : <p>Chargement…</p>;
@@ -134,13 +156,38 @@ function Details({ base, id, onEdit, onClose }: Props & { id: string; onEdit: (p
   return (
     <>
       <button className="link-button back" onClick={onClose}>← Retour à la liste</button>
-      <div className="title-row"><h1>{p.code} {p.name} <Badge project={p} /></h1>{p.can_manage && <button className="secondary" onClick={() => onEdit(p)}>Modifier le projet</button>}</div>
+      <div className="title-row"><h1>{p.code} {p.name} <Badge project={p} /></h1>{p.can_manage && <div className="actions"><button className="secondary" onClick={() => onEdit(p)}>Modifier le projet</button>{!copying && <button className="secondary" onClick={() => setCopying(true)}>Dupliquer</button>}</div>}</div>
+      {copying && <form className="panel" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(async () => onOpen((await api<{ id: string }>(`${path}/copy`, { code: f.get("code"), name: f.get("name"), start_date: f.get("start") || null, customer_id: f.has("customer") ? p.customer_id : null })).id)); }}>
+        <h2>Dupliquer {p.code}</h2>
+        <p className="muted">Les tâches, les jalons et l'équipe sont repris. Les échéances se décalent avec la date de début.</p>
+        <div className="fields">
+          <Field label="Code"><input name="code" required maxLength={20} pattern="[A-Za-z0-9_\-]+" /></Field>
+          <Field label="Nom du projet"><input name="name" required maxLength={500} defaultValue={p.name} /></Field>
+          <Field label="Début"><input type="date" name="start" defaultValue={today()} /></Field>
+        </div>
+        {p.customer && <label className="check"><input type="checkbox" name="customer" defaultChecked /> Garder le client {p.customer}</label>}
+        <div className="actions"><button disabled={busy}>Créer la copie</button><button type="button" className="secondary" onClick={() => setCopying(false)}>Annuler</button></div>
+      </form>}
       <Alert>{error || actionError}</Alert>
       <div className="metrics">
         <article className="metric"><span>Tâches terminées</span><strong>{p.tasks_done} / {p.tasks}</strong><small>{p.tasks ? percent(Math.round((p.tasks_done / p.tasks) * 100)) : "aucune tâche"}</small></article>
         <article className="metric"><span>Temps validé</span><strong>{hours(p.hours)}</strong><small>{p.budget_hours ? `sur ${hours(p.budget_hours)} prévues` : "sans budget de temps"}{p.pending_hours > 0 && `, ${hours(p.pending_hours)} à valider`}</small></article>
         {p.budget_amount !== null && <article className="metric"><span>Budget</span><strong>{money(p.budget_amount)}</strong><small>HT</small></article>}
       </div>
+      {p.money && <section className="panel" aria-label="Argent du projet">
+        <h2>Coût et marge</h2>
+        <div className="table-wrap"><table>
+          <tbody>
+            <tr><th scope="row">Facturé au client, avoirs déduits</th><td className="num">{money(p.money.billed)}</td></tr>
+            <tr><th scope="row">Achats validés</th><td className="num">{money(0 - p.money.purchases)}</td></tr>
+            <tr><th scope="row">Notes de frais acceptées</th><td className="num">{money(0 - p.money.expenses)}</td></tr>
+            <tr><th scope="row">Temps validé</th><td className="num">{p.money.time_counted ? money(0 - p.money.time) : "non compté"}</td></tr>
+            <tr><th scope="row"><b>Marge ({rate(p.money)})</b></th><td className="num"><b>{money(p.money.margin)}</b></td></tr>
+            {p.money.committed > 0 && <tr><th scope="row">Commandé, pas encore facturé par les fournisseurs</th><td className="num">{money(p.money.committed)}</td></tr>}
+          </tbody>
+        </table></div>
+        <p className="muted">Hors taxes. Une facture, une commande ou une dépense entre dans le projet quand vous le choisissez sur sa fiche ; ce qui en découle suit.{!p.money.time_counted && " Pour compter le temps, indiquez le coût d'une heure dans Réglages."}</p>
+      </section>}
       <section className="panel">
         <dl className="facts">
           <div><dt>Client</dt><dd>{p.customer ?? "Projet interne"}</dd></div><div><dt>Chef de projet</dt><dd>{p.manager ?? "—"}</dd></div>

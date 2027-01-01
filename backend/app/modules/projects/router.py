@@ -1,18 +1,20 @@
 """Projects, tasks and milestones. Members without `projects.read` see the projects they work on: the database checks it."""
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
 
 from ...auth import Supabase
 from ...tenants import Access, call, require, require_feature, tenant_access
-from .schemas import Milestone, Project, Task, TaskStatus
+from .schemas import Milestone, Project, ProjectCopy, ProjectLink, Task, TaskStatus
 
 router = APIRouter(prefix="/api/v1/tenants/{tenant_id}/projects", tags=["projects"])
 
 Member = Annotated[Access, Depends(tenant_access)]
 Worker = Annotated[Access, Depends(require_feature("projects"))]
 Manager = Annotated[Access, Depends(require("projects.manage", "projects"))]
+
+Linked = Literal["document", "supplier_invoice", "purchase_order", "expense"]  # document: a quote, an invoice or a credit note
 
 
 @router.get("")
@@ -30,6 +32,31 @@ def create_project(tenant_id: UUID, payload: Project, manager: Manager, sb: Supa
 def list_choices(tenant_id: UUID, manager: Manager, sb: Supabase):
     """The customers and members a project can be given."""
     return call(sb, "projects", "choices", tenant_id, manager.user)
+
+
+@router.get("/profitability")
+def get_profitability(tenant_id: UUID, member: Member, sb: Supabase):
+    """Income, costs and margin of the projects the caller manages, or whose finances they may read. Before tax."""
+    return {"items": call(sb, "projects", "profitability", tenant_id, member.user)}
+
+
+@router.get("/links/{kind}/{subject_id}")
+def get_link(tenant_id: UUID, kind: Linked, subject_id: UUID, member: Member, sb: Supabase):
+    """The project of a document, and those it can be put in."""
+    return call(sb, "projects", "get_link", tenant_id, member.user, kind=kind, id=str(subject_id))
+
+
+@router.put("/links/{kind}/{subject_id}", status_code=204)
+def set_link(tenant_id: UUID, kind: Linked, subject_id: UUID, payload: ProjectLink, worker: Worker, sb: Supabase):
+    """Even once the document is issued: only the follow-up of the project changes. What was made from it follows."""
+    call(sb, "projects", "set_link", tenant_id, worker.user, kind=kind, id=str(subject_id), project=payload.project_id and str(payload.project_id))
+
+
+@router.post("/{project_id}/copy", status_code=201)
+def copy_project(tenant_id: UUID, project_id: UUID, payload: ProjectCopy, manager: Manager, sb: Supabase):
+    """Same tasks, milestones and team. Nothing is done yet, and no time or document is taken over."""
+    data = payload.model_dump(mode="json")
+    return {"id": call(sb, "projects", "copy_project", tenant_id, manager.user, id=str(project_id), customer=data.pop("customer_id"), **data)}
 
 
 @router.get("/{project_id}")

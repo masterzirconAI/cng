@@ -22,6 +22,14 @@ class Lead(Input):
     owner_user_id: UUID | None = None
 
 
+class DuplicateSearch(Input):
+    name: Text = ""
+    email: Text = ""  # may still be half typed
+    phone: Text = ""
+    siren: Text = ""
+    except_id: UUID | None = None  # the record being edited
+
+
 class Conversion(Input):
     entity_id: UUID
     customer_id: UUID | None = None  # None: creates the customer from the lead

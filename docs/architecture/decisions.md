@@ -67,3 +67,6 @@
 65. **Un trajet vaut ce qu'il ajoute au total de l'année.** Le barème kilométrique change selon la distance annuelle du véhicule. CNG calcule donc la différence entre le total avec et sans ce trajet. Un véhicule déjà utilisé garde sa puissance. Le barème le plus récent sert tant que le suivant n'est pas ajouté.
 66. **Un remplaçant décide avec les droits de la personne absente, jamais plus.** Le droit dure le temps du remplacement et ne se transmet pas. Personne ne valide sa propre demande par ce moyen. La décision garde les deux noms quand elle suit un circuit.
 67. **La signature électronique du fichier signe le contrat.** Si un autre contrat couvre la même période, la signature reste valable, le contrat reste en brouillon et les ressources humaines sont prévenues.
+68. **Le projet d'un document est un lien à part.** Une facture émise ne change jamais, mais on doit pouvoir la ranger dans un projet plus tard. La facture suit son devis, l'avoir sa facture, la facture fournisseur sa commande. On peut corriger chaque lien.
+69. **La marge ne montre pas les salaires par défaut.** Le temps compte avec un coût moyen par heure. Le calcul avec les vrais salaires est au choix de l'entreprise, avec un avertissement.
+70. **Un doublon est signalé, jamais bloqué.** Deux sociétés peuvent porter le même nom. La personne voit pourquoi CNG doute, puis décide.

@@ -5,8 +5,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 
 from ...auth import Supabase
-from ...tenants import Access, call, require
-from .schemas import Activity, Contact, Conversion, Lead, Opportunity
+from ...tenants import Access, call, require, tenant_access
+from .schemas import Activity, Contact, Conversion, DuplicateSearch, Lead, Opportunity
 
 router = APIRouter(prefix="/api/v1/tenants/{tenant_id}/crm", tags=["crm"])
 
@@ -18,6 +18,13 @@ Seller = Annotated[Access, Depends(require("crm.manage", "crm"))]
 def list_choices(tenant_id: UUID, reader: Reader, sb: Supabase):
     """The customers, and the members who can follow a lead or an opportunity."""
     return call(sb, "crm", "choices", tenant_id, reader.user)
+
+
+@router.post("/duplicates")
+def find_duplicates(tenant_id: UUID, payload: DuplicateSearch, member: Annotated[Access, Depends(tenant_access)], sb: Supabase):
+    """Customers and leads that look like this one: same SIREN, name, e-mail or phone. Needs `crm.read` or `finance.read`. Nothing is blocked."""
+    data = payload.model_dump(mode="json")
+    return {"items": call(sb, "crm", "find_duplicates", tenant_id, member.user, **{"except": data.pop("except_id")}, **data)}
 
 
 @router.get("/leads")

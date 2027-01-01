@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api, download, type EntityAccess } from "../lib/api";
+import { ProjectLink } from "../projects/ProjectLink";
 import { Editor } from "./Editor";
 import { DocumentMails } from "./Mails";
 import { day, decimal, KINDS, METHODS, money, percent, type Document } from "./types";
@@ -7,8 +8,8 @@ import { Alert, Badge, Field, useAction, useLoad } from "../lib/ui";
 
 const today = () => new Date().toLocaleDateString("sv-SE");
 
-export function DocumentView({ base, id, entities, writable, onOpen, onClose }: {
-  base: string; id: string; entities: EntityAccess[]; writable: EntityAccess[]; onOpen: (id: string) => void; onClose: () => void;
+export function DocumentView({ base, id, entities, writable, projects, onOpen, onClose }: {
+  base: string; id: string; entities: EntityAccess[]; writable: EntityAccess[]; projects: boolean; onOpen: (id: string) => void; onClose: () => void;
 }) {
   const path = `${base}/documents/${id}`;
   const { data: doc, error, reload } = useLoad<Document>(path);
@@ -56,6 +57,7 @@ export function DocumentView({ base, id, entities, writable, onOpen, onClose }: 
           </div>
         </div>
       )}
+      {projects && <ProjectLink base={base.replace(/\/billing$/, "")} kind="document" id={doc.id} name={doc.number ?? "ce brouillon"} />}
       <section className="panel">
         <dl className="facts">
           {entities.length > 1 && <div><dt>Société</dt><dd>{entities.find((e) => e.id === doc.entity_id)?.name}</dd></div>}

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { day, decimal, money } from "../billing/types";
 import { api, download } from "../lib/api";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
+import { ProjectLink } from "../projects/ProjectLink";
 import { Decide, NO_FILE, Status } from "./common";
 
 type Input = { expense_date: string; category: string; description: string; amount: number | string; vat_amount: number | string; vehicle_id: string | null; distance_km: number | string | null };
@@ -19,9 +20,10 @@ type Vehicle = VehicleInput & { id: string };
 type Overview = { me: string | null; items: Expense[]; vehicles: Vehicle[]; mileage_rate: number };
 const VEHICLES: Record<string, string> = { car: "Voiture", motorcycle: "Moto ou scooter de plus de 50 cm³", moped: "Cyclomoteur" };
 
-export function Expenses({ base }: { base: string }) {
+export function Expenses({ base, projects }: { base: string; projects: boolean }) {
   const { data, error, reload } = useLoad<Overview>(`${base}/expenses`);
   const [editing, setEditing] = useState<{ id?: string; form: Input; hasReceipt?: boolean } | null>(null);
+  const [linking, setLinking] = useState<string | null>(null);
   const { busy, error: actionError, run } = useAction();
   if (!data) return error ? <Alert>{error}</Alert> : <p>Chargement…</p>;
   if (editing) return <Edit base={base} vehicles={data.vehicles} rate={data.mileage_rate} initial={editing} onClose={() => { setEditing(null); reload(); }} />;
@@ -43,6 +45,8 @@ export function Expenses({ base }: { base: string }) {
                 <td><Status value={x.status} comment={x.decision_comment} /></td>
                 <td>{x.can_decide && <Decide path={`${base}/expenses/${x.id}`} subject={title(x)} onDone={reload} />}
                   {x.can_reimburse && <button className="link-button" disabled={busy} aria-label={`Marquer remboursée : ${title(x)}`} onClick={() => run(async () => { await api(`${base}/expenses/${x.id}/reimburse`, undefined, "POST"); reload(); })}>Marquer remboursée</button>}
+                  {projects && <div className="row-actions"><button className="link-button" aria-expanded={linking === x.id} aria-label={`Projet de la dépense : ${title(x)}`} onClick={() => setLinking(linking === x.id ? null : x.id)}>Projet</button></div>}
+                  {linking === x.id && <ProjectLink base={base} kind="expense" id={x.id} name={title(x)} />}
                   {x.own && ["draft", "rejected"].includes(x.status) && <div className="row-actions"><button className="link-button" aria-label={`Modifier : ${title(x)}`} onClick={() => setEditing({ id: x.id, form: pick(x), hasReceipt: !!x.receipt })}>Modifier</button>
                     {x.status === "draft" && <button className="link-button" disabled={busy} aria-label={`Supprimer : ${title(x)}`} onClick={() => run(async () => { await api(`${base}/expenses/${x.id}`, undefined, "DELETE"); reload(); })}>Supprimer</button>}</div>}</td></tr>
             ))}

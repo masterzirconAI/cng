@@ -69,7 +69,7 @@ export function Workspace({ console, place, visit, membership, access, userId, o
   const root = `/api/v1/tenants/${tenant.id}`, base = `${root}/billing`;
   const canWrite = writable.length > 0;
   const chosen = readable.find((e) => e.id === entity) ?? readable[0];
-  const documents = { base, entity, entities: readable, writable };
+  const documents = { base, entity, entities: readable, writable, projects: features.includes("projects") };
 
   const load = (kind: string) => (sections.some((s) => s.pages.some((p) => p.id === "imports")) ? () => open("imports", kind) : undefined);
 
@@ -107,9 +107,9 @@ export function Workspace({ console, place, visit, membership, access, userId, o
         {tab === "leave" && <Leave base={root} />}
         {tab === "time" && <Time base={root} />}
         {tab === "payroll" && <Payroll base={root} entities={access.entities} licensed={features.includes("payroll")} />}
-        {tab === "expenses" && <Expenses base={root} />}
-        {tab === "orders" && <Orders base={root} entities={buys} writable={buyers} stock={hasRight("inventory.read")} target={target} />}
-        {tab === "supplier_invoices" && <SupplierInvoices base={root} entities={buys} writable={buyers} target={target} />}
+        {tab === "expenses" && <Expenses base={root} projects={features.includes("projects")} />}
+        {tab === "orders" && <Orders base={root} projects={features.includes("projects")} entities={buys} writable={buyers} stock={hasRight("inventory.read")} target={target} />}
+        {tab === "supplier_invoices" && <SupplierInvoices base={root} projects={features.includes("projects")} entities={buys} writable={buyers} target={target} />}
         {tab === "suppliers" && <Suppliers base={root} canWrite={buyers.length > 0} target={target} onImport={load("suppliers")} />}
         {tab === "stock" && <Stock base={root} entities={access.entities.filter((e) => e.permissions.includes("inventory.read"))} licensed={features.includes("inventory")} onImport={load("stock_items")} suppliers={buys.length > 0 ? `${root}/suppliers` : ""} onOrders={() => open("orders")} />}
         {tab === "documents" && <Files tenantId={tenant.id} entities={access.entities} licensed={features.includes("documents")} admin={access.permissions.includes("tenant.manage")} target={target} />}

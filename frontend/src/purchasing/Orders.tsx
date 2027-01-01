@@ -2,10 +2,11 @@ import { useState, type FormEvent } from "react";
 import { day, decimal, MAIL_STATES, moment, money, percent, VAT_RATES } from "../billing/types";
 import { api, download, type EntityAccess } from "../lib/api";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
+import { ProjectLink } from "../projects/ProjectLink";
 import { Decide } from "../people/common";
 import { ORDER_STATUSES, quantity, today, type Order, type OrderLine, type OrderRow, type OrderStatus, type Stock, type Supplier } from "./types";
 
-type Props = { base: string; entities: EntityAccess[]; writable: EntityAccess[]; stock: boolean; target?: string | null };
+type Props = { base: string; entities: EntityAccess[]; writable: EntityAccess[]; stock: boolean; projects: boolean; target?: string | null };
 export const OrderBadge = ({ status }: { status: OrderStatus }) => <span className={`status ${ORDER_STATUSES[status][1]}`}>{ORDER_STATUSES[status][0]}</span>;
 const NO_STOCK: Stock = { warehouses: [], products: [] };
 
@@ -103,7 +104,7 @@ function Editor({ base, writable, stock, order, onSaved, onCancel }: Props & { o
   );
 }
 
-function Details({ base, entities, stock, id, onEdit, onClose }: Props & { id: string; onEdit: (order: Order) => void; onClose: () => void }) {
+function Details({ base, entities, stock, projects, id, onEdit, onClose }: Props & { id: string; onEdit: (order: Order) => void; onClose: () => void }) {
   const path = `${base}/purchase-orders/${id}`;
   const { data: o, error, reload } = useLoad<Order>(path);
   const [receiving, setReceiving] = useState(false);
@@ -131,6 +132,7 @@ function Details({ base, entities, stock, id, onEdit, onClose }: Props & { id: s
         </div>
       </div>
       <Alert>{error || actionError}</Alert>
+      {projects && <ProjectLink base={base} kind="purchase_order" id={o.id} name={o.number} />}
       {o.can_decide && <section className="panel"><h2>Votre décision</h2><Decide path={path} subject={o.number} onDone={reload} /></section>}
       {mailing && <Send path={path} order={o} onDone={() => { setMailing(false); reload(); }} onCancel={() => setMailing(false)} />}
       {receiving && <Receive base={base} order={o} stock={stock} onDone={() => { setReceiving(false); reload(); }} onCancel={() => setReceiving(false)} />}

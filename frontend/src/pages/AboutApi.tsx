@@ -49,6 +49,7 @@ const LAYERS = [
 ];
 
 const CHANGELOG = [
+  ["0.30.0", "Opportunities won when their quote is accepted, possible duplicates shown, projects with their income, costs and margin, and projects that can be copied."],
   ["0.29.0", "Expenses with their VAT, mileage paid at the official scale, a calendar of absences, approvals handed over during an absence, contracts signed at the end of the electronic signature."],
   ["0.28.0", "Supplier credit notes, payments by parts that can be cancelled, purchase orders as PDF sent by e-mail, low stock alerts, orders prepared for items running low, stock that leaves when an invoice is issued."],
   ["0.27.0", "Customers, products, suppliers, stock items, employees and leads loaded from CSV and Excel files. Excel exports. Search across the data of a company. Name and telephone of each person."],

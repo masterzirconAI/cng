@@ -3,6 +3,7 @@ import { decimal } from "../billing/types";
 import { api, type EntityAccess } from "../lib/api";
 import { Alert, Field, useAction, useLoad, useTarget } from "../lib/ui";
 import { ActivityForm, newActivity } from "./Activities";
+import { Duplicates } from "./Duplicates";
 import { LEAD_STATUSES, type Choices, type Lead } from "./types";
 
 type Form = Omit<Lead, "id" | "owner" | "customer_id" | "created_at" | "owner_user_id"> & { id?: string; owner_user_id: string };
@@ -40,6 +41,7 @@ export function Leads({ base, writable, userId, target, onImport }: { base: stri
           <Field label="Suivi par"><select value={form.owner_user_id} onChange={(e) => set({ owner_user_id: e.target.value })}><option value="">Personne</option>{choices?.owners.map((o) => <option key={o.id} value={o.id}>{o.email}</option>)}</select></Field>
           <Field label="Notes" wide><textarea rows={2} maxLength={2000} value={form.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
         </div>
+        <Duplicates base={base} name={form.company_name} email={form.email ?? ""} phone={form.phone} except={form.id} />
         <div className="actions"><button disabled={busy}>Enregistrer</button><button type="button" className="secondary" onClick={close}>Annuler</button></div>
       </form>}
       {planning && choices && <ActivityForm key={planning.id} base={base} start={newActivity({ lead_id: planning.id }, userId)} owners={choices.owners} onDone={done} onCancel={close} />}
@@ -55,6 +57,7 @@ export function Leads({ base, writable, userId, target, onImport }: { base: stri
           <Field label="Montant HT estimé (€)"><input name="value" inputMode="decimal" /></Field>
           {active.length > 1 && <Field label="Société"><select name="entity">{active.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></Field>}
         </div>
+        <Duplicates base={base} name={converting.company_name} email={converting.email ?? ""} phone={converting.phone} except={converting.id} />
         <div className="actions"><button disabled={busy}>Créer le client et l'opportunité</button><button type="button" className="secondary" onClick={close}>Annuler</button></div>
       </form>}
       <section className="panel">

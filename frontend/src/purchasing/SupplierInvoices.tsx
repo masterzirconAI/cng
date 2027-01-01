@@ -2,6 +2,7 @@ import { useState } from "react";
 import { day, decimal, METHODS, money } from "../billing/types";
 import { api, download, type EntityAccess } from "../lib/api";
 import { Alert, Field, useAction, useLoad, useTarget } from "../lib/ui";
+import { ProjectLink } from "../projects/ProjectLink";
 import { Decide } from "../people/common";
 import { today, type OrderRow, type Supplier } from "./types";
 
@@ -20,13 +21,14 @@ const pick = (i: Row): Form => ({ entity_id: i.entity_id, supplier_id: i.supplie
 const badge = (i: Row): [string, string] => i.status === "approved" && i.rest < i.total ? [i.kind === "invoice" ? "Payée en partie" : "Utilisé en partie", "info"]
   : i.kind === "invoice" ? STATUSES[i.status] : { received: ["À valider", "info"], approved: ["À utiliser", "info"], rejected: ["Refusé", "bad"], paid: ["Soldé", "good"] }[i.status] as [string, string];
 
-export function SupplierInvoices({ base, entities, writable, target }: { base: string; entities: EntityAccess[]; writable: EntityAccess[]; target?: string | null }) {
+export function SupplierInvoices({ base, entities, writable, projects, target }: { base: string; entities: EntityAccess[]; writable: EntityAccess[]; projects: boolean; target?: string | null }) {
   const { data, error, reload } = useLoad<{ items: Row[] }>(`${base}/supplier-invoices`);
   const [editing, setEditing] = useState<{ id?: string; form: Form } | null>(null);
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
   useTarget(target, data?.items, (i) => setSearch(i.number));
   const [shown, setShown] = useState<string | null>(null);
+  const [linking, setLinking] = useState<string | null>(null);
   const { busy, error: actionError, run } = useAction();
   if (editing) return <Edit base={base} writable={writable} initial={editing} onClose={() => { setEditing(null); reload(); }} />;
   const rows = data?.items.filter((i) => (!status || i.status === status) && `${i.number} ${i.supplier}`.toLowerCase().includes(search.toLowerCase())) ?? [];
@@ -52,8 +54,10 @@ export function SupplierInvoices({ base, entities, writable, target }: { base: s
                   {i.can_decide && <Decide path={`${base}/supplier-invoices/${i.id}`} subject={`facture ${i.number}`} onDone={reload} />}
                   {i.can_pay && <Pay path={`${base}/supplier-invoices/${i.id}`} invoice={i} onDone={reload} />}
                   {i.can_pay && i.kind === "credit_note" && <UseCredit path={`${base}/supplier-invoices/${i.id}`} credit={i} invoices={data!.items} onDone={reload} />}
+                  {projects && <button className="link-button" aria-expanded={linking === i.id} aria-label={`Projet de la facture ${i.number}`} onClick={() => setLinking(linking === i.id ? null : i.id)}>Projet</button>}
                   {i.payments.length > 0 && <button className="link-button" aria-expanded={shown === i.id} aria-label={`Paiements de ${i.number}`} onClick={() => setShown(shown === i.id ? null : i.id)}>Paiements</button>}
                 </div>
+                {linking === i.id && <ProjectLink base={base} kind="supplier_invoice" id={i.id} name={i.number} />}
                 {shown === i.id && <ul className="entries">{i.payments.map((p) => <li key={p.id}>{day(p.paid_on)} : {money(p.amount)}, {p.invoice ? `facture ${p.invoice}` : p.credit_note ? `avoir ${p.credit_note}` : METHODS[p.method].toLowerCase()}{p.reference && ` (${p.reference})`}
                   {i.can_void && <> <button className="link-button" disabled={busy} aria-label={`Annuler le paiement de ${money(p.amount)}`} onClick={() => run(async () => { await api(`${base}/supplier-payments/${p.id}`, undefined, "DELETE"); reload(); })}>Annuler</button></>}</li>)}</ul>}</td></tr>
             ))}
