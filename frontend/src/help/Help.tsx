@@ -18,7 +18,7 @@ export function Help({ sections, from, onOpen }: { sections: Section[]; from: st
   return (
     <>
       <h1>Aide</h1>
-      <div className="filters"><input type="search" aria-label="Chercher dans l'aide" placeholder="Que voulez-vous faire ?" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+      <div className="panel filters"><input type="search" aria-label="Chercher dans l'aide" placeholder="Que voulez-vous faire ?" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
       {chapters.map((c) => (
         <details key={`${c.title} ${typed.length > 0}`} className="panel guide" ref={c.page === from ? wanted : undefined} open={typed.length > 0 || (from && from !== HOME ? c.page === from : !c.page)}>
           <summary><h2>{c.title}</h2><span className="muted">{c.intro}</span></summary>

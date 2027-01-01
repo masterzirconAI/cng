@@ -7,7 +7,7 @@ export const GUIDE: Chapter[] = [
   { page: "", title: "Premiers pas", intro: "Ce que tout le monde utilise : se connecter, se repérer, retrouver une fiche.", topics: [
     { title: "Se connecter la première fois", steps: ["Ouvrez le lien de l'e-mail d'invitation.", "Choisissez votre mot de passe.", "Vous arrivez sur l'accueil de votre entreprise."], note: "Mot de passe perdu ? Sur la page de connexion, choisissez **Mot de passe oublié ?**" },
     { title: "Se repérer", text: "Le menu est à gauche. Sur un téléphone, il s'ouvre avec **Menu**, en bas de l'écran. Il ne montre que les pages auxquelles vous avez droit. L'accueil montre ce qui vous attend." },
-    { title: "Retrouver une page ou une fiche", text: "Touchez **Rechercher** en haut, ou les touches Ctrl et K. Tapez un nom de client, un numéro de facture ou un nom de page." },
+    { title: "Retrouver une page ou une fiche", text: "Touchez **Rechercher**, en haut de l'écran ou en bas sur un téléphone. Sur un clavier : Ctrl et K. Tapez un nom de client, un numéro de facture ou un nom de page." },
     { title: "Protéger son compte", steps: ["Ouvrez **Mon compte**, en bas du menu.", "Activez la double authentification et suivez les étapes avec une application de codes sur votre téléphone."], note: "Votre entreprise peut rendre cette protection obligatoire." },
   ] },
   { page: "notifications", title: "Notifications", intro: "Ce qu'on attend de vous et ce qui a changé.", topics: [
