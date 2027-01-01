@@ -70,3 +70,8 @@
 68. **Le projet d'un document est un lien à part.** Une facture émise ne change jamais, mais on doit pouvoir la ranger dans un projet plus tard. La facture suit son devis, l'avoir sa facture, la facture fournisseur sa commande. On peut corriger chaque lien.
 69. **La marge ne montre pas les salaires par défaut.** Le temps compte avec un coût moyen par heure. Le calcul avec les vrais salaires est au choix de l'entreprise, avec un avertissement.
 70. **Un doublon est signalé, jamais bloqué.** Deux sociétés peuvent porter le même nom. La personne voit pourquoi CNG doute, puis décide.
+71. **Les écritures guidées sont des brouillons, et on peut les refaire.** Amortissements, sortie d'un bien et affectation du résultat passent par la relecture. Une écriture supprimée ou annulée libère sa place : l'immobilisation redevient modifiable, l'affectation se refait.
+72. **L'amortissement d'une année est la différence entre deux cumuls.** Le cumul est arrondi, pas chaque année : le total tombe toujours au centime près sur le prix.
+73. **La réserve légale est proposée, pas imposée.** Elle ne vise pas toutes les formes de société, et c'est l'assemblée qui décide. CNG bloque seulement ce qui dépasse le bénéfice disponible.
+74. **Un rapport envoyé est calculé avec les droits de celui qui le reçoit.** Deux collègues peuvent recevoir deux fichiers différents. Seuls des membres de l'entreprise peuvent être choisis, et chacun peut arrêter ses envois.
+75. **Le guide est dans l'application, avec le code.** Il change en même temps que les écrans, et un test refuse un bouton cité qui n'existe plus ou une page du menu sans chapitre.

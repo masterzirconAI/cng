@@ -49,6 +49,8 @@ const LAYERS = [
 ];
 
 const CHANGELOG = [
+  ["0.32.0", "A help page in the console, with one chapter for each page of the menu. Lists of more than 1,000 customers, products or companies are complete."],
+  ["0.31.0", "Fixed assets with their depreciation and disposal, allocation of the result of a closed year, and custom reports sent by e-mail on their dates."],
   ["0.30.0", "Opportunities won when their quote is accepted, possible duplicates shown, projects with their income, costs and margin, and projects that can be copied."],
   ["0.29.0", "Expenses with their VAT, mileage paid at the official scale, a calendar of absences, approvals handed over during an absence, contracts signed at the end of the electronic signature."],
   ["0.28.0", "Supplier credit notes, payments by parts that can be cancelled, purchase orders as PDF sent by e-mail, low stock alerts, orders prepared for items running low, stock that leaves when an invoice is issued."],

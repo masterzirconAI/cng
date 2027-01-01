@@ -31,6 +31,7 @@ const ACTIONS: Record<string, string> = {
   "salary.saved": "Salaire enregistré",
   "pay_period.created": "Paie du mois ouverte", "pay_period.approved": "Paie du mois validée", "pay_period.reopened": "Paie du mois rouverte", "pay_period.exported": "Paie du mois exportée",
   "pay_elements.saved": "Éléments de paie enregistrés", "pay_component.saved": "Élément de paie configuré", "payslip.published": "Bulletin remis",
+  "report.scheduled": "Envoi d'un rapport à un collègue", "asset.saved": "Immobilisation enregistrée", "asset.deleted": "Immobilisation supprimée", "asset.disposed": "Immobilisation sortie",
   "report.saved": "Rapport partagé enregistré", "report.deleted": "Rapport partagé supprimé",
   "leave_type.saved": "Type de congé enregistré", "leave.credited": "Soldes de congés modifiés", "leave.requested": "Congé demandé", "leave.approved": "Congé accepté",
   "leave.rejected": "Congé refusé", "leave.cancelled": "Congé annulé", "timesheet.submitted": "Feuille de temps envoyée", "timesheet.approved": "Feuille de temps acceptée",

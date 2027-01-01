@@ -181,3 +181,4 @@ ol.talk li{scroll-margin-top:80px}ol.talk li:target{background:#f6f8fc}
 .legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--soft)}.legend span{width:16px;height:12px;border-radius:3px}.legend span:not(:first-child){margin-left:12px}
 .calendar td{position:relative;background-origin:border-box}.month-nav{margin-top:12px}
 .project-link label{display:inline-flex;align-items:center;gap:8px;font:600 13px system-ui;color:var(--soft);margin:8px 0}.project-link select{width:auto!important;max-width:240px;border:1px solid #dfe5ef;border-radius:8px;padding:7px 9px;font:inherit;background:#fff}
+.panel.guide summary{display:list-item}.guide summary h2{display:inline;margin-right:10px}.guide summary span{font-weight:400}.guide h3{margin:18px 0 6px;font-size:16px}.guide p,.guide ol{margin:6px 0;line-height:1.55}.guide li{margin:4px 0}.guide{scroll-margin-top:72px}

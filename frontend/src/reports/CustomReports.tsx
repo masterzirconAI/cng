@@ -2,6 +2,7 @@ import { useState } from "react";
 import { decimal } from "../billing/types";
 import { api, download, type EntityAccess } from "../lib/api";
 import { Alert, Field, useAction, useLoad } from "../lib/ui";
+import { Sending } from "./Sending";
 import { isNumber, show, type Type, type Value } from "./values";
 
 type FieldInfo = { key: string; label: string; kind: "text" | "date" | "money" | "number"; choices: string[] | null };
@@ -131,6 +132,7 @@ function Report({ path, sources, entities, start, onClose }: { path: string; sou
       </form>}
       <Alert>{error}</Alert>
       {ready && <Rows path={`${path}/run${place}`} definition={clean} />}
+      {saved.id && !editing && <Sending path={`${path}/${saved.id}/schedule`} />}
     </>
   );
 }

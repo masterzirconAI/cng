@@ -4,7 +4,7 @@
 
 Statuts : `VERIFIED_OPERATIONAL`, `IMPLEMENTED_NEEDS_TESTING`, `PARTIALLY_IMPLEMENTED`, `MOCKED_OR_SIMULATED`, `NOT_IMPLEMENTED`, `BLOCKED_BY_DEPENDENCY`, `BLOCKED_BY_ACCESS`.
 
-« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000`, `20261231020000`, `20261231030000`, `20261231040000`, `20261231050000`, `20261231060000`, `20261231070000` et `20261231080000`, `20261231090000`, `20261231100000`, `20261231200000`, `20261231300000`, `20261231400000`, `20270101100000`, `20270101110000`, `20270101120000`, `20270101130000` ne sont pas installées en ligne.
+« Vérifié » veut dire testé avec un Supabase local (PostgreSQL 17, Auth et API réels), pas sur la base en ligne. Les migrations `20261230200000`, `20261230200050`, `20261230200100`, `20261230210000`, `20261230220000`, `20261230230000`, `20261230240000`, `20261230250000`, `20261230260000`, `20261230270000`, `20261230280000`, `20261230290000`, `20261230300000`, `20261230310000`, `20261230320000`, `20261230330000`, `20261230340000`, `20261230350000`, `20261230360000`, `20261231000000`, `20261231010000`, `20261231020000`, `20261231030000`, `20261231040000`, `20261231050000`, `20261231060000`, `20261231070000` et `20261231080000`, `20261231090000`, `20261231100000`, `20261231200000`, `20261231300000`, `20261231400000`, `20270101100000`, `20270101110000`, `20270101120000`, `20270101130000`, `20270101140000` ne sont pas installées en ligne.
 
 ## Synthèse
 
@@ -72,7 +72,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 
 | Fonction et comportement attendu | Existant et réalisé | Manquant | Test et résultat | Statut |
 |---|---|---|---|---|
-| API REST versionnée | 324 points d'accès, dont 322 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
+| API REST versionnée | 335 points d'accès, dont 333 sous `/api/v1` et 2 contrôles d'état | Tris et filtres, idempotence | API : réussi | PARTIALLY_IMPLEMENTED |
 | Erreurs et identifiant de requête | Format unique, identifiant repris dans les journaux et l'audit | | API : réussi | VERIFIED_OPERATIONAL |
 | Contrat OpenAPI | JSON, YAML, Swagger UI et ReDoc, avec la permission et le module requis | Schémas des réponses | API : réussi | PARTIALLY_IMPLEMENTED |
 | Portail About API | Architecture, catalogue réel, exemples, erreurs, historique | Bac à sable intégré | Navigateur, exemple Python exécuté | PARTIALLY_IMPLEMENTED |
@@ -250,13 +250,14 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 |---|---|---|---|---|
 | Plan comptable français et journaux | 57 comptes de base, ajout libre | Import d'un plan existant | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Écritures équilibrées, validation définitive, annulation par écriture inverse | Fait. Une écriture validée est bloquée aussi dans la base | | Navigateur et API : réussi | VERIFIED_OPERATIONAL |
-| Reprise des factures, avoirs, règlements, achats et frais | Fait, en brouillons à relire. TVA des services due au paiement du client, sauf option pour les débits | Stocks, amortissements, paie | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Reprise des factures, avoirs, règlements, achats et frais | Fait, en brouillons à relire. TVA des services due au paiement du client, sauf option pour les débits | Stocks, paie | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Balance, grand livre, résultat | Fait, balance exportée vers Excel | | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Déclaration de TVA | Lignes de la 3310-CA3 calculées, crédit reporté ou remboursé, écriture de fin de période, annulation de la dernière | Envoi à l'administration (à recopier sur impots.gouv.fr), déclaration annuelle CA12, Corse et outre-mer | Navigateur et API : réussi. Relecture par un expert-comptable à faire | IMPLEMENTED_NEEDS_TESTING |
-| Bilan et compte de résultat | Fait, avec l'exercice précédent et un PDF | Annexe, liasse fiscale, affectation du résultat | Navigateur et API : réussi, équilibre contrôlé sur 200 comptabilités tirées au hasard. Relecture par un expert-comptable à faire | IMPLEMENTED_NEEDS_TESTING |
+| Bilan et compte de résultat | Fait, avec l'exercice précédent et un PDF | Annexe, liasse fiscale | Navigateur et API : réussi, équilibre contrôlé sur 200 comptabilités tirées au hasard. Relecture par un expert-comptable à faire | IMPLEMENTED_NEEDS_TESTING |
 | Rapprochement bancaire | Relevés OFX, CAMT.053 et CSV, rapprochement automatique (écart de dates réglable), règlement d'une facture ou écriture depuis la banque, comptes proposés, état de rapprochement | Connexion directe à la banque, essai avec de vrais relevés | Navigateur et API avec des relevés fabriqués : réussi | IMPLEMENTED_NEEDS_TESTING |
 | Lettrage | Automatique pour les opérations reprises, manuel sinon | | API : réussi | VERIFIED_OPERATIONAL |
-| Exercices, verrouillage, clôture et à-nouveaux | Fait | Affectation du résultat guidée | API : réussi. La clôture n'a pas été jouée dans le navigateur | PARTIALLY_IMPLEMENTED |
+| Exercices, verrouillage, clôture, à-nouveaux et affectation du résultat | Fait. L'affectation est guidée : réserve légale proposée, autres réserves, dividendes, report. Elle crée un brouillon | Acomptes sur dividendes, retenues sur les dividendes | Navigateur et API : réussi. La clôture n'a été jouée que par l'API. Relecture par un expert-comptable à faire | IMPLEMENTED_NEEDS_TESTING |
+| Immobilisations et amortissements | Fait : linéaire au jour près, plan de chaque bien, écriture de l'exercice en brouillon, vente ou mise au rebut | Dégressif, amortissement fiscal différent, création depuis une facture fournisseur, reprise d'un fichier | Navigateur et API : réussi. Relecture par un expert-comptable à faire | IMPLEMENTED_NEEDS_TESTING |
 | Export FEC | 18 colonnes, tabulations | Contrôle avec l'outil Test Compta Demat de l'administration | Navigateur et API : réussi | IMPLEMENTED_NEEDS_TESTING |
 
 ## CRM
@@ -291,7 +292,7 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 |---|---|---|---|---|
 | Rapports finance, achats, stock, RH, CRM et projets | 11 rapports, par période et par société | Rapports sur l'IA | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 | Export | Excel (vraies dates et vrais montants) et CSV au format français | PDF, envoi planifié | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
-| Rapports sur mesure | 15 sources de données au choix. Colonnes, regroupement (mois, trimestre, année), somme, moyenne, minimum, maximum, nombre, filtres, tri, période glissante, graphique en barres, copie, partage dans l'entreprise et CSV jusqu'à 50 000 lignes | Croiser deux sources, formules entre colonnes, tableaux croisés, tableaux de bord, envoi planifié | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
+| Rapports sur mesure | 15 sources de données au choix. Colonnes, regroupement (mois, trimestre, année), somme, moyenne, minimum, maximum, nombre, filtres, tri, période glissante, graphique en barres, copie, partage dans l'entreprise et CSV jusqu'à 50 000 lignes. Envoi en Excel par e-mail à soi ou à des collègues, chaque jour, chaque lundi ou le premier du mois, avec les droits de chacun | Croiser deux sources, formules entre colonnes, tableaux croisés, tableaux de bord | Navigateur et API : réussi | PARTIALLY_IMPLEMENTED |
 
 ## Paie
 
@@ -385,7 +386,8 @@ Seule l'offre ENTERPRISE comprend aujourd'hui la paie, le stock, le CRM et les p
 |---|---|---|---|---|
 | Images de l'API, du lecteur de documents et du site | Construites et démarrées ensemble, sans compte administrateur, avec les en-têtes de sécurité | Certificat HTTPS, hébergement | Navigateur sur ces images : connexion et QR code réussis | IMPLEMENTED_NEEDS_TESTING |
 | Vérifications de GitHub | Tests, dépendances vulnérables, construction des images | Déploiement automatique, volontairement absent | Voir la dernière exécution sur GitHub | VERIFIED_OPERATIONAL |
-| Documentation technique en anglais | Architecture, sécurité, API, développement, déploiement, exploitation | Dictionnaire de données, guide des utilisateurs | Relecture | PARTIALLY_IMPLEMENTED |
+| Guide des utilisateurs | Page Aide dans l'application : un chapitre par page du menu, recherche, seulement les pages de la personne. Le point d'interrogation ouvre le chapitre de la page en cours | Captures d'écran, vidéos, autres langues | Navigateur : réussi. Un test vérifie que chaque mot d'écran cité existe | VERIFIED_OPERATIONAL |
+| Documentation technique en anglais | Architecture, sécurité, API, développement, déploiement, exploitation | Dictionnaire de données | Relecture | PARTIALLY_IMPLEMENTED |
 
 ## Défauts corrigés dans ce cycle
 

@@ -136,6 +136,23 @@ def delete_custom_report(tenant_id: UUID, report_id: UUID, member: Member, sb: S
     call(sb, "reports", "delete_custom", tenant_id, member.user, id=str(report_id))
 
 
+class Schedule(Strict):
+    frequency: Literal["daily", "weekly", "monthly"] | None = Field(description="Nothing stops the sending")
+    user_id: UUID | None = Field(None, description="A colleague, for the author of a shared report. Oneself by default")
+
+
+@router.get("/custom/{report_id}/schedule")
+def get_report_schedule(tenant_id: UUID, report_id: UUID, member: Member, sb: Supabase):
+    """When the caller receives this report by e-mail and, for the author of a shared report, who else does."""
+    return call(sb, "reports", "get_schedule", tenant_id, member.user, report=str(report_id))
+
+
+@router.put("/custom/{report_id}/schedule", status_code=204)
+def set_report_schedule(tenant_id: UUID, report_id: UUID, body: Schedule, member: Member, sb: Supabase):
+    """Every day, on Mondays or on the first of the month. Each person gets what their own rights allow that day."""
+    call(sb, "reports", "set_schedule", tenant_id, member.user, report=str(report_id), user=str(body.user_id) if body.user_id else None, frequency=body.frequency)
+
+
 @router.post("/custom/run")
 def run_custom_report(tenant_id: UUID, body: Definition, member: Member, sb: Supabase, entity_id: UUID | None = None):
     """Runs a definition, saved or not. Each row lists its values in the order of the columns. At most 500 rows; `totals` cover them all."""

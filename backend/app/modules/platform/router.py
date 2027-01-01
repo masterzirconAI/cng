@@ -5,6 +5,7 @@ from supabase import PostgrestAPIError
 
 from ...auth import Operator, Supabase
 from ...config import get_settings
+from ...tenants import every
 from ..members.service import invite_member
 from .schemas import AdminInvite, ReadingSettings, TenantCreate, TenantUpdate
 
@@ -20,11 +21,8 @@ def list_packages(_: Operator, sb: Supabase):
 
 @router.get("/tenants")
 def list_tenants(_: Operator, sb: Supabase):
-    tenants = (
-        sb.schema("platform").table("tenants").select("id,legal_name,slug,status,country_code,created_at")
-        .order("created_at", desc=True).execute().data
-    )
-    subscriptions = sb.schema("licensing").table("subscriptions").select("tenant_id,packages(code)").execute().data
+    tenants = every(sb.schema("platform").table("tenants").select("id,legal_name,slug,status,country_code,created_at").order("created_at", desc=True).order("id"))
+    subscriptions = every(sb.schema("licensing").table("subscriptions").select("tenant_id,packages(code)").order("tenant_id"))
     packages = {s["tenant_id"]: s["packages"]["code"] for s in subscriptions}
     return {"items": [t | {"package_code": packages.get(t["id"])} for t in tenants]}
 

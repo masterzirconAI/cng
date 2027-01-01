@@ -96,6 +96,23 @@ class BankPayment(Input):
     invoice_id: UUID
 
 
+class Asset(Input):
+    entity_id: UUID
+    name: Required
+    account: Annotated[str, StringConstraints(pattern=r"^2[01][0-9]{1,8}$")]  # of the chart of accounts, 20… or 21…
+    amount: Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=2)]  # without VAT
+    in_service_on: date
+    years: Annotated[Decimal, Field(ge=1, le=50, max_digits=3, decimal_places=1)]
+    reference: Short = ""
+
+
+class Allocation(Input):
+    date: date
+    legal_reserve: Money = Decimal(0)
+    other_reserves: Money = Decimal(0)
+    dividends: Money = Decimal(0)
+
+
 class DateOnly(Input):
     date: date
 
@@ -233,6 +250,63 @@ def financial_statements_pdf(tenant_id: UUID, year_id: UUID, reader: Reader, sb:
     data = statements.build(call(sb, "finance", "statement_balances", tenant_id, reader.user, year=str(year_id)))
     return Response(statements.render(data), media_type="application/pdf", headers={
         "Content-Disposition": f'attachment; filename="comptes-annuels-{data["ends_on"]}.pdf"', "Cache-Control": "private, no-store"})
+
+
+@router.get("/fiscal-years/{year_id}/assets")
+def list_assets(tenant_id: UUID, year_id: UUID, reader: Reader, sb: Supabase):
+    """The fixed assets of a year, with what it charges for each one."""
+    return call(sb, "finance", "list_assets", tenant_id, reader.user, year=str(year_id))
+
+
+@router.post("/fiscal-years/{year_id}/depreciation", status_code=201)
+def book_depreciation(tenant_id: UUID, year_id: UUID, accountant: Accountant, sb: Supabase):
+    """Writes one draft for the whole year, on its last day."""
+    return {"id": call(sb, "finance", "book_depreciation", tenant_id, accountant.user, year=str(year_id))}
+
+
+def asset_params(payload: Asset) -> dict:
+    data = payload.model_dump(mode="json")
+    return {"entity": data.pop("entity_id"), **data}
+
+
+@router.post("/assets", status_code=201)
+def create_asset(tenant_id: UUID, payload: Asset, accountant: Accountant, sb: Supabase):
+    """Straight-line depreciation, by days of a 360-day year, from the first day in service."""
+    return {"id": call(sb, "finance", "save_asset", tenant_id, accountant.user, id=None, **asset_params(payload))}
+
+
+@router.put("/assets/{asset_id}", status_code=204)
+def update_asset(tenant_id: UUID, asset_id: UUID, payload: Asset, accountant: Accountant, sb: Supabase):
+    call(sb, "finance", "save_asset", tenant_id, accountant.user, id=str(asset_id), **asset_params(payload))
+
+
+@router.delete("/assets/{asset_id}", status_code=204)
+def delete_asset(tenant_id: UUID, asset_id: UUID, accountant: Accountant, sb: Supabase):
+    call(sb, "finance", "delete_asset", tenant_id, accountant.user, id=str(asset_id))
+
+
+@router.get("/assets/{asset_id}/plan")
+def asset_plan(tenant_id: UUID, asset_id: UUID, reader: Reader, sb: Supabase):
+    """The charge of each year until nothing is left."""
+    return {"items": call(sb, "finance", "asset_plan", tenant_id, reader.user, id=str(asset_id))}
+
+
+@router.post("/assets/{asset_id}/disposal", status_code=201)
+def dispose_asset(tenant_id: UUID, asset_id: UUID, payload: DateOnly, accountant: Accountant, sb: Supabase):
+    """Sold or thrown away: writes the draft that takes the asset out of the books. The sale itself is an invoice."""
+    return {"id": call(sb, "finance", "dispose_asset", tenant_id, accountant.user, id=str(asset_id), disposed_on=payload.date.isoformat())}
+
+
+@router.get("/fiscal-years/{year_id}/result")
+def result_to_allocate(tenant_id: UUID, year_id: UUID, reader: Reader, sb: Supabase):
+    """The result of a closed year and what can be done with it. `legal_minimum` is a suggestion: it does not apply to every legal form."""
+    return call(sb, "finance", "result_to_allocate", tenant_id, reader.user, year=str(year_id))
+
+
+@router.post("/fiscal-years/{year_id}/result", status_code=201)
+def allocate_result(tenant_id: UUID, year_id: UUID, payload: Allocation, accountant: Accountant, sb: Supabase):
+    """Writes the decision of the shareholders as a draft. What is neither kept nor paid is carried forward."""
+    return {"id": call(sb, "finance", "allocate_result", tenant_id, accountant.user, year=str(year_id), **payload.model_dump(mode="json"))}
 
 
 @router.get("/vat-returns")

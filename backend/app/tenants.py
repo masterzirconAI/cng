@@ -70,6 +70,19 @@ def check_feature(sb: Client, access: Access, feature: str) -> None:
         raise HTTPException(403, "L'offre de votre entreprise ne comprend pas ce module, ou son abonnement n'est plus actif.")
 
 
+PAGE = 1000  # Supabase cuts every answer there, without an error
+
+
+def every(query) -> list[dict]:
+    """All the rows of an ordered query. Its order must be complete, down to the id, or rows could be missed between two pages."""
+    rows = []
+    while True:
+        page = query.range(len(rows), len(rows) + PAGE - 1).execute().data
+        rows += page
+        if len(page) < PAGE:
+            return rows
+
+
 def call(sb: Client, schema: str, function: str, tenant_id: UUID | str, actor: CurrentUser, **params):
     """Runs a database operation, which checks the actor's rights again."""
     args = {"p_tenant": str(tenant_id), "p_actor": actor.id} | {f"p_{k}": v for k, v in params.items()}

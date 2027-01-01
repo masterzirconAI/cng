@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { forgetPlace } from "../lib/link";
 import { supabase } from "../lib/supabase";
 import { Icon } from "./Icon";
-import { HOME, INBOX, type Section } from "./navigation";
+import { HELP, HOME, INBOX, type Section } from "./navigation";
 import { Search } from "./Search";
 
 export const ACCOUNT = "account";
@@ -19,7 +19,7 @@ export function Frame({ console: { spaces, space, email, name: person, go }, sec
   const menuButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const section = sections.find((s) => s.pages.some((p) => p.id === page));
-  const title = section?.pages.find((p) => p.id === page)?.name ?? { [HOME]: "Accueil", [INBOX]: "Notifications", [ACCOUNT]: "Mon compte" }[page] ?? "";
+  const title = section?.pages.find((p) => p.id === page)?.name ?? { [HOME]: "Accueil", [INBOX]: "Notifications", [HELP]: "Aide", [ACCOUNT]: "Mon compte" }[page] ?? "";
   const name = spaces.find((s) => s.id === space)?.name ?? "CNG";
   const open = (tab: string) => { setDrawer(false); go(space, tab); };
   const close = () => setDrawer(false);
@@ -80,6 +80,7 @@ export function Frame({ console: { spaces, space, email, name: person, go }, sec
         <header className="topbar">
           <p className="crumbs">{[name, section?.name, title].filter((part, i, all) => part && part !== all[i - 1]).map((part) => <span key={part}>{part}</span>)}</p>
           <button className="search-button" onClick={() => setSearching(true)}><Icon name="search" /><span>Rechercher</span><kbd>Ctrl K</kbd></button>
+          {company && page !== HELP && <button className="icon-button help" aria-label="Aide" title="Aide sur cette page" onClick={() => go(space, HELP, page)}><Icon name="help" /></button>}
           {company && <button className="icon-button" aria-label={unread ? `Notifications, ${unread} non lues` : "Notifications"} onClick={() => open(INBOX)}><Icon name="bell" />{unread > 0 && <i className="dot" />}</button>}
         </header>
         <main className="content" id="page" tabIndex={-1}>{children}</main>

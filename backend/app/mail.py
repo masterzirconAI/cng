@@ -22,7 +22,7 @@ def notification(items: list[dict], app_url: str) -> tuple[str, str]:
     return " ".join(subject.split())[:150], "\n".join(lines)
 
 
-def send(settings: dict, to: str, subject: str, text: str, *, sender: str = "", reply_to: str = "", copy: str = "", pdf: tuple[str, bytes] | None = None) -> None:
+def send(settings: dict, to: str, subject: str, text: str, *, sender: str = "", reply_to: str = "", copy: str = "", pdf: tuple[str, bytes] | None = None, excel: tuple[str, bytes] | None = None) -> None:
     """`settings` are those of the platform. Only the password comes from the environment.
 
     `sender` is the name of the company that writes. The address stays that of CNG, or the message would look forged."""
@@ -42,6 +42,8 @@ def send(settings: dict, to: str, subject: str, text: str, *, sender: str = "", 
     message.set_content(text)
     if pdf:
         message.add_attachment(pdf[1], maintype="application", subtype="pdf", filename=pdf[0])
+    if excel:
+        message.add_attachment(excel[1], maintype="application", subtype="vnd.openxmlformats-officedocument.spreadsheetml.sheet", filename=excel[0])
     context = ssl.create_default_context()
     if settings["mail.security"] == "tls":
         server = smtplib.SMTP_SSL(host, port, timeout=20, context=context)

@@ -23,6 +23,7 @@ class Query:
     def select(self, *_): return self
     def order(self, *_, **__): return self
     def limit(self, *_): return self
+    def range(self, *_): return self
 
     def eq(self, column, value):
         self.rows = [r for r in self.rows if r.get(column) == value]

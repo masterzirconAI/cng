@@ -16,6 +16,7 @@ from .modules.documents.service import fetch
 from .modules.documents.signing import seal_next, send_next_link
 from .modules.documents.storage import open_storage
 from .modules.procurement.pdf import render_order
+from .modules.reports.mailing import send_next_report
 
 log = logging.getLogger("cng.worker")
 REMINDERS = 3600  # seconds between two looks at the dates
@@ -155,7 +156,7 @@ def main() -> None:
                 sb.schema("documents").rpc("run_signatures", {}).execute()
                 sb.schema("documents").rpc("run_retention", {}).execute()
             chosen = platform_settings.load(sb)
-            busy = chosen["mail.enabled"] and (send_next_document(sb, chosen) or send_next_link(sb, chosen) or send_next(sb, chosen))
+            busy = chosen["mail.enabled"] and (send_next_document(sb, chosen) or send_next_link(sb, chosen) or send_next(sb, chosen) or send_next_report(sb, chosen))
             busy = seal_next(sb) or delete_next(sb) or read_next(sb) or busy
         except Exception:  # database unreachable: the job will be taken again
             log.exception("Worker error")

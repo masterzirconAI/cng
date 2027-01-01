@@ -32,6 +32,7 @@ import { Agents } from "../agents/Agents";
 import { Suppliers } from "../purchasing/Suppliers";
 import { Reports } from "../reports/Reports";
 import { Builder } from "../smart/Builder";
+import { Help } from "../help/Help";
 import { Forms } from "../smart/Forms";
 import { Stock } from "../stock/Stock";
 import { Imports } from "../company/Imports";
@@ -39,7 +40,7 @@ import { ExportData } from "../company/ExportData";
 import type { Place } from "../lib/link";
 import { Frame, type Console } from "../shell/Frame";
 import { Home } from "../shell/Home";
-import { HOME, INBOX, menuOf } from "../shell/navigation";
+import { HELP, HOME, INBOX, menuOf } from "../shell/navigation";
 import { SettingsForm } from "../lib/SettingsForm";
 import type { Access, Membership } from "../lib/api";
 
@@ -61,7 +62,7 @@ export function Workspace({ console, place, visit, membership, access, userId, o
   const leads = features.includes("projects") ? access.entities.filter((e) => e.permissions.includes("projects.manage")) : [];
   const sections = menuOf(membership, access);
   // A page this member cannot open, in an old link for example, leads to the home page.
-  const tab = place.tab === INBOX || sections.some((s) => s.pages.some((p) => p.id === place.tab)) ? place.tab : HOME;
+  const tab = place.tab === INBOX || place.tab === HELP || sections.some((s) => s.pages.some((p) => p.id === place.tab)) ? place.tab : HOME;
   const target = tab === place.tab ? place.open : null; // a document to open at once
   const { inbox, reload: reloadInbox } = useInbox(`/api/v1/tenants/${tenant.id}`);
   const [entity, setEntity] = useState(""); // empty: all of them
@@ -89,6 +90,7 @@ export function Workspace({ console, place, visit, membership, access, userId, o
       <div key={`${visit} ${entity}`}>
         {tab === HOME && <Home company={tenant.legal_name} billing={base} sections={sections} inbox={inbox} onOpen={open} />}
         {tab === INBOX && <Notifications base={root} inbox={inbox} onChange={reloadInbox} onOpen={open} />}
+        {tab === HELP && <Help sections={sections} from={target} onOpen={open} />}
         {tab === "dashboard" && <Dashboard base={base} entity={entity} />}
         {tab === "invoices" && <Documents {...documents} kind="invoice" target={target} />}
         {tab === "quotes" && <Documents {...documents} kind="quote" target={target} />}

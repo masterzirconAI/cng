@@ -3,7 +3,7 @@ import type { Access, Membership } from "../lib/api";
 export type Page = { id: string; name: string; also?: string }; // also: other words people search for
 export type Section = { id: string; name: string; icon: string; pages: Page[] };
 
-export const HOME = "home", INBOX = "notifications";
+export const HOME = "home", INBOX = "notifications", HELP = "help";
 
 /** The menu of a company, grouped by the work people do. A page's id is its `tab` in the links sent by e-mail. */
 const MENU: Section[] = [

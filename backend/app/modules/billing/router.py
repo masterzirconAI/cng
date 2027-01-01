@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from ...auth import Supabase, UserDb
-from ...tenants import Access, require
+from ...tenants import Access, every, require
 from ...tenants import call as call_database
 from .einvoice import build_xml, embed, obstacle
 from .pdf import render_document
@@ -50,7 +50,7 @@ Catalog = Literal["customers", "products"]
 
 
 def _list(db, table: Catalog, tenant_id: UUID):
-    return {"items": db.schema("billing").table(table).select("*").eq("tenant_id", str(tenant_id)).order("name").execute().data}
+    return {"items": every(db.schema("billing").table(table).select("*").eq("tenant_id", str(tenant_id)).order("name").order("id"))}
 
 
 @router.get("/customers", dependencies=[Reader])

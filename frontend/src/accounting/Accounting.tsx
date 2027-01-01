@@ -5,12 +5,14 @@ import { Alert, Field, useAction, useLoad } from "../lib/ui";
 import { today } from "../purchasing/types";
 import { Entries } from "./Entries";
 import { TrialBalance } from "./TrialBalance";
+import { Assets } from "./Assets";
 import { Bank } from "./Bank";
+import { ResultAllocation } from "./Result";
 import { Statements } from "./Statements";
 import { Vat } from "./Vat";
 import type { Account, Setup, Year } from "./types";
 
-const VIEWS = { entries: "Écritures", balance: "Balance et grand livre", bank: "Banque", vat: "TVA", statements: "Bilan et résultat", accounts: "Plan comptable", years: "Exercices" };
+const VIEWS = { entries: "Écritures", balance: "Balance et grand livre", bank: "Banque", vat: "TVA", assets: "Immobilisations", statements: "Bilan et résultat", accounts: "Plan comptable", years: "Exercices" };
 type View = keyof typeof VIEWS;
 
 export function Accounting({ base, entities, licensed }: { base: string; entities: EntityAccess[]; licensed: boolean }) {
@@ -40,6 +42,7 @@ export function Accounting({ base, entities, licensed }: { base: string; entitie
       {shown === "bank" && <Bank key={entity} path={path} entity={entity} setup={data} canWrite={can.manage} onChange={reload} />}
       {shown === "statements" && <Statements key={year.id} path={path} year={year} />}
       {shown === "vat" && <Vat key={entity} path={path} entity={entity} canPost={can.post} onChange={reload} />}
+      {shown === "assets" && <Assets key={year.id} path={path} year={year} accounts={data.accounts} canWrite={can.manage} onChange={reload} />}
       {shown === "accounts" && <Accounts path={path} accounts={data.accounts} canEdit={can.manage} onChange={reload} />}
       {shown === "years" && <Years key={entity} path={path} entity={entity} years={years} can={can} onChange={reload} />}
     </>
@@ -79,6 +82,7 @@ const nextDay = (value: string) => { const d = new Date(`${value}T12:00:00Z`); d
 
 function Years({ path, entity, years, can, onChange }: { path: string; entity: string; years: Year[]; can: { manage: boolean; post: boolean }; onChange: () => void }) {
   const [closing, setClosing] = useState("");
+  const [result, setResult] = useState("");
   const { busy, error, run } = useAction();
   const last = years[0]?.ends_on;
   const start = last ? nextDay(last) : `${today().slice(0, 4)}-01-01`;
@@ -93,6 +97,7 @@ function Years({ path, entity, years, can, onChange }: { path: string; entity: s
             <td>{y.status === "closed" ? <span className="status neutral">Clos</span> : <span className="status good">Ouvert</span>}{y.status === "open" && y.locked_until && <div className="muted">verrouillé jusqu'au {day(y.locked_until)}</div>}</td>
             <td><div className="row-actions">
               {can.manage && <button className="link-button" disabled={busy} aria-label={`Exporter le FEC ${y.code}`} onClick={() => run(() => download(`${path}/fiscal-years/${y.id}/fec`))}>Exporter le FEC</button>}
+              {y.status === "closed" && <button className="link-button" aria-label={`Résultat de ${y.code}`} onClick={() => setResult(y.id)}>Affecter le résultat</button>}
               {can.post && y.status === "open" && <form className="row-actions" onSubmit={(e) => { e.preventDefault(); const date = new FormData(e.currentTarget).get("date"); run(async () => { await api(`${path}/fiscal-years/${y.id}/lock`, { date }); onChange(); }); }}>
                 <input type="date" name="date" required min={y.locked_until ? nextDay(y.locked_until) : y.starts_on} max={y.ends_on} aria-label={`Verrouiller ${y.code} jusqu'au`} /><button className="link-button" disabled={busy}>Verrouiller</button></form>}
               {can.post && y.status === "open" && y.ends_on < today() && (closing === y.id
@@ -101,6 +106,7 @@ function Years({ path, entity, years, can, onChange }: { path: string; entity: s
             </div></td></tr>
         ))}</tbody>
       </table></div></section>}
+      {years.filter((y) => y.id === result).map((y) => <ResultAllocation key={y.id} path={path} year={y} canWrite={can.manage} onClose={() => setResult("")} onChange={onChange} />)}
       {can.post && <form className="panel" key={start} onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(async () => { await api(`${path}/fiscal-years`, { entity_id: entity, code: f.get("code"), starts_on: f.get("starts_on"), ends_on: f.get("ends_on") }); onChange(); }); }}>
         <h2>Nouvel exercice</h2>
         <div className="fields">
